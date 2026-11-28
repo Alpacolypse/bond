@@ -1,8 +1,7 @@
 """Filing: a workspace's documents, as name claims, numbered history entries and title entries, all written once.
 
     (ws, "names", sha256(name))        -> the document's id, name and creation time, claimed once
-    (ws, "entries", document_id, seq)  -> the version it held from then on, the base it was written from, when,
-                                          and where an ingested file came from
+    (ws, "entries", document_id, seq)  -> the version it held from then on, the base it was written from, and when
     (ws, "titles", document_id, seq)   -> a title, or none
 
 A document's head is its latest entry, and its title its latest title entry. A write advances a document by
@@ -144,7 +143,7 @@ class Filing:
     # --- writes ---
 
     def file(
-        self, v: VersionId, document: str, base: VersionId | None, *, origin: str | None = None,
+        self, v: VersionId, document: str, base: VersionId | None, *,
         before: Callable[[], object] | None = None,
     ) -> Filed | Conflict:
         """File version v in document, from base, following filing_problem: the conflict, or the document after.
@@ -152,7 +151,7 @@ class Filing:
         before, if given, runs once the filing is allowed and before the entry that files v is created: what
         must be stored before anything names it (v's record). Then the next entry is created; if another write
         created it first, the head is read again: if it is v, the write already happened (a retry, or two
-        writers of the same version), and otherwise it is a conflict. origin is recorded on the entry.
+        writers of the same version), and otherwise it is a conflict.
         """
         read = self.get(document)
         doc = None if read is None else read.ref
@@ -164,11 +163,11 @@ class Filing:
             before()
         if read is None:
             claim = self.claim(document)
-            entry = HistoryEntry(1, v, None, now(), origin)
+            entry = HistoryEntry(1, v, None, now())
             title = None
         else:
             claim = Claim(read.ref.id, document, read.ref.created_at)
-            entry = HistoryEntry(read.seq + 1, v, read.ref.head, now(), origin)
+            entry = HistoryEntry(read.seq + 1, v, read.ref.head, now())
             title = read.ref.title
         if not self.append(claim.id, entry):
             again = self.get(document)
@@ -191,7 +190,7 @@ class Filing:
 
     def append(self, doc: DocumentId, entry: HistoryEntry) -> bool:
         """Create entry at its seq unless one is there; True if this call created it."""
-        value: JsonObject = {"version": entry.version, "base": entry.base, "at": entry.at, "origin": entry.origin}
+        value: JsonObject = {"version": entry.version, "base": entry.base, "at": entry.at}
         return self.store.create((*self._entries(doc), entry.seq), encode(value))
 
     def retitle(self, name: str, title: str | None) -> DocumentRef:
@@ -227,4 +226,4 @@ def _claim(obj: Mapping[str, JsonValue]) -> Claim:
 def _entry(seq: int, obj: Mapping[str, JsonValue]) -> HistoryEntry:
     base = optional_text(obj, "base")
     return HistoryEntry(seq, VersionId(text(obj, "version")), None if base is None else VersionId(base),
-                        text(obj, "at"), optional_text(obj, "origin"))
+                        text(obj, "at"))

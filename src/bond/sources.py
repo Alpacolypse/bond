@@ -1,7 +1,7 @@
 """Adding files to a workspace as sources: what `bond add`, the app view and `bond view` share.
 
 Adding is a person's act, never an agent's: no authoring tool calls this. Each file is copied in, so the
-original can change or go without changing Bond, and its history records where it came from. Every file is
+original can change or go without changing Bond; where it was on disk isn't kept (a path can name a person). Every file is
 checked before any is added (Bond reads its format, names don't collide, a taken name is only reused when
 asked), so a refusal adds none of them.
 """
@@ -29,11 +29,10 @@ def no_text_note(formats: Sequence[Format]) -> str | None:
 
 @dataclass(frozen=True)
 class NewSource:
-    """A file to add: the document name it goes under, its bytes, and where it came from."""
+    """A file to add: the document name it goes under, and its bytes."""
 
     name: str
     data: bytes
-    origin: str | None  # a path or URL, or None if it isn't known
 
 
 @dataclass(frozen=True)
@@ -77,6 +76,6 @@ def add_sources(bond: Bond, files: Sequence[NewSource], update: bool = False) ->
     added = []
     for f, fmt in zip(files, formats, strict=True):
         existing = bond.find(f.name)
-        result = bond.ingest(f.name, f.data, format=fmt, base=existing.head if existing else None, origin=f.origin)
+        result = bond.ingest(f.name, f.data, format=fmt, base=existing.head if existing else None)
         added.append(Added(f.name, result.advanced))
     return AddResult(added, no_text_note(formats))

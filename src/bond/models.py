@@ -164,10 +164,9 @@ class HistoryEntry:
     version: VersionId
     base: VersionId | None  # the head the writer started from; None for a document's first entry
     at: str
-    origin: str | None = None  # where an ingested file came from (a path or URL), as its ingester said; filing only
 
     def to_dict(self) -> JsonObject:
-        return {"seq": self.seq, "version": self.version, "base": self.base, "at": self.at, "origin": self.origin}
+        return {"seq": self.seq, "version": self.version, "base": self.base, "at": self.at}
 
 
 class SupportStatus(StrEnum):

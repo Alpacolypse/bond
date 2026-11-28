@@ -232,7 +232,7 @@ def attach_view(
                            ) -> AddedSources:
         """For Bond's view: files the person picked, added to workspace as sources."""
         as_person(person)
-        result = add_sources(opened(workspace), [NewSource(f.name, received(f), None) for f in files],
+        result = add_sources(opened(workspace), [NewSource(f.name, received(f)) for f in files],
                              update=update)
         for f in files:
             spooled(f.upload).unlink(missing_ok=True)

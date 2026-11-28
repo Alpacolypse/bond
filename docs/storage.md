@@ -60,7 +60,7 @@ Every value is JSON. `ws` is the workspace's id (`ws_` and 32 hex digits); a nam
 (ws, "records", version)             -> {id, content_hash, format, created_at,
                                          citations: [{id, kind, claim, producer, supports: [[version, locator], …]}]}
 (ws, "names", sha256(name))          -> {id, name, created_at}           a document's id, claimed once
-(ws, "entries", document_id, seq)    -> {version, base, at, origin}
+(ws, "entries", document_id, seq)    -> {version, base, at}
 (ws, "titles", document_id, seq)     -> {title, at, after}               after: the entry seq it followed
 ```
 
@@ -91,7 +91,7 @@ This is enforced, not hoped for: a producer that isn't an id is refused, and a c
 | `workspaces` values | a workspace's id, name and creation time | **Yes**: the name is free text the host chose; name workspaces with opaque case ids, not clients' names or case numbers |
 | `names` values | a document's id, name and creation time | **Yes**: names are free text, like file names |
 | `titles` values | each title a document has had, and when | **Yes**: titles are free text, and every past one is kept |
-| `entries` values | which versions a document held, and when; for an ingested file, its `origin` | **Yes**, through `origin`, free text like names and titles (a path like `Cases/Smith/fax.pdf` can hold a client's name); the rest are ids and timestamps |
+| `entries` values | which versions a document held, from which base, and when | No: ids and timestamps. Where an ingested file was on disk isn't recorded, since a path like `Cases/Smith/fax.pdf` can hold a client's name |
 | keys | ids, hashes (of names too), seqs | No |
 | `bond_schema` (SQL stores) | the schema version | No |
 
@@ -99,4 +99,4 @@ This is enforced, not hoped for: a producer that isn't an id is refused, and a c
 
 **What Bond emits.** Issues from writes and the authoring tools quote the text they are about (`no citation covers 'Jordan Avery'`), so a writer can fix it; they go to the caller, and Bond logs nothing. The viewer API and the authoring tools return document text to whoever calls them. The MCP server passes unexpected errors to the MCP SDK, which logs them, and a message can include values from a document, so treat those logs like the workspace.
 
-**Deleting.** Bond has no delete operation. A deployment that must delete documents deletes their blobs and, if names, titles or origins hold content, their name, title and entry keys (out of band: no Store deletes); citations into deleted versions then fail `verify` with `blob_missing`, and the records, holding no content, can stay. A workspace is the natural unit of deletion: nothing outside a case rests on it (cases link to shared workspaces, never the other way), so deleting a case is deleting its keys (every key that starts with its id, and its `workspaces` key) and the blobs no other workspace holds.
+**Deleting.** Bond has no delete operation. A deployment that must delete documents deletes their blobs and, if names or titles hold content, their name and title keys (out of band: no Store deletes); citations into deleted versions then fail `verify` with `blob_missing`, and the records, holding no content, can stay. A workspace is the natural unit of deletion: nothing outside a case rests on it (cases link to shared workspaces, never the other way), so deleting a case is deleting its keys (every key that starts with its id, and its `workspaces` key) and the blobs no other workspace holds.
