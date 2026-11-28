@@ -202,7 +202,6 @@ class Bond:
     def ingest(
         self, document: str, source: bytes | str | os.PathLike[str], *,
         format: Format | None = None, base: VersionId | None = None, title: str | None = None,
-        origin: str | None = None,
     ) -> WriteResult:
         """Store a file that is a source throughout, and file it in document.
 
@@ -212,17 +211,14 @@ class Bond:
         suffix, or is sniffed from the bytes, if not given; base and title work as in write_document. Raises
         WriteError (INVALID_CONTENT) for malformed content.
 
-        origin, if given, says where the file came from (a path or URL, as the caller knows it), and is
-        recorded on the history entry that files the version, for people to trace it back. It is filing, not
-        identity: it changes no version id, and verify never reads it. Ingesting bytes again where they already
-        are adds no entry, so it doesn't record a new origin either.
+        Where the file came from (a path on someone's disk, say) isn't recorded: such a path can name a person,
+        and Bond keeps no free text it doesn't need.
         """
-        return self.commit(self.plan_ingest(document, source, format=format, base=base, title=title, origin=origin))
+        return self.commit(self.plan_ingest(document, source, format=format, base=base, title=title))
 
     def plan_ingest(
         self, document: str, source: bytes | str | os.PathLike[str], *,
         format: Format | None = None, base: VersionId | None = None, title: str | None = None,
-        origin: str | None = None,
     ) -> WritePlan:
         """The plan ingest commits; raises WriteError as ingest does. Stores nothing."""
         if isinstance(source, bytes):
@@ -234,8 +230,8 @@ class Bond:
         whole = [Citation(CitationKind.SOURCE, VersionLocator(), [])]
         version = version_id(hash_bytes(data), fmt, whole)
         if self._records.version(version):  # stored already: only filing it is left, so skip parsing it again
-            return self._plan_filing(None, FilingChange(document, version, base, origin, title))
-        return self._plan_written(data, fmt, document, whole, base, STRICT, title, origin)
+            return self._plan_filing(None, FilingChange(document, version, base, title))
+        return self._plan_written(data, fmt, document, whole, base, STRICT, title)
 
     # --- reading versions -----------------------------------------------------
 
@@ -396,7 +392,7 @@ class Bond:
         """The plan write_document commits: checked now, against the workspace as it is, or WriteError with every
         issue. Stores nothing; commit(plan) does the write. See bond.plans."""
         data, fmt = _encoded(content, format)
-        return self._plan_written(data, fmt, document, citations, base, policy, title, None)
+        return self._plan_written(data, fmt, document, citations, base, policy, title)
 
     def _issues(
         self, content: bytes, format: Format, document: str, citations: Sequence[Citation], base: VersionId | None,
@@ -410,14 +406,14 @@ class Bond:
 
     def _plan_written(
         self, content: bytes, format: Format, document: str, citations: Sequence[Citation], base: VersionId | None,
-        policy: Policy, title: str | None, origin: str | None,
+        policy: Policy, title: str | None,
     ) -> WritePlan:
         if issues := self._issues(content, format, document, citations, base, policy, title):
             raise WriteError(issues)
         content_hash = hash_bytes(content)
         version = version_id(content_hash, format, list(citations))
         new = NewVersion(version, content_hash, format, content, list(citations))
-        return WritePlan(self.workspace.id, new, FilingChange(document, version, base, origin, title),
+        return WritePlan(self.workspace.id, new, FilingChange(document, version, base, title),
                          tuple(self._superseded(citations)), _SEAL)
 
     def _plan_filing(self, new: NewVersion | None, filing: FilingChange) -> WritePlan:
@@ -453,7 +449,7 @@ class Bond:
             self.blobs.put(new.content_hash, new.data)  # before any record names it
             before = partial(self._records.put, new)  # stored with its filing, only if that goes through
         f = plan.filing
-        filed = self._filing.file(f.version, f.document, f.base, origin=f.origin, before=before)
+        filed = self._filing.file(f.version, f.document, f.base, before=before)
         if isinstance(filed, Conflict):  # another write moved the document since the plan was made
             raise WriteError([_conflict_issue(filed)])
         if f.title is not None and (filed.advanced or f.base == f.version or self._untitled_since_filed(f.document)):

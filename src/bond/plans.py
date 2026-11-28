@@ -33,7 +33,6 @@ class FilingChange:
     document: str
     version: VersionId
     base: VersionId | None
-    origin: str | None = None
     title: str | None = None
 
 

@@ -79,7 +79,7 @@ def test_add_copies_files_in_as_sources_named_after_them_with_where_they_came_fr
         fax = bond.find("fax.md")
         assert fax is not None and bond.blob(fax.head) == b"# Fax\n\nCeiling leak for six weeks.\n"
         [entry] = bond.history("fax.md")
-        assert entry.origin == str(given["fax.md"].resolve())
+        assert str(given["fax.md"].parent) not in str(entry.to_dict())  # where it was on disk isn't kept
 
 
 def test_add_refuses_a_taken_name_unless_told_how_to_treat_it(home, tmp_path, capsys):

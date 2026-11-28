@@ -160,8 +160,8 @@ def run_new(args: argparse.Namespace) -> int:
 
 
 def run_add(args: argparse.Namespace) -> int:
-    """bond add: files into a workspace as sources (bond.sources), each a copy that stays as it was added,
-    with where it came from. Every file is checked before any is added."""
+    """bond add: files into a workspace as sources (bond.sources), each a copy that stays as it was added. Every
+    file is checked before any is added."""
     try:
         if args.name and len(args.files) > 1:
             raise BondError("--as names one file; add the others separately")
@@ -169,7 +169,7 @@ def run_add(args: argparse.Namespace) -> int:
             if not f.is_file():
                 raise BondError(f"not a file: {f}")
             readable(f.name)  # before reading any bytes
-        files = [NewSource(args.name or f.name, f.read_bytes(), str(f.resolve())) for f in args.files]
+        files = [NewSource(args.name or f.name, f.read_bytes()) for f in args.files]
         with home_of(args) as home, home.open(args.workspace) as bond:
             workspace = bond.workspace.name
             try:

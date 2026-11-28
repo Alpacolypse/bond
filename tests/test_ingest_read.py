@@ -31,28 +31,11 @@ def test_reingest_is_the_same_version_wherever_it_is_filed(bond):
     assert len(details.versions(bond)) == 1
 
 
-def test_an_origin_is_filed_with_the_version_not_part_of_it(bond):
-    with_origin = bond.ingest("policy", FIXTURES / "policy_ip112.md", origin="Policies/Acme/IP-112.md")
-    without = bond.ingest("copy", FIXTURES / "policy_ip112.md")
-    assert with_origin.version == without.version
-    [entry] = bond.history("policy")
-    assert (entry.version, entry.origin) == (with_origin.version, "Policies/Acme/IP-112.md")
-    assert entry.to_dict()["origin"] == "Policies/Acme/IP-112.md"
-    assert bond.history("copy")[0].origin is None
-    assert bond.verify(with_origin.version) == []
-
-
-def test_reingesting_where_the_bytes_are_records_no_new_origin(bond):
-    first = bond.ingest("policy", FIXTURES / "policy_ip112.md", origin="inbox/IP-112.md")
-    again = bond.ingest("policy", FIXTURES / "policy_ip112.md", origin="archive/IP-112.md")
-    assert (again.version, again.advanced) == (first.version, False)
-    assert [e.origin for e in bond.history("policy")] == ["inbox/IP-112.md"]
-
-
-def test_each_entry_keeps_the_origin_it_was_filed_with(bond):
-    v1 = bond.ingest("note", b"draft one", origin="drafts/one.md")
-    bond.ingest("note", b"draft two", base=v1.version, origin="drafts/two.md")
-    assert [e.origin for e in bond.history("note")] == ["drafts/one.md", "drafts/two.md"]
+def test_ingesting_the_same_bytes_elsewhere_is_the_same_version(bond):
+    first = bond.ingest("policy", FIXTURES / "policy_ip112.md")
+    copy = bond.ingest("copy", FIXTURES / "policy_ip112.md")
+    assert first.version == copy.version and bond.verify(first.version) == []
+    assert set(bond.history("policy")[0].to_dict()) == {"seq", "version", "base", "at"}  # nothing about the file's path
 
 
 def test_format_inference(bond):

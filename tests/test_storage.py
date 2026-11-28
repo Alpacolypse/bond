@@ -265,13 +265,6 @@ def test_supports_may_name_versions_outside_the_workspace(ws):
     assert ws._index.outside() == []
 
 
-def test_history_records_where_an_ingested_file_came_from(ws):
-    v1, v2 = new_version("Faxed page one."), new_version("Faxed page two.")
-    doc = filed(file_in(ws, v1, "fax", None, origin="Cases/001/fax.pdf")).document
-    filed(file_in(ws, v2, "fax", v1.id))
-    assert [e.origin for e in ws._filing.history(doc.id)] == ["Cases/001/fax.pdf", None]
-
-
 def test_threads_share_one_workspace(ws):
     per_thread = 25
 

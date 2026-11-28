@@ -48,8 +48,7 @@ def store(bond: Bond, request) -> Bond:
     written_by_pypdf = transcribe(bond, f"fax_case_{request.param}", TEXT_LAYER)  # the fax's own text layer, too
     assert written_by_pypdf.advanced
     bond.ingest("intake/Zelphine Quarrow (CL-QX7731).json", json.dumps(INTAKE).encode(), format=Format.JSON)
-    bond.ingest("roster/Wexmoor Tenants Union.csv", ROSTER.encode(), format=Format.CSV,
-                origin="Unions/Wexmoor Tenants Union/roster.csv")
+    bond.ingest("roster/Wexmoor Tenants Union.csv", ROSTER.encode(), format=Format.CSV)
     bond.ingest(
         "notes/Zelphine Quarrow.md",
         b"# Zelphine Quarrow\n\nMet at Wexmoor Tenants Union on 1961-04-17 (CL-QX7731).\n",
@@ -152,7 +151,6 @@ def test_every_record_value_is_a_hash_an_enum_a_number_or_a_registered_id(store)
 def test_the_words_are_in_the_store_so_their_absence_from_records_means_something(store):
     filing = " ".join(json.dumps(v, ensure_ascii=False) for k, v in keyed(store).items() if k[1:2] != ("records",))
     assert "Zelphine Quarrow" in filing and "CL-QX7731" in filing  # document names and a title are filing
-    assert "Unions/Wexmoor Tenants Union/roster.csv" in filing  # and so is an origin
     # And the content itself is the agent's to read, through the version.
     [summary] = [d for d in store.documents() if d.name == "summaries/CL-QX7731.json"]
     text = store.text(Ref(summary.head, VersionLocator()))
