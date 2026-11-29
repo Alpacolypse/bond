@@ -1,15 +1,14 @@
-"""What a host gives Bond: its documents to read, a way to keep what Bond accepted, and optionally its own search.
+"""What a host gives Bond: its documents to read, and a way to keep what Bond accepted.
 
-Bond is an engine: it checks writes, grounds search results in exact spans, traces and verifies. It isn't the
-system of record. A host (a document platform, a case system, an object store, or Bond's own storage in
-bond.storage.own) holds the documents and decides who may read them, and hands Bond three things:
+Bond is an engine: it checks writes, searches, traces and verifies. It isn't the system of record. A host (a
+document platform, a case system, an object store, or Bond's own storage in bond.storage.own) holds the documents
+and decides who may read them, and hands Bond two things:
 
 - a Resolver: the versions and documents of one workspace, as the caller may read them;
-- keep: how it keeps a WritePlan Bond accepted (its bytes, and its manifest, beside them in the host's store);
-- optionally a Searcher: the host's own search, whose results Bond grounds in exact spans with handles.
+- keep: how it keeps a WritePlan Bond accepted (its bytes, and its manifest, beside them in the host's store).
 
-Bond(resolver, workspace, keep=..., searcher=...) opens the engine on them. Bond.open(store, blobs) is the same
-engine on Bond's own storage, which is one host among others.
+Bond(resolver, workspace, keep=...) opens the engine on them. Bond.open(store, blobs) is the same engine on Bond's
+own storage, which is one host among others.
 
 A Resolver answers in tiers:
 
@@ -23,15 +22,14 @@ A Resolver answers in tiers:
    (Derived does), and loses only superseded-evidence warnings for versions no head holds any more.
 
 A host stores each planned version's bytes and its manifest (manifest(plan.new, created_at)) where its resolver
-will find them: docs/manifest.md specifies the manifest. Sources need no manifest: a version whose only citation
+will find them: docs/hosts.md specifies the manifest. Sources need no manifest: a version whose only citation
 is a whole-version SOURCE is named by its bytes and format alone (source_record).
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Generator, Sequence
+from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager
-from dataclasses import dataclass
 from typing import Protocol
 
 from .models import CitationKind, DocumentId, DocumentRef, HistoryEntry, StoredCitation, Version, VersionId
@@ -39,7 +37,7 @@ from .plans import WritePlan
 from .storage import CitationCounts, CitationEdge
 from .storage.records import Record, from_manifest, manifest, source_record, source_version
 
-__all__ = ["Derived", "Found", "Keep", "Record", "Resolver", "Searcher", "from_manifest", "manifest",
+__all__ = ["Derived", "Keep", "Record", "Resolver", "from_manifest", "manifest",
            "source_record", "source_version"]
 
 Keep = Callable[[WritePlan], bool]
@@ -48,30 +46,6 @@ plan.filing (plan.filing.version as the document's head, from plan.filing.base),
 advanced. It raises WriteError(stale_base) if the document moved since the plan was made: filing is a
 compare-and-set on the document's head, the one coordination Bond asks of a host. Keeping a plan again is
 harmless. Once keep returns, the host's Resolver must hold what it kept."""
-
-
-@dataclass(frozen=True)
-class Found:
-    """One result of a host's search: a passage of a document, as the host's index found it.
-
-    text is a verbatim excerpt of the document (Bond's normalization forgives whitespace, quote characters,
-    ligatures and hyphenated line breaks): Bond finds it in the document and pins it to an exact span. version is
-    the version the host searched, if it knows it; otherwise the document's head is meant. For a source with no
-    text of its own (a PDF), text is from one of its transcriptions, and Bond grounds it there."""
-
-    document: str
-    text: str
-    version: VersionId | None = None
-
-
-class Searcher(Protocol):
-    """A host's own search: keyword, semantic, anything. It finds; Bond grounds what it found in exact spans, each
-    with a handle to cite. Results outside the workspace's Resolver are dropped, so a searcher can't widen what a
-    caller may read."""
-
-    def search(self, query: str, documents: Sequence[str] | None, limit: int) -> Sequence[Found]:
-        """Up to limit passages for query, best first, in the given documents (by name) or in any."""
-        ...
 
 
 _WHOLE_VERSION = {"type": "version"}

@@ -59,8 +59,7 @@ How to work:
 1. documents(workspace) lists what is in a workspace, with each document's format. read(workspace, document) \
 shows one exactly as it is: read it in full before citing it. A source with no text of its own (a PDF) can't be \
 searched or cited until a transcription of it exists; reading one names its transcriptions, and you cite their text.
-2. To cite, search(workspace, phrases, document=...) for exactly the text you need (where a workspace has its own \
-search, a phrase can also be a query in your own words: what it finds comes back as exact spans). Each hit has a handle \
+2. To cite, search(workspace, phrases, document=...) for exactly the text you need. Each hit has a handle \
 naming that span, the handle of the passage it sits in, and support: "supported" when everything in it rests, \
 hop by hop, on declared sources; otherwise partially_supported, unsupported, unknown (missing dependencies or \
 budget) or not_applicable (nothing that needs support). Prefer supported evidence. To cite part of a passage, \
@@ -241,8 +240,7 @@ def authoring_tools(served: Served) -> list[ServedTool]:
         `workspace`), or only inside the span of a handle (`within`), e.g. to find a phrase inside a passage
         found earlier. Up to `limit` matches per phrase and workspace; each says which phrase it matched, the
         workspace it is in, where it is, the text around it (the match marked ▸like this◂), the handle of the
-        passage it sits in, its support status and the kinds of citation over it. Where the deployment gives a
-        workspace its own search, each phrase may be any query, and what it finds is pinned to exact spans.
+        passage it sits in, its support status and the kinds of citation over it.
         """
         return tools(workspace).search(phrases, document, within, limit, from_workspace)
 

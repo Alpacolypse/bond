@@ -10,14 +10,13 @@ history gives up.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Sequence
 
 import pytest
 
 from bond import Bond, BondError, Format, Ref, VersionLocator, WriteError
 from bond.authoring import Edit, Tools
 from bond.details import citation_counts, citation_edges
-from bond.host import Derived, Found, Record, from_manifest, manifest
+from bond.host import Derived, Record, from_manifest, manifest
 from bond.importers.reducto import REDUCTO
 from bond.models import DocumentId, DocumentRef, Issue, Version, VersionId, Workspace
 from bond.plans import WritePlan
@@ -162,69 +161,3 @@ def test_without_history_a_host_gives_up_only_warnings_about_superseded_evidence
     assert cite_old_policy(on_bonds_storage())  # Bond's history knows the policy moved past the cited version
     assert cite_old_policy(host_bond) == []  # a host with heads alone doesn't: no document holds the old version
 
-
-# --- a host's own search, grounded by Bond ---
-
-
-class Index:
-    """A host's search: it answers queries with passages it indexed, as a keyword or vector index would."""
-
-    def __init__(self, answers: dict[str, list[Found]]):
-        self.answers = answers
-        self.asked: list[tuple[str, Sequence[str] | None]] = []
-
-    def search(self, query: str, documents: Sequence[str] | None, limit: int) -> Sequence[Found]:
-        self.asked.append((query, documents))
-        return self.answers.get(query, [])[:limit]
-
-
-def searched(answers: dict[str, list[Found]]) -> tuple[Bond, Index]:
-    index = Index(answers)
-    bond = Bond.open(MemoryStore(), MemoryBlobs(), "case", searcher=index)
-    bond.ingest("policy", POLICY)
-    bond.ingest("fax", FAX, format=Format.PDF)
-    record(bond, "fax", REDUCTO, PARSE)
-    return bond, index
-
-
-def test_bond_grounds_what_a_hosts_search_found_in_exact_spans():
-    passage = "at least 6 weeks of written notice to the landlord"
-    bond, index = searched({"how long must a tenant wait?": [Found("policy", passage)]})
-    hits = bond.discover("how long must a tenant wait?")
-    assert index.asked == [("how long must a tenant wait?", None)]
-    assert [h.ref for h in hits] == [h.ref for h in bond.search(passage)]  # the span search would pin
-    assert hits[0].documents == ["policy"]
-
-
-def test_a_hosts_search_cant_reach_past_the_workspace_or_invent_text():
-    bond, _ = searched({"q": [
-        Found("someone-elses-case", "written notice"),  # not in this workspace: the resolver decides what is
-        Found("policy", "words the policy never says"),  # not in the document: nothing to pin
-        Found("policy", "written notice", VersionId("0" * 64)),  # a version this workspace doesn't hold
-    ]})
-    assert bond.discover("q") == []
-
-
-def test_a_passage_of_a_pdf_is_grounded_in_its_transcription():
-    bond, _ = searched({"who sent the fax?": [Found("fax", "Riverside Tenants Union")]})
-    hits = bond.discover("who sent the fax?")
-    assert hits and {h.ref.version for h in hits} == {bond.document("fax.reducto").head}
-    assert any(bond.check_support(h.ref).status.value == "supported" for h in hits)  # a block read from a page
-
-
-def test_without_a_searcher_discover_is_search():
-    bond = on_bonds_storage()
-    bond.ingest("policy", POLICY)
-    assert bond.discover("written notice") == bond.search("written notice")
-
-
-def test_an_agents_search_goes_to_the_hosts_search_and_within_stays_literal():
-    passage = "at least 6 weeks of written notice to the landlord"
-    bond, index = searched({"notice period": [Found("policy", passage)]})
-    tools = Tools(bond)
-    [hit] = tools.search("notice period")
-    assert hit.text == passage and index.asked == [("notice period", None)]
-    [inner] = tools.search("6 weeks", within=hit.handle)
-    assert inner.text == "6 weeks" and len(index.asked) == 1
-    tools.search("notice period", document="policy")
-    assert index.asked[-1] == ("notice period", ["policy"])

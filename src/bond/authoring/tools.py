@@ -201,10 +201,6 @@ def search(
 ) -> list[SearchHit]:
     """Matching text with exact handles, each with whether its support reaches declared sources.
 
-    Each phrase goes to the workspace's own search where its deployment provides one (any query, then: keywords,
-    a question), and Bond grounds what it finds in exact spans; otherwise each phrase is found as written. Within
-    a handle's span, a phrase is always found as written.
-
     Searches the current version of every document in the workspace and every workspace it links to, or only
     one of those workspaces (workspace, by name), or one document (in that workspace, or this one), or only
     inside the span of a handle (within), e.g. to find a phrase inside a passage found earlier. Several phrases
@@ -232,9 +228,8 @@ def search(
     found: list[SearchHit] = []
     for phrase in phrases:
         for where in searched:
-            in_documents = None if document is None else [document]
-            hits = (where.search(phrase, within=scope, limit=limit) if scope is not None
-                    else where.discover(phrase, documents=in_documents, limit=limit))
+            hits = where.search(phrase, documents=None if document is None else [document], within=scope,
+                                limit=limit)
             found += [_hit(bond, phrase, hit.ref, hit.workspace, hit.documents) for hit in hits]
     return found
 

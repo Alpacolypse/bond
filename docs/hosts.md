@@ -1,17 +1,16 @@
 # Hosts: running Bond on a system of record it doesn't own
 
-Bond is an engine. It checks writes, grounds search results in exact spans, traces and verifies. It doesn't need to be where documents live. A **host** holds the documents and decides who may read them: a document platform, a case system, an object store, a folder, or Bond's own storage. The host gives Bond three things:
+Bond is an engine. It checks writes, searches, traces and verifies. It doesn't need to be where documents live. A **host** holds the documents and decides who may read them: a document platform, a case system, an object store, a folder, or Bond's own storage. The host gives Bond two things:
 
 | The host gives | What it is | Required |
 |---|---|---|
 | a `Resolver` | one workspace's versions and documents, as the caller may read them | yes |
 | `keep` | how the host keeps a write Bond accepted: its bytes and its [manifest](#the-manifest) | to write |
-| a `Searcher` | the host's own search, whose results Bond grounds in exact spans | no |
 
 ```python
 from bond import Bond
 
-bond = Bond(resolver, workspace, keep=keep, searcher=searcher)   # the engine on a host's workspace
+bond = Bond(resolver, workspace, keep=keep)                       # the engine on a host's workspace
 bond = Bond.open(store, blobs, "case-001")                        # the same engine on Bond's own storage
 ```
 
@@ -36,17 +35,9 @@ A version the resolver gives must stay readable by its id: citations point at ve
 
 Without `keep`, Bond checks and plans writes, and `commit` refuses: the host commits each plan its own way, for example as a step in its own event log.
 
-## A Searcher
+## Transcribers
 
-A host's search is better at finding than Bond's phrase match: keywords, meaning, ranking. Bond is better at citing. So the work is split. `Searcher.search(query, documents, limit)` returns `Found(document, text, version=None)` passages, and `Bond.discover(query)` grounds each one:
-
-- Bond finds the passage's text in that document (the version named, else its head) under Bond's normalization, and pins every match to an exact span with a handle and its support status, as `search` does.
-- For a source with no text (a PDF), it grounds the passage in the source's current transcriptions.
-- It drops what it can't ground: a document the resolver doesn't hold (so a searcher can't widen what a caller may read), a version it doesn't hold, or text that isn't in the document.
-
-The agent tools' `search` goes through `discover`, so with a searcher an agent can search in its own words and still get exact handles. `search(within=...)` stays a literal phrase match inside one span. Without a searcher, `discover` is `search`.
-
-Transcribers are the host's too: a deployment runs a producer (Reducto, OCR) and records its output with `bond.transcription.record` ([python-api.md](python-api.md#transcriptions)).
+Transcribers are the host's: a deployment runs a producer (Reducto, OCR) and records its output with `bond.transcription.record` ([python-api.md](python-api.md#transcriptions)).
 
 ## The manifest
 

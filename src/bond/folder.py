@@ -37,7 +37,7 @@ from pathlib import Path, PurePosixPath
 
 from .api import Bond, Links
 from .formats import from_suffix
-from .host import Derived, Record, Searcher, from_manifest, manifest, source_record, source_version
+from .host import Derived, Record, from_manifest, manifest, source_record, source_version
 from .ids import hash_bytes
 from .locators import VersionLocator
 from .models import (
@@ -77,11 +77,11 @@ class Folder(Derived):
 
     @classmethod
     def open(
-        cls, root: str | os.PathLike[str], *, searcher: Searcher | None = None, links: Links = (),
+        cls, root: str | os.PathLike[str], *, links: Links = (),
     ) -> Bond:
         """The engine on a folder: it reads the folder's files and keeps its writes there."""
         folder = cls(root)
-        return Bond(folder, folder.workspace, keep=folder.keep, searcher=searcher, links=links)
+        return Bond(folder, folder.workspace, keep=folder.keep, links=links)
 
     def _workspace(self) -> Workspace:
         path = self.meta / "workspace.json"

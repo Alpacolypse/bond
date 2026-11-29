@@ -22,7 +22,7 @@ from typing import Concatenate
 
 from . import kinds
 from .formats import from_suffix, parse, sniff, spec
-from .host import Keep, Resolver, Searcher
+from .host import Keep, Resolver
 from .ids import citation_id, hash_bytes, version_id
 from .locators import VersionLocator, contains, overlaps
 from .models import (
@@ -88,18 +88,16 @@ class Bond:
 
     def __init__(
         self, resolver: Resolver, workspace: Workspace, *, keep: Keep | None = None,
-        searcher: Searcher | None = None, links: Links = (), parsed_cache_size: int = DEFAULT_PARSED_CACHE_SIZE,
+        links: Links = (), parsed_cache_size: int = DEFAULT_PARSED_CACHE_SIZE,
     ):
         """The engine on a host's workspace: it reads what resolver gives it, and commit hands each plan to keep.
 
         workspace names the host's workspace (plans are made in its id). Without keep, Bond checks and plans
-        writes but commit refuses: the host keeps each plan its own way. searcher is the host's own search,
-        which find grounds in exact spans; without it, find searches phrases itself. links are the workspaces
-        this one links to (see set_links). Up to parsed_cache_size parsed versions are kept in memory."""
+        writes but commit refuses: the host keeps each plan its own way. links are the workspaces this one
+        links to (see set_links). Up to parsed_cache_size parsed versions are kept in memory."""
         self.workspace = workspace
         self._source = resolver  # what the engine reads
         self._keep = keep  # how the host keeps what the engine accepted
-        self._searcher = searcher
         self._own: OwnStorage | None = None  # Bond's own storage, on a Bond opened on it
         self._owned: list[object] = []  # what this Bond opened itself, and closes
         self.set_links(links)
@@ -109,13 +107,13 @@ class Bond:
     @classmethod
     def open(
         cls, store: Store, blobs: Blobs, workspace: str | None = None, *, create: bool = True, links: Links = (),
-        searcher: Searcher | None = None, parsed_cache_size: int = DEFAULT_PARSED_CACHE_SIZE,
+        parsed_cache_size: int = DEFAULT_PARSED_CACHE_SIZE,
     ) -> Bond:
         """The engine on Bond's own storage: the workspace named workspace in store (created if missing, unless
         create is False; with no name, the only one there is), its bytes in blobs. The store and blobs stay the
         caller's: close() leaves them open."""
         own = OwnStorage(store, blobs, workspace, create)
-        bond = cls(own, own.workspace, keep=own.keep, searcher=searcher, links=links,
+        bond = cls(own, own.workspace, keep=own.keep, links=links,
                    parsed_cache_size=parsed_cache_size)
         bond._own = own
         return bond
@@ -324,40 +322,6 @@ class Bond:
                 if len(hits) >= limit:
                     return hits
         return hits
-
-    @_one_view
-    def discover(self, query: str, *, documents: list[str] | None = None, limit: int = 50) -> list[Hit]:
-        """Search with the host's own search, and ground what it found in exact spans: each hit is a span Bond found
-        and pinned, with its declarations, as search gives them. Without a searcher, this is search(query).
-
-        The host's searcher finds passages, by keywords, meaning or anything else; Bond finds each passage's text
-        in the document it names (the version it names, or else the document's head) and pins every match. For a
-        source with no text (a PDF), Bond grounds the passage in its current transcriptions. A result Bond can't
-        ground is dropped: a document this workspace doesn't hold (so a searcher can't widen what may be read), a
-        version it doesn't hold, or text that isn't in the document."""
-        if limit < 1:
-            raise ValueError("limit must be at least 1")
-        if self._searcher is None:
-            return self.search(query, documents=documents, limit=limit)
-        hits: dict[Ref, Hit] = {}
-        for found in self._searcher.search(query, documents, limit):
-            if documents is not None and found.document not in documents:
-                continue
-            doc = self._source.document(found.document)
-            if doc is None:
-                continue
-            record = self._record(found.version or doc.head)
-            if record is None:
-                continue
-            versions = [record.version]
-            if not spec(record.version.format).has_text:
-                versions = [self._version(t.version) for t in self.transcriptions_of(record.version.id) if t.current]
-            for version in versions:
-                for hit in self._search_version(version, found.text):
-                    hits.setdefault(hit.ref, hit)
-                    if len(hits) >= limit:
-                        return list(hits.values())
-        return list(hits.values())
 
     def _search_scope(self, documents: list[str] | None, within: Ref | None) -> list[Version]:
         if within is not None:
