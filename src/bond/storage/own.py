@@ -32,7 +32,7 @@ class OwnStorage:
         self.filing = Filing(store, self.workspace.id)  # its documents
         self.index = MemoryIndex(self.records, self.filing)  # reverse lookups, derived from both
 
-    # --- the Resolver ---
+    # --- the Resolver, with History and Index ---
 
     def record(self, version: VersionId) -> Record | None:
         return self.records.as_stored(version)

@@ -15,12 +15,13 @@ from bond import Bond, BondError, Citation, CitationKind, Format, Ref, TextLocat
 from bond.authoring import Edit, Tools
 from bond.details import citation_counts, citation_edges
 from bond.folder import Folder
+from bond.host import History, Index
 from bond.importers.reducto import REDUCTO
 from bond.models import IssueCode, SupportStatus
 from bond.storage.local import MemoryBlobs
 from bond.storage.store import MemoryStore
 from bond.transcription import record
-from conftest import FIXTURES, refused, written
+from conftest import FIXTURES, own, refused, written
 
 POLICY = (FIXTURES / "policy_ip112.md").read_bytes()
 FAX = (FIXTURES / "fax_case_001.pdf").read_bytes()
@@ -211,3 +212,9 @@ def test_without_history_a_host_gives_up_only_warnings_about_superseded_evidence
 
     assert cite_old_policy(on_bonds_storage())  # Bond's history knows the policy moved past the cited version
     assert cite_old_policy(Folder.open(tmp_path)) == []  # a folder keeps heads only: nothing holds the old version
+
+
+def test_only_what_a_host_offers_is_asked_of_it(tmp_path: Path):
+    own_storage, folder = own(on_bonds_storage()), Folder(tmp_path)
+    assert isinstance(own_storage, History) and isinstance(own_storage, Index)  # its index and histories are used
+    assert not isinstance(folder, History) and not isinstance(folder, Index)  # Bond works these out itself

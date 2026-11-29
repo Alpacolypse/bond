@@ -22,7 +22,7 @@ from typing import Concatenate
 
 from . import kinds
 from .formats import from_suffix, parse, sniff, spec
-from .host import Keep, Resolver
+from .host import Keep, Reads, Resolver
 from .ids import citation_id, hash_bytes, version_id
 from .locators import VersionLocator, contains, overlaps
 from .models import (
@@ -96,7 +96,7 @@ class Bond:
         writes but commit refuses: the host keeps each plan its own way. links are the workspaces this one
         links to (see set_links). Up to parsed_cache_size parsed versions are kept in memory."""
         self.workspace = workspace
-        self._source = resolver  # what the engine reads
+        self._source = Reads(resolver)  # what the engine reads: the host's resolver, and what follows from it
         self._keep = keep  # how the host keeps what the engine accepted
         self._owned: list[object] = []  # what this Bond opened itself, and closes
         self.set_links(links)

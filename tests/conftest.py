@@ -93,8 +93,8 @@ def overwrite(store: Store, key: Key, value: bytes) -> None:
 
 def own(bond: Bond) -> OwnStorage:
     """Bond's own storage under a Bond opened on it, for tests that reach behind the engine."""
-    assert isinstance(bond._source, OwnStorage)
-    return bond._source
+    assert isinstance(bond._source.resolver, OwnStorage)
+    return bond._source.resolver
 
 
 def rewrite_record(bond: Bond, version: VersionId, change: Callable[[dict[str, Any]], None]) -> None:

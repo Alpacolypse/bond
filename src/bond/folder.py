@@ -37,7 +37,7 @@ from pathlib import Path, PurePosixPath
 
 from .api import Bond, Links
 from .formats import from_suffix
-from .host import Derived, Record, from_manifest, manifest, source_record, source_version
+from .host import Record, from_manifest, manifest, source_record, source_version
 from .ids import hash_bytes
 from .locators import VersionLocator
 from .models import (
@@ -62,7 +62,7 @@ META = ".bond"
 LOCK_TIMEOUT = 10.0  # seconds keep waits for another writer's lock before giving up
 
 
-class Folder(Derived):
+class Folder:
     """A folder of files as one workspace, read and written in place. See the module's docstring."""
 
     def __init__(self, root: str | os.PathLike[str]):
@@ -94,7 +94,7 @@ class Folder(Derived):
         obj = json.loads(path.read_text(encoding="utf-8"))
         return Workspace(obj["id"], obj["name"], obj["created_at"])
 
-    # --- the Resolver: versions by id ---
+    # --- the Resolver ---
 
     def record(self, version: VersionId) -> Record | None:
         path = self.meta / "manifests" / f"{version}.json"
@@ -114,8 +114,6 @@ class Folder(Derived):
                 if data is not None and hash_bytes(data) == content_hash:
                     return data
         return None
-
-    # --- the Resolver: what is in play ---
 
     def versions(self) -> list[Version]:
         found: dict[VersionId, Version] = {}

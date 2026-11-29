@@ -20,12 +20,21 @@ What Bond writes for a host is small. Sources need nothing from Bond: a version 
 
 ## The Resolver
 
-`bond.host.Resolver` answers in tiers. A host implements tiers 1 and 2. `bond.host.Derived` derives tiers 3 and 4 from them.
+`bond.host.Resolver` is five methods:
 
-1. **Versions by id.** `record(version)` gives a version and its citations, from its manifest or, for a source, from `source_record(bytes, format, created_at)`. `blob(content_hash)` gives its bytes by sha256. Write checks, support, trace, verify and reading need only these.
-2. **What is in play.** `versions()`, `documents()` and `document(name)`. Search, listing and resolving handles need these, and they are the host's access control: what the resolver leaves out can't be found or cited.
-3. **Reverse lookups.** `supported_by`, and the viewer's `outside`, `counts` and `edges`.
-4. **History.** `history` and `holding`. A host with heads only gives up one thing: the warning that cited evidence has been superseded, for versions no head holds any more.
+| Method | Gives |
+|---|---|
+| `record(version)` | a version and its citations: from its manifest or, for a source, `source_record(bytes, format, created_at)` |
+| `blob(content_hash)` | a version's bytes, by sha256 |
+| `versions()` | every version in the workspace |
+| `documents()`, `document(name)` | the workspace's documents, each with its head (its current version) |
+
+That is all Bond requires to read. What `versions` and `documents` leave out can't be found or cited, so they are the host's access control. Bond works out everything else from them, such as which citations rest on a version and the viewer's graph.
+
+A host may offer two more things, and Bond uses them when it does:
+
+- **`History`** (`history`, `holding`): the versions each document held before its head. Without it, a document holds only its head. The one thing lost is the warning that cited evidence was superseded, once no head holds it.
+- **`Index`** (`supported_by`, `outside`, `counts`, `edges`, `view`): reverse lookups the host keeps up to date. Without one, Bond scans every record, once per query. That's fine for one case's documents. Bond's own storage keeps an index.
 
 A version the resolver gives must stay readable by its id: citations point at versions, so a cited version that disappears breaks the chain that rests on it. That makes **version pins** the one hard requirement on a platform: S3 object versions, a document store's revisions, git objects, an EHR's document versions. A platform with no pins keeps a copy of each version when it is first cited, as the [folder host](#the-folder-host) does.
 
@@ -93,4 +102,4 @@ case-001/.bond/pins/<sha256>                the bytes of every version Bond wrot
 - **Writers coordinate** through a lock file in `.bond`, which makes `keep`'s compare-and-set safe across processes on one machine.
 - Everything Bond knows is in the folder. A fresh `Folder.open` on it verifies and traces every output, as `tests/test_folder.py` checks.
 
-`tests/test_folder.py` runs the same agent scenario on Bond's own storage and on a folder, a host with tiers 1 and 2 alone, and checks they answer the same.
+`tests/test_folder.py` runs the same agent scenario on Bond's own storage and on a folder, a host with the five required methods alone, and checks they answer the same.

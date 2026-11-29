@@ -19,7 +19,7 @@ Changes must also keep the [invariants](concepts.md#invariants).
 ```
 src/bond/
   api.py          the Bond class: the core API
-  host.py         what a host gives Bond: Resolver and keep; Derived; the manifest
+  host.py         what a host gives Bond: Resolver and keep, optionally History and Index; the manifest
   folder.py       a reference host: a folder of files, with Bond's provenance beside them in .bond
   models.py       plain data types passed in and out of the core API
   details.py      lower-level reads for tools built on the core: version records, places, JSON Pointers, reverse lookups
