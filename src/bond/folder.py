@@ -151,7 +151,7 @@ class Folder(Derived):
         with self._lock():
             doc = self.document(f.document)
             if conflict := filing_problem(doc, f.document, f.base, f.version):
-                raise WriteError([Issue(conflict.code, conflict.message, hint=conflict.hint)])
+                raise WriteError([conflict.issue()])
             if plan.new is not None:
                 data, created = plan.new.data, now()
                 citations = list(plan.new.citations)

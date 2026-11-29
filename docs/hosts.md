@@ -93,4 +93,4 @@ case-001/.bond/pins/<sha256>                the bytes of every version Bond wrot
 - **Writers coordinate** through a lock file in `.bond`, which makes `keep`'s compare-and-set safe across processes on one machine.
 - Everything Bond knows is in the folder. A fresh `Folder.open` on it verifies and traces every output, as `tests/test_folder.py` checks.
 
-`tests/test_host.py` runs the same agent scenario on Bond's own storage and on a host with tiers 1 and 2 alone, and checks they answer the same. `tests/test_folder.py` checks that a folder does too.
+`tests/test_folder.py` runs the same agent scenario on Bond's own storage and on a folder, a host with tiers 1 and 2 alone, and checks they answer the same.

@@ -55,7 +55,7 @@ from .models import (
 from .parsers import Malformed, ParsedDoc
 from .plans import FilingChange, WritePlan
 from .policies import STRICT, Policy
-from .storage import Blobs, Conflict, NewVersion, filing_problem
+from .storage import Blobs, NewVersion, filing_problem
 from .storage.own import OwnStorage
 from .storage.records import Record
 from .storage.store import Store
@@ -98,7 +98,6 @@ class Bond:
         self.workspace = workspace
         self._source = resolver  # what the engine reads
         self._keep = keep  # how the host keeps what the engine accepted
-        self._own: OwnStorage | None = None  # Bond's own storage, on a Bond opened on it
         self._owned: list[object] = []  # what this Bond opened itself, and closes
         self.set_links(links)
         # Per instance, so the cache doesn't keep this Bond alive after it is closed.
@@ -113,10 +112,7 @@ class Bond:
         create is False; with no name, the only one there is), its bytes in blobs. The store and blobs stay the
         caller's: close() leaves them open."""
         own = OwnStorage(store, blobs, workspace, create)
-        bond = cls(own, own.workspace, keep=own.keep, links=links,
-                   parsed_cache_size=parsed_cache_size)
-        bond._own = own
-        return bond
+        return cls(own, own.workspace, keep=own.keep, links=links, parsed_cache_size=parsed_cache_size)
 
     @classmethod
     def local(
@@ -142,13 +138,6 @@ class Bond:
             raise
         bond._owned.append(store)
         return bond
-
-    @property
-    def storage(self) -> OwnStorage:
-        """Bond's own storage, on a Bond opened on it (open, local); raises BondError on a host's."""
-        if self._own is None:
-            raise BondError("this Bond reads a host's workspace and stores nothing of its own")
-        return self._own
 
     def _record(self, version: VersionId) -> Record | None:
         """The record held here under version; raises BondError if it names another (a corrupt store)."""
@@ -434,7 +423,7 @@ class Bond:
         issues = _label_issues(document, title) + self._check(content, format, citations, policy, frozenset())
         version = version_id(hash_bytes(content), format, list(citations))
         if conflict := filing_problem(self._source.document(document), document, base, version):
-            issues.append(_conflict_issue(conflict))
+            issues.append(conflict.issue())
         return issues
 
     def _plan_written(
@@ -454,7 +443,7 @@ class Bond:
         issues = _label_issues(filing.document, filing.title)
         conflict = filing_problem(self._source.document(filing.document), filing.document, filing.base, filing.version)
         if conflict:
-            issues.append(_conflict_issue(conflict))
+            issues.append(conflict.issue())
         if issues:
             raise WriteError(issues)
         return WritePlan(self.workspace.id, new, filing, _seal=_SEAL)
@@ -562,17 +551,12 @@ class Bond:
         """The document with this name, with its head; None if there is none."""
         return self._source.document(name)
 
-    def retitle(self, name: str, title: str | None) -> DocumentRef:
-        """Give a document a new title for people to read it by (None for none), changing no version or provenance.
-        The latest title wins. Raises UnknownDocument; ValueError for a blank title. On a host's workspace, the
-        title is filed as a plan its keep keeps (the head filed again, with the title), and None is refused: clearing
-        a title there is the host's own business."""
-        if title is not None and not title.strip():
-            raise ValueError("a document's title must be a non-empty string, or None")
-        if self._own is not None:
-            return self._own.retitle(name, title)
-        if title is None:
-            raise BondError("clearing a title is the host's own business on a host's workspace")
+    def retitle(self, name: str, title: str) -> DocumentRef:
+        """Give a document a new title for people to read it by, changing no version or provenance: its head is
+        filed again, with the title, and the latest title wins. Raises UnknownDocument; ValueError for a blank
+        title."""
+        if not title.strip():
+            raise ValueError("a document's title must be a non-empty string")
         head = self.document(name).head
         self.commit(self._plan_filing(None, FilingChange(name, head, head, title)))
         return self.document(name)
@@ -811,10 +795,6 @@ def _encoded(content: bytes | str, format: Format | None) -> tuple[bytes, Format
     """Content as stored, UTF-8 for text, and its format, sniffed if not given."""
     data = content.encode("utf-8") if isinstance(content, str) else content
     return data, format or sniff(data)
-
-
-def _conflict_issue(conflict: Conflict) -> Issue:
-    return Issue(conflict.code, conflict.message, hint=conflict.hint)
 
 
 def _label_issues(document: str, title: str | None) -> list[Issue]:

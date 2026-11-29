@@ -23,7 +23,7 @@ from bond.jsonvalue import JsonValue
 from bond.locators import locator_from_dict
 from bond.storage.store import Key
 from bond.transcription import transcribe
-from conftest import refused, written
+from conftest import own, refused, written
 
 HASH = re.compile(r"[0-9a-f]{64}")
 WORKSPACE_ID = re.compile(r"ws_[0-9a-f]{32}")  # Bond's id for a workspace, never its name
@@ -111,7 +111,7 @@ def test_words_offered_as_tag_attributes_are_refused(store):
 
 def keyed(bond: Bond) -> dict[Key, Any]:
     """Every key in the store, with its value as JSON."""
-    store = bond.storage.store
+    store = own(bond).store
     found = {}
     for key in store.list(()):
         data = store.get(key)

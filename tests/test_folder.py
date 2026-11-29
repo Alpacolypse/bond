@@ -1,5 +1,7 @@
-"""A folder as the system of record: the customer's files are the documents, and Bond keeps only provenance beside
-them, in .bond. Nothing of Bond's lives anywhere else, so a fresh engine on the folder answers as the first did.
+"""Bond on a system of record it doesn't own, here a folder: the customer's files are the documents, and Bond keeps
+only provenance beside them, in .bond. The same agent scenario comes out the same as on Bond's own storage, except
+for what only history gives (superseded-evidence warnings), and nothing of Bond's lives anywhere but the folder, so a
+fresh engine on it answers as the first did.
 """
 
 from __future__ import annotations
@@ -8,17 +10,64 @@ import json
 from pathlib import Path
 
 import pytest
-from test_host import POLICY, scenario
 
-from bond import Bond, Citation, CitationKind, Ref, TextLocator, VersionLocator, WriteError
-from bond.authoring import Tools
+from bond import Bond, BondError, Citation, CitationKind, Format, Ref, TextLocator, VersionLocator, WriteError
+from bond.authoring import Edit, Tools
+from bond.details import citation_counts, citation_edges
 from bond.folder import Folder
+from bond.importers.reducto import REDUCTO
 from bond.models import IssueCode, SupportStatus
 from bond.storage.local import MemoryBlobs
 from bond.storage.store import MemoryStore
-from conftest import refused, written
+from bond.transcription import record
+from conftest import FIXTURES, refused, written
+
+POLICY = (FIXTURES / "policy_ip112.md").read_bytes()
+FAX = (FIXTURES / "fax_case_001.pdf").read_bytes()
+PARSE = (FIXTURES / "fax_case_001.reducto.json").read_bytes()
 
 QUOTE = "at least 6 weeks of written notice to the landlord"
+
+
+def on_bonds_storage() -> Bond:
+    return Bond.open(MemoryStore(), MemoryBlobs(), "case")
+
+
+def scenario(bond: Bond, policy_name: str = "policy", fax_name: str = "fax") -> dict[str, object]:
+    """Ingest a policy and a fax, record the fax's transcription, then write, refuse, edit and race as an agent."""
+    tools = Tools(bond)
+    bond.ingest(policy_name, POLICY)
+    bond.ingest(fax_name, FAX, format=Format.PDF)
+    record(bond, fax_name, REDUCTO, PARSE)
+    policy, fax = bond.document(policy_name).head, bond.document(fax_name).head
+
+    hits = tools.search("written notice to the landlord")
+    draft = (f'# <bond:cite kind="unsourced">Summary</bond:cite>\n\n'
+             f'<bond:cite kind="quote" from="{hits[0].handle}">{hits[0].text}</bond:cite>\n')
+    first = written(tools.write("summary.md", draft))
+    summary = bond.document("summary.md").head
+    whole = Ref(summary, VersionLocator())
+
+    second = written(tools.edit("summary.md", [Edit("Summary", "Notice")], first.base))
+    race = refused(tools.write("summary.md", draft.replace("Summary", "Overview"), first.base))
+    uncited = refused(tools.write("other.md", "Words nobody cited.\n"))
+
+    trace = bond.trace(whole)
+    return {
+        "hits": [(h.handle, h.text) for h in hits],
+        "first": (first.base, first.advanced, first.support),
+        "second": (second.base, second.advanced, second.support),
+        "race": race,
+        "uncited": uncited,
+        "documents": [(d.name, d.head) for d in bond.documents()],
+        "support": bond.check_support(whole).status,
+        "trace": (sorted(map(repr, trace.nodes)), len(trace.edges), trace.complete),
+        "verify": bond.verify(bond.document("summary.md").head),
+        "transcriptions": [(t.version, t.producer, t.documents) for t in bond.transcriptions_of(fax)],
+        "cited_by": sorted(c.id for c in bond.cited_by(Ref(policy, VersionLocator()))),
+        "counts": citation_counts(bond),
+        "edges": sorted(map(repr, citation_edges(bond))),
+    }
 
 
 def cite_policy(bond: Bond, document: str = "notes/summary.md") -> str:
@@ -37,7 +86,7 @@ def with_policy(root: Path) -> Bond:
 
 def test_a_folder_gets_the_same_answers_as_bonds_own_storage(tmp_path: Path):
     on_folder = scenario(Folder.open(tmp_path), "policy.md", "fax.pdf")
-    on_bond = scenario(Bond.open(MemoryStore(), MemoryBlobs(), "case"), "policy.md", "fax.pdf")
+    on_bond = scenario(on_bonds_storage(), "policy.md", "fax.pdf")
     folder_docs, bond_docs = on_folder.pop("documents"), on_bond.pop("documents")
     assert isinstance(folder_docs, list) and isinstance(bond_docs, list)
     assert sorted(folder_docs) == sorted(bond_docs)  # a folder lists by file time, Bond's storage by filing
@@ -136,3 +185,29 @@ def test_two_writers_from_one_base_cant_both_win(tmp_path: Path):
     assert bond.document(name).head == one.version and (tmp_path / name).read_text() == "Draft one"
     entries = list((tmp_path / ".bond" / "documents").glob("*.json"))
     assert [json.loads(e.read_text())["head"] for e in entries] == [one.version]
+
+
+def test_without_keep_the_engine_plans_but_stores_nothing(tmp_path: Path):
+    folder = Folder(tmp_path)
+    bond = Bond(folder, folder.workspace)
+    plan = bond.plan_ingest("policy.md", POLICY)
+    assert plan.new is not None and bond.documents() == []
+    with pytest.raises(BondError, match="opened without keep"):
+        bond.commit(plan)
+    folder.keep(plan)  # the host keeps it its own way, and the engine reads it from there
+    assert bond.document("policy.md").head == plan.new.id
+    assert bond.search("written notice")
+
+
+def test_without_history_a_host_gives_up_only_warnings_about_superseded_evidence(tmp_path: Path):
+    def cite_old_policy(bond: Bond) -> list[str]:
+        tools = Tools(bond)
+        bond.ingest("policy.md", POLICY)
+        old = tools.search(QUOTE)[0]
+        draft = f'<bond:cite kind="quote" from="{old.handle}">{old.text}</bond:cite>\n'
+        written(tools.write("first.md", draft))  # cited, so a folder pins it
+        bond.ingest("policy.md", POLICY + b"\nRevised.\n", base=bond.document("policy.md").head)
+        return written(tools.write("second.md", draft)).warnings
+
+    assert cite_old_policy(on_bonds_storage())  # Bond's history knows the policy moved past the cited version
+    assert cite_old_policy(Folder.open(tmp_path)) == []  # a folder keeps heads only: nothing holds the old version

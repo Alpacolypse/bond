@@ -1,7 +1,7 @@
 """The Store contract, and Bond's layers on it.
 
 A Store only creates, reads and lists write-once keys (bond.storage.store); every store a host brings must pass the
-first half of this file. The second half checks what Bond builds on a store (bond.storage.layers) that the shared
+first half of this file. The second half checks what Bond builds on a store (own(bond).layers) that the shared
 storage contract in test_storage.py can't see: what is in the keys, and how a crash between writes leaves things.
 """
 
@@ -18,7 +18,7 @@ from bond.models import HistoryEntry
 from bond.storage import Conflict, Filed
 from bond.storage.local import MemoryBlobs
 from bond.storage.store import Key, LastKey, MemoryStore, Store, key_from_path, key_path, now
-from conftest import STORES, store_of
+from conftest import STORES, own, store_of
 
 
 @pytest.fixture(params=STORES)
@@ -109,8 +109,8 @@ def test_a_claimed_name_with_no_entries_is_not_a_document_and_is_reused():
     # A writer that crashed after claiming a name, before writing the document's first entry.
     store = MemoryStore()
     ws = Bond.open(store, MemoryBlobs())
-    claim = ws.storage.filing.claim("note")
-    assert ws.find("note") is None and ws.storage.filing.documents() == []
+    claim = own(ws).filing.claim("note")
+    assert ws.find("note") is None and own(ws).filing.documents() == []
     v = new_version("One.")
     result = file_in(ws, v, "note", None)
     assert isinstance(result, Filed) and result.document.id == claim.id
@@ -120,10 +120,10 @@ def test_a_crash_before_the_entry_leaves_an_unfiled_version_that_a_retry_files()
     store = MemoryStore()
     ws = Bond.open(store, MemoryBlobs())
     v = new_version("One.")
-    ws.storage.records.put(v)  # the record went in, then the writer stopped
-    assert ws.find("note") is None and ws.storage.index.holding(v.id) == []
+    own(ws).records.put(v)  # the record went in, then the writer stopped
+    assert ws.find("note") is None and own(ws).index.holding(v.id) == []
     assert isinstance(file_in(ws, v, "note", None), Filed)  # the retry
-    assert [d.name for d in ws.storage.index.holding(v.id)] == ["note"]
+    assert [d.name for d in own(ws).index.holding(v.id)] == ["note"]
 
 
 def test_an_entry_taken_by_the_same_version_is_a_write_that_already_happened():
@@ -133,8 +133,8 @@ def test_an_entry_taken_by_the_same_version_is_a_write_that_already_happened():
     doc = file_in(ws, v1, "note", None)
     assert isinstance(doc, Filed)
     # Another writer filed v2 from v1 between this writer's read and its append.
-    assert ws.storage.filing.append(doc.document.id, HistoryEntry(2, v2.id, v1.id, now()))
-    ws.storage.records.put(v2)
+    assert own(ws).filing.append(doc.document.id, HistoryEntry(2, v2.id, v1.id, now()))
+    own(ws).records.put(v2)
     again = file_in(ws, v2, "note", v1.id)
     assert isinstance(again, Filed) and not again.advanced
     late = new_version("Late.")
@@ -148,7 +148,7 @@ def test_titles_are_a_log_and_the_latest_wins():
     v = new_version("One.")
     doc = file_in(ws, v, "note", None)
     assert isinstance(doc, Filed)
-    for title in ("First", None, "Third"):
+    for title in ("First", "Second", "Third"):
         ws.retitle("note", title)
     found = ws.find("note")
     assert found is not None and found.title == "Third"
@@ -174,10 +174,10 @@ def test_another_bond_on_the_same_store_sees_writes_at_its_next_query():
     a, b = Bond.open(store, MemoryBlobs(), "case"), Bond.open(store, MemoryBlobs(), "case")
     src = new_version("Evidence.")
     assert isinstance(file_in(a, src, "src", None), Filed)
-    assert [v.id for v in b.storage.index.versions()] == [src.id]  # b's index catches up
+    assert [v.id for v in own(b).index.versions()] == [src.id]  # b's index catches up
     v = new_version("More.")
     assert isinstance(file_in(a, v, "src", src.id), Filed)
-    assert [d.head for d in b.storage.index.holding(src.id)] == [v.id]
+    assert [d.head for d in own(b).index.holding(src.id)] == [v.id]
     assert b.workspace == a.workspace
 
 
@@ -189,8 +189,8 @@ def test_documents_and_versions_list_oldest_first():
         v = new_version(f"Version {i}.")
         versions.append(v.id)
         assert isinstance(file_in(ws, v, name, None), Filed)
-    assert [d.name for d in ws.storage.filing.documents()] == names
-    assert [v.id for v in ws.storage.index.versions()] == versions
+    assert [d.name for d in own(ws).filing.documents()] == names
+    assert [v.id for v in own(ws).index.versions()] == versions
 
 
 class CountingStore(MemoryStore):
@@ -235,4 +235,4 @@ def test_a_version_id_that_isnt_one_is_unknown_not_a_key_error(bond):
 
     with pytest.raises(UnknownVersion):
         bond.verify(VersionId("Not/an-ID"))
-    assert bond.storage.records.version(VersionId("Not/an-ID")) is None
+    assert own(bond).records.get(VersionId("Not/an-ID")) is None

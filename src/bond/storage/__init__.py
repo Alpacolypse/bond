@@ -35,6 +35,7 @@ from ..models import (
     CitationKind,
     DocumentRef,
     Format,
+    Issue,
     IssueCode,
     VersionId,
 )
@@ -82,6 +83,10 @@ class Conflict:
     code: IssueCode
     message: str
     hint: str
+
+    def issue(self) -> Issue:
+        """The conflict as a write's issue: what WriteError carries."""
+        return Issue(self.code, self.message, hint=self.hint)
 
 
 class BlobMissing(BondError):

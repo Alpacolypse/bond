@@ -20,6 +20,7 @@ from bond.parsers import JsonDoc, Malformed
 from bond.storage import NewVersion
 from bond.storage.index import MemoryIndex
 from bond.storage.local import LocalBlobs
+from bond.storage.own import OwnStorage
 from bond.storage.sql import SqlStore
 from bond.storage.sqlite import SQLiteStore
 from bond.storage.store import Key, MemoryStore, Store, key_path
@@ -90,24 +91,30 @@ def overwrite(store: Store, key: Key, value: bytes) -> None:
         pytest.skip(f"can't overwrite keys in {type(store).__name__}")
 
 
+def own(bond: Bond) -> OwnStorage:
+    """Bond's own storage under a Bond opened on it, for tests that reach behind the engine."""
+    assert isinstance(bond._source, OwnStorage)
+    return bond._source
+
+
 def rewrite_record(bond: Bond, version: VersionId, change: Callable[[dict[str, Any]], None]) -> None:
     """Change a version's stored record (its JSON, as bond.storage.records writes it) behind Bond's back."""
     key = (bond.workspace.id, "records", version)
-    data = bond.storage.store.get(key)
+    data = own(bond).store.get(key)
     assert data is not None, version
     record = json.loads(data)
     change(record)
-    overwrite(bond.storage.store, key, dumps(record).encode())
-    bond.storage.index = MemoryIndex(bond.storage.records, bond.storage.filing)  # read what was rewritten
+    overwrite(own(bond).store, key, dumps(record).encode())
+    own(bond).index = MemoryIndex(own(bond).records, own(bond).filing)  # read what was rewritten
 
 
 def store_unchecked(bond: Bond, content: str, citations: list[Citation], document: str) -> VersionId:
     """Store a version the way another code path might: with a valid id, but none of Bond's checks."""
     data = content.encode()
     version = version_id(hash_bytes(data), Format.MARKDOWN, citations)
-    bond.storage.blobs.put(hash_bytes(data), data)
+    own(bond).blobs.put(hash_bytes(data), data)
     new = NewVersion(version, hash_bytes(data), Format.MARKDOWN, data, citations)
-    bond.storage.filing.file(version, document, None, before=lambda: bond.storage.records.put(new))
+    own(bond).filing.file(version, document, None, before=lambda: own(bond).records.put(new))
     return version
 
 

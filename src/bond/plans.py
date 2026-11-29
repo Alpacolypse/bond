@@ -2,8 +2,9 @@
 
 Bond.plan_write (and plan_ingest) checks a write against the workspace as it is and returns a WritePlan, or raises
 WriteError with every issue, as the write itself would. Planning stores nothing. Bond.commit(plan) does the write:
-the version's blob, then its record, then the history entry that files it, then its title. So a caller can check
-a write without doing it (an agent's dry run), or decide it in one step and do it in the next.
+it hands the plan to the workspace's host, which stores the version and files it (on Bond's own storage: the blob,
+then the record, then the history entry that files it, then the title). So a caller can check a write without
+doing it (an agent's dry run), or decide it in one step and do it in the next.
 
 A plan lives in the process that made it, and only the Bond of its workspace commits it: commit refuses a plan
 Bond's checks didn't make, since it doesn't check it again. A host that keeps writes as steps of its own (an agent

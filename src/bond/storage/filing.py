@@ -193,7 +193,7 @@ class Filing:
         value: JsonObject = {"version": entry.version, "base": entry.base, "at": entry.at}
         return self.store.create((*self._entries(doc), entry.seq), encode(value))
 
-    def retitle(self, name: str, title: str | None) -> DocumentRef:
+    def retitle(self, name: str, title: str) -> DocumentRef:
         """Give a document its next title entry; the last writer wins, and no title conflicts with a write. Raises
         UnknownDocument."""
         claim = self.claim_of(name)

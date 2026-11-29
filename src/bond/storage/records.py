@@ -57,16 +57,6 @@ class Records:
         data = self.store.get((*self.prefix, v))
         return None if data is None else _record(v, decode(data, "a version's record"))
 
-    def version(self, v: VersionId) -> Version | None:
-        """A stored version, or None if it isn't stored here."""
-        record = self.get(v)
-        return None if record is None else record.version
-
-    def citations(self, v: VersionId) -> list[StoredCitation]:
-        """The citations a version was written with, in id order; none if it isn't stored here."""
-        record = self.get(v)
-        return [] if record is None else list(record.citations)
-
     def ids(self) -> Iterator[VersionId]:
         """Every version stored, in no particular order."""
         for key in self.store.list(self.prefix):

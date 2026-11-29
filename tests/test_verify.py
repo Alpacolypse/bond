@@ -21,7 +21,7 @@ from bond import (
 from bond.models import Issue, SupportStatus
 from bond.storage.local import LocalBlobs
 from case_001 import SUMMARY, build_citations
-from conftest import overwrite, planned_issues, rewrite_record, store_unchecked
+from conftest import overwrite, own, planned_issues, rewrite_record, store_unchecked
 
 FIRST = "Water leaking through the bathroom ceiling for 8 weeks."
 
@@ -44,8 +44,9 @@ def check(bond, content: str, citations: list[Citation], policy: Policy = STRICT
 
 def blob_path(bond, version: VersionId):
     """Where a version's bytes are, to damage them as a failing disk or a careless hand might."""
-    assert isinstance(bond.storage.blobs, LocalBlobs)
-    return bond.storage.blobs.path(details.version(bond, version).content_hash)
+    blobs = own(bond).blobs
+    assert isinstance(blobs, LocalBlobs)
+    return blobs.path(details.version(bond, version).content_hash)
 
 
 def codes(issues: list[Issue]) -> set[IssueCode]:
@@ -208,9 +209,9 @@ def bond_citations(bond, version: VersionId) -> list[Citation]:
 def test_a_whole_record_swapped_under_another_key_is_caught(bond):
     a = bond.ingest("a", b"First note.", format=Format.MARKDOWN).version
     b = bond.ingest("b", b"Second note.", format=Format.MARKDOWN).version
-    b_record = bond.storage.store.get((bond.workspace.id, "records", b))
+    b_record = own(bond).store.get((bond.workspace.id, "records", b))
     assert b_record is not None
-    overwrite(bond.storage.store, (bond.workspace.id, "records", a), b_record)  # an intact record, under the wrong key
+    overwrite(own(bond).store, (bond.workspace.id, "records", a), b_record)  # an intact record, under the wrong key
     with pytest.raises(BondError, match="corrupt"):
         bond.blob(a)
     assert IssueCode.ID_MISMATCH in {i.code for i in bond.verify(a)}

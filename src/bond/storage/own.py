@@ -10,7 +10,7 @@ from __future__ import annotations
 from contextlib import AbstractContextManager
 from functools import partial
 
-from ..models import DocumentId, DocumentRef, HistoryEntry, Issue, StoredCitation, Version, VersionId, WriteError
+from ..models import DocumentId, DocumentRef, HistoryEntry, StoredCitation, Version, VersionId, WriteError
 from ..plans import WritePlan
 from . import Blobs, CitationCounts, CitationEdge, Conflict
 from .filing import Filing
@@ -84,7 +84,7 @@ class OwnStorage:
         f = plan.filing
         filed = self.filing.file(f.version, f.document, f.base, before=before)
         if isinstance(filed, Conflict):  # another write moved the document since the plan was made
-            raise WriteError([Issue(filed.code, filed.message, hint=filed.hint)])
+            raise WriteError([filed.issue()])
         if f.title is not None and (filed.advanced or f.base == f.version or self._untitled_since_filed(f.document)):
             self.filing.retitle(f.document, f.title)
         return filed.advanced
@@ -95,6 +95,3 @@ class OwnStorage:
         plan made to relabel the head (its base its version) applies its title whatever came before."""
         head = self.filing.get(document)
         return head is not None and self.filing.titled_after(head.ref.id) < head.seq
-
-    def retitle(self, name: str, title: str | None) -> DocumentRef:
-        return self.filing.retitle(name, title)
