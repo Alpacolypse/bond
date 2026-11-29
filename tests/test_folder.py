@@ -17,6 +17,7 @@ from bond.details import citation_counts, citation_edges
 from bond.folder import Folder
 from bond.host import History
 from bond.importers.reducto import REDUCTO
+from bond.manifest import from_manifest, manifest
 from bond.models import IssueCode, SupportStatus
 from bond.transcription import record
 from conftest import FIXTURES, local, refused, written
@@ -220,3 +221,13 @@ def test_a_source_a_person_edits_after_it_was_cited_is_superseded_evidence(tmp_p
 
 def test_a_folder_keeps_history_and_bond_works_out_the_rest(tmp_path: Path):
     assert isinstance(Folder(tmp_path), History)
+
+
+def test_a_manifest_depends_on_its_version_alone(tmp_path: Path):
+    bond = with_policy(tmp_path)
+    plan = bond.plan_write("note.md", "A note.", [Citation(CitationKind.UNSOURCED, TextLocator(0, 7), [])])
+    assert plan.new is not None
+    assert manifest(plan.new) == manifest(plan.new)  # keeping one version twice gives the same bytes
+    assert json.loads(manifest(plan.new))["bond_manifest"] == 1 and "created_at" not in json.loads(manifest(plan.new))
+    with pytest.raises(BondError, match="format 2"):
+        from_manifest(manifest(plan.new).replace(b'"bond_manifest":1', b'"bond_manifest":2'), "2026-11-29")

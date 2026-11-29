@@ -105,7 +105,7 @@ class Folder:
             return None
         path = self.meta / "manifests" / f"{version}.json"
         if path.is_file():
-            return from_manifest(path.read_bytes(), version)
+            return from_manifest(path.read_bytes(), _mtime(path), version)
         return next((r for _, r in self._sources() if r.version.id == version), None)
 
     def blob(self, content_hash: str) -> bytes | None:
@@ -120,7 +120,7 @@ class Folder:
     def versions(self) -> list[Version]:
         found: dict[VersionId, Version] = {}
         for path in (self.meta / "manifests").glob("*.json"):
-            found[VersionId(path.stem)] = from_manifest(path.read_bytes(), VersionId(path.stem)).version
+            found[VersionId(path.stem)] = from_manifest(path.read_bytes(), _mtime(path), VersionId(path.stem)).version
         for _, record in self._sources():
             found.setdefault(record.version.id, record.version)
         return sorted(found.values(), key=lambda v: (v.created_at, v.id))
@@ -161,7 +161,7 @@ class Folder:
             if conflict := filing_problem(doc, f.document, f.base, f.version):
                 raise WriteError([conflict.issue()])
             if plan.new is not None:
-                data, body = plan.new.data, manifest(plan.new, now())
+                data, body = plan.new.data, manifest(plan.new)
                 cited = [s.version for c in plan.new.citations for s in c.supports if isinstance(s, Ref)]
             else:
                 record = self.record(f.version)
@@ -275,8 +275,7 @@ class Folder:
             data = _read(path)
             if data is None:
                 return None
-            at = datetime.fromtimestamp(stat.st_mtime, UTC).isoformat(timespec="microseconds")
-            seen = ((stat.st_mtime_ns, stat.st_size), source_record(data, fmt, at))
+            seen = ((stat.st_mtime_ns, stat.st_size), source_record(data, fmt, _mtime(path)))
             self._hashed[path] = seen
         return seen[1]
 
@@ -289,7 +288,7 @@ class Folder:
             return
         path = self.meta / "manifests" / f"{version}.json"
         if not path.is_file() and (data := self.blob(record.version.content_hash)) is not None:
-            _create(path, manifest(source_version(data, record.version.format), record.version.created_at))
+            _create(path, manifest(source_version(data, record.version.format)))
         entries = self._entries()
         for doc in self.documents():
             entry = entries.get(doc.name)
@@ -362,6 +361,11 @@ class Folder:
         finally:
             os.close(fd)
             lock.unlink(missing_ok=True)
+
+
+def _mtime(path: Path) -> str:
+    """When a file was last written, as Bond records times: when the folder kept what it holds."""
+    return datetime.fromtimestamp(path.stat().st_mtime, UTC).isoformat(timespec="microseconds")
 
 
 def _is_id(value: str) -> bool:

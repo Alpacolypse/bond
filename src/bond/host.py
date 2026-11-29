@@ -38,9 +38,12 @@ from .plans import WritePlan
 Keep = Callable[[WritePlan], bool]
 """How a host keeps a plan Bond accepted: store plan.new (its bytes, and its manifest) if there is one, file
 plan.filing (plan.filing.version as the document's head, from plan.filing.base, with plan.filing.title if given),
-and return whether the document advanced. Filing is a compare-and-set on the document's head, the one coordination
-Bond asks of a host: if filing_problem finds one, keep raises WriteError with it. Keeping a plan again is harmless.
-Once keep returns, the host's Resolver must hold what it kept."""
+and return whether the document advanced.
+
+Filing is a compare-and-set on the document's head as the host knows it, including writes it has accepted but not
+yet applied: if filing_problem finds a conflict, keep raises WriteError with it. Once keep returns, the same
+caller's Resolver shows what was kept (read your writes). Keeping a plan again is harmless. A host that applies
+writes later (an event log) meets this with an overlay of its unapplied writes; docs/hosts.md says how."""
 
 
 class Resolver(Protocol):

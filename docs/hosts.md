@@ -23,7 +23,7 @@ What Bond writes for a host is small. Sources need nothing from Bond: a version 
 
 | Method | Gives |
 |---|---|
-| `record(version)` | a version and its citations: from its manifest or, for a source, `source_record(bytes, format, created_at)` |
+| `record(version)` | a version and its citations, and when the host kept it: `from_manifest(manifest, created_at)` or, for a source, `source_record(bytes, format, created_at)` |
 | `blob(content_hash)` | a version's bytes, by sha256 |
 | `versions()` | every version in the workspace |
 | `documents()`, `document(name)` | the workspace's documents, each with its head (its current version) |
@@ -32,13 +32,23 @@ That is all Bond requires to read. What `versions` and `documents` leave out can
 
 A host that keeps the versions each document held may also offer **`History`** (`history`, `holding`), and Bond uses it. Without it, a document holds only its head, and the one thing lost is the warning that cited evidence was superseded once no head holds it. Reverse lookups (what cites a version, the viewer's graph) Bond works out itself, by reading every record once per query: fine for one case's documents.
 
-A version the resolver gives should stay readable by its id: citations point at versions, so a cited version that disappears leaves what rests on it unverifiable. Bond never keeps a copy to prevent that; it reports it (`verify` says `blob_missing`, a support check says `unknown`). So a host whose platform keeps versions of its own (S3 object versions, git, a document store's revisions, an EHR's document versions) keeps everything verifiable, and one that doesn't ([a plain folder](#the-folder-host)) keeps current documents verifiable, and what cites an edited or deleted one becomes unverifiable. Bond is never a second copy of the system of record.
+**Durability is the host's.** A version the resolver gives should stay readable by its id: citations point at versions, so a cited version that disappears leaves what rests on it unverifiable. Bond never keeps a copy to prevent that; it reports it (`verify` says `blob_missing`, a support check says `unknown`). Bond is never a second copy of the system of record. In practice:
+
+- **A host that keeps versions** (S3 versioning, git, a document store's revisions) stays verifiable: every version anything cites can be read.
+- **A plain folder** ([the folder host](#the-folder-host)) keeps current documents verifiable; what cites an edited or deleted one becomes unverifiable.
+- **A workspace others link to** (shared policies, say) must keep every version anything in those workspaces cites, or editing a policy leaves every workspace that cited it unverifiable.
 
 ## keep
 
-`keep(plan)` stores `plan.new`, if there is one (its `data`, and `manifest(plan.new, created_at)`), files `plan.filing` (its `version` becomes the document's head, from `base`) and returns whether the document advanced. Filing is a compare-and-set on the document's head: if the head isn't `base` any more, `keep` raises `WriteError` with `stale_base` (`bond.host.filing_problem` says exactly when). That is the only coordination Bond asks of a host. Keeping a plan twice is harmless, and once `keep` returns, the resolver must hold what was kept.
+`keep(plan)` stores `plan.new`, if there is one (its `data`, and `manifest(plan.new)`), files `plan.filing` (its `version` becomes the document's head, from `base`) and returns whether the document advanced. It is the one seam between Bond and a host's storage, and its rule is short:
 
-Without `keep`, Bond checks and plans writes, and `commit` refuses: the host commits each plan its own way, for example as a step in its own event log.
+- **Compare-and-set on the head, as the host knows it.** `keep` files the version only if the document's head is `plan.filing.base`; otherwise it raises `WriteError` with `stale_base` (`bond.host.filing_problem` says exactly when). "As the host knows it" includes writes the host has accepted but not yet applied.
+- **Read your writes.** Once `keep` returns, the same caller's resolver shows what was kept.
+- Keeping a plan twice is harmless.
+
+A host that writes straight to its store (a folder, a database, an object store with conditional writes) meets this directly. A host that writes events for an orchestrator to apply later meets it with an overlay: `keep` appends the event and records it for the rest of the turn, and the resolver reads the log plus that overlay. Two writes in one turn are then ordered: the second sees the first as the head, and is refused if it started from an older one. Two turns writing one document at once are the log's to settle: it applies an event only if its base is still the head, and the turn that lost finds the head isn't its version when it next reads.
+
+Without `keep`, Bond checks and plans writes, and `commit` refuses: for a host that only wants plans (a batch pipeline, say). The agent tools need `keep`.
 
 ## Transcribers
 
@@ -49,20 +59,20 @@ Transcribers are the host's: a deployment runs a producer (Reducto, OCR) and rec
 A manifest is a version's record without its content: canonical JSON (sorted keys, no spaces, UTF-8), as `bond.host.manifest` writes it and `bond.host.from_manifest` reads it.
 
 ```json
-{"citations":[{"claim":{"end":49,"start":0,"type":"text"},"id":"5c0f…","kind":"quote","producer":null,
-  "supports":[["9b41…",{"end":465,"start":412,"type":"text"}]]}],
- "content_hash":"e3b0…","created_at":"2026-11-29T10:00:00.000000+00:00","format":"markdown","id":"7d2a…"}
+{"bond_manifest":1,"citations":[{"claim":{"end":49,"start":0,"type":"text"},"id":"5c0f…","kind":"quote",
+  "producer":null,"supports":[["9b41…",{"end":465,"start":412,"type":"text"}]]}],
+ "content_hash":"e3b0…","format":"markdown","id":"7d2a…"}
 ```
 
 | Field | Holds |
 |---|---|
+| `bond_manifest` | the manifest's format: 1. A manifest without it is format 1 |
 | `id` | the version's id (below) |
 | `content_hash` | sha256 of the version's bytes, hex |
 | `format` | `markdown`, `json`, `csv`, `tsv` or `pdf` |
-| `created_at` | when it was written (ISO 8601, UTC). A label, not provenance: not hashed |
 | `citations` | each citation once, in id order: its `id`, `kind`, `claim` (a [locator](concepts.md#locators) in this version), `producer` (a registered producer's id, or null) and `supports`, as `[version, locator]` pairs |
 
-A support inside the version itself names the version's own id.
+A support inside the version itself names the version's own id. A manifest depends on its version alone: keeping one version twice gives the same bytes, so a step re-run by a host gives the same content-addressed reference. When a version was kept is the host's to say (`from_manifest(data, created_at)`), and so is anything else a host wants to record beside it.
 
 **Ids.** Anyone can recompute both kinds of id from a manifest and the bytes, with no Bond state:
 
@@ -73,9 +83,18 @@ Supports name other versions by id, so ids form a Merkle DAG: an output's id com
 
 A manifest holds no content: hashes, enums, positional locators and producer ids, never text from a document (`tests/test_private_data_stays_out_of_records.py` checks this against adversarial documents). A host can keep it beside the output, as object metadata, a sidecar file or a database row, or embed it in an export envelope.
 
+**Changing the manifest.** Hosts keep manifests for as long as they keep documents, so the format changes only in these ways:
+
+- **A new optional field:** the same format number. Readers ignore fields they don't know.
+- **A new value of a known field** (a citation kind, a locator type, a format): the same format number. A Bond that doesn't know the value refuses to read that manifest and says so, so a reader learns it before a writer relies on it.
+- **A changed meaning or shape:** a new format number. Readers keep reading every older number, and refuse a newer one by name.
+- **Ids never change meaning.** A new way of hashing would be a new tag (`bond.version.v3`), and both would be read; no stored id is ever reinterpreted.
+
+`verify` checks every version against today's rules and the policy its caller passes. Policy is chosen at write time by whoever writes (the agent tools use theirs), and isn't recorded.
+
 ## The folder host
 
-`bond.folder.Folder` is the host Bond ships, on the plainest system of record there is: a folder of files, which people read and edit with their own tools (an editor, a synced drive, git). `bond.local` makes each workspace one.
+`bond.folder.Folder` is the host Bond ships, on the plainest system of record there is: a folder of files, which people read and edit with their own tools (an editor, a synced drive, git). `bond.local` makes each workspace one. Its lock is a file, so it orders writers on one machine only: two machines writing one synced folder at once can still race.
 
 ```python
 from bond.folder import Folder

@@ -48,6 +48,7 @@ class Versioned:
     def __init__(self, name: str = "case"):
         self.workspace = Workspace("ws_" + hash_bytes(name.encode())[:32], name, now())
         self.manifests: dict[VersionId, bytes] = {}
+        self.kept_at: dict[VersionId, str] = {}
         self.data: dict[str, bytes] = {}
         self.docs: dict[str, tuple[DocumentRef, list[HistoryEntry]]] = {}
 
@@ -56,13 +57,14 @@ class Versioned:
 
     def record(self, version: VersionId) -> Record | None:
         found = self.manifests.get(version)
-        return None if found is None else from_manifest(found, version)
+        return None if found is None else from_manifest(found, self.kept_at[version], version)
 
     def blob(self, content_hash: str) -> bytes | None:
         return self.data.get(content_hash)
 
     def versions(self) -> list[Version]:
-        return sorted((from_manifest(m).version for m in self.manifests.values()), key=lambda v: (v.created_at, v.id))
+        return sorted((from_manifest(m, self.kept_at[v]).version for v, m in self.manifests.items()),
+                      key=lambda v: (v.created_at, v.id))
 
     def documents(self) -> list[DocumentRef]:
         return [doc for doc, _ in self.docs.values()]
@@ -84,7 +86,8 @@ class Versioned:
             raise WriteError([conflict.issue()])
         if plan.new is not None:
             self.data[plan.new.content_hash] = plan.new.data
-            self.manifests.setdefault(plan.new.id, manifest(plan.new, now()))
+            self.manifests.setdefault(plan.new.id, manifest(plan.new))
+            self.kept_at.setdefault(plan.new.id, now())
         history = [] if doc is None else self.docs[f.document][1]
         advanced = doc is None or doc.head != f.version
         if advanced:
@@ -113,7 +116,7 @@ def manifest_path(bond: Bond, version: VersionId) -> Path:
     path = folder(bond).meta / "manifests" / f"{version}.json"
     if not path.is_file():
         v = bond._version(version)
-        path.write_bytes(manifest(source_version(bond.blob(version), v.format), v.created_at))
+        path.write_bytes(manifest(source_version(bond.blob(version), v.format)))
     return path
 
 

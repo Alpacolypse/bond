@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping
-from datetime import datetime
 from typing import Any
 
 import pytest
@@ -124,9 +123,9 @@ def test_every_record_value_is_a_hash_an_enum_a_number_or_a_registered_id(store)
     records = kept(store, "manifests")
     assert records
     for r in records:
-        assert set(r) == {"id", "content_hash", "format", "created_at", "citations"}, "a field this check doesn't cover"
+        assert set(r) == {"bond_manifest", "id", "content_hash", "format", "citations"}, "a field this check doesn't cover"
+        assert r["bond_manifest"] == 1
         assert HASH.fullmatch(r["id"]) and HASH.fullmatch(r["content_hash"]) and r["format"] in formats
-        datetime.fromisoformat(r["created_at"])
         for c in r["citations"]:
             assert set(c) == {"id", "kind", "claim", "producer", "supports"}, "a field this check doesn't cover"
             assert HASH.fullmatch(c["id"]) and c["kind"] in kinds
