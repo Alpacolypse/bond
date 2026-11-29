@@ -17,7 +17,7 @@ from bond import (
 from bond.authoring import AGENT_POLICY, Tools
 from bond.importers.text_layer import TEXT_LAYER
 from bond.transcription import transcribe
-from conftest import FIXTURES, folder, local, planned_issues, written
+from conftest import FIXTURES, Versioned, planned_issues, written
 
 NOTE = "Six weeks of written notice."
 
@@ -25,6 +25,12 @@ NOTE = "Six weeks of written notice."
 def span(text: str, phrase: str) -> TextLocator:
     start = text.index(phrase)
     return TextLocator(start, start + len(phrase))
+
+
+@pytest.fixture
+def bond():
+    """Freshness is about superseded versions, so these run on a host that keeps them (a folder doesn't)."""
+    return Versioned().bond()
 
 
 def test_a_version_held_as_a_head_somewhere_isnt_superseded(bond):
@@ -39,7 +45,7 @@ def test_a_version_held_as_a_head_somewhere_isnt_superseded(bond):
 
 
 def test_a_linked_version_is_newer_or_not_in_the_workspace_that_holds_it(bond):
-    policies = local(folder(bond).root.parent / "policies")
+    policies = Versioned("policies").bond()
     v1 = policies.ingest("policy", NOTE.encode(), format=Format.MARKDOWN).version
     bond.set_links([policies])
     cite = [Citation(CitationKind.QUOTE, TextLocator(0, 9), [Ref(v1, span(NOTE, "Six weeks"))])]

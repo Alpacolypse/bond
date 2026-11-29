@@ -239,7 +239,8 @@ class Bond:
         on its own Bond.
         Matching is case-insensitive and forgives whitespace, quote characters, ligatures and hyphenated line
         breaks. Matches are not collapsed. Each hit carries its direct declarations; check_support() says
-        whether a match's support reaches declared sources.
+        whether a match's support reaches declared sources. A version whose bytes the host no longer has (its file
+        changed or removed) has nothing to match, and is skipped.
         """
         if limit < 1:
             raise ValueError("limit must be at least 1")
@@ -249,7 +250,11 @@ class Bond:
         for version in self._search_scope(documents, within):
             if not spec(version.format).has_text:
                 continue
-            for hit in self._search_version(version, phrase):
+            try:
+                found = self._search_version(version, phrase)
+            except CorruptVersion:  # the host no longer has its bytes: nothing to match
+                continue
+            for hit in found:
                 if within is not None and not contains(within.locator, hit.ref.locator):
                     continue
                 hits.append(hit)

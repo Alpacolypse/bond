@@ -162,7 +162,7 @@ def run_new(args: argparse.Namespace) -> int:
 
 
 def run_add(args: argparse.Namespace) -> int:
-    """bond add: files into a workspace as sources (bond.sources), each a copy that stays as it was added. Every
+    """bond add: files into a workspace's folder as sources (bond.sources), each copied from where it is. Every
     file is checked before any is added."""
     try:
         if args.name and len(args.files) > 1:

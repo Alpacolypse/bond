@@ -189,15 +189,16 @@ def test_a_call_that_cant_be_carried_out_is_an_error_the_agent_can_read(bond, ca
     assert "search()" in bad_handle
 
 
-def test_a_failure_the_agent_cant_fix_is_a_crash_not_an_explanation(bond, case):
-    # The folder loses a version's bytes: nothing the agent asked for was wrong, so nothing about it is explained.
+def test_a_document_changed_outside_bond_is_explained_without_its_internals(bond, case):
+    # A person edits a file Bond wrote: the version Bond checked is gone, and the agent is told so in its terms.
     content_hash = details.version(bond, case["fax"]).content_hash
-    (folder(bond).meta / "pins" / content_hash).unlink()
+    (folder(bond).root / "fax_case_001.reducto").write_text("{}")
 
     async def steps(client: Client):
         return await error(client, "read", workspace=CASE, document="fax_case_001.reducto")
 
     message = session(bond, steps)
+    assert "changed or removed" in message
     assert content_hash not in message and case["fax"] not in message and "blob" not in message
 
 

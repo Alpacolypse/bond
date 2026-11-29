@@ -127,7 +127,8 @@ def test_a_title_is_a_label_set_by_a_write(bond):
     assert bond.document("policy").title == "Policy"
 
 
-def test_search_reads_current_versions(bond):
+def test_search_reads_current_versions(versioned):
+    bond = versioned
     v1 = bond.ingest("policy", b"Six weeks of notice.")
     v2 = bond.ingest("policy", b"Eight weeks of notice.", base=v1.version)
     bond.ingest("other", b"Notice is optional.")

@@ -32,7 +32,7 @@ That is all Bond requires to read. What `versions` and `documents` leave out can
 
 A host that keeps the versions each document held may also offer **`History`** (`history`, `holding`), and Bond uses it. Without it, a document holds only its head, and the one thing lost is the warning that cited evidence was superseded once no head holds it. Reverse lookups (what cites a version, the viewer's graph) Bond works out itself, by reading every record once per query: fine for one case's documents.
 
-A version the resolver gives must stay readable by its id: citations point at versions, so a cited version that disappears breaks the chain that rests on it. That makes **version pins** the one hard requirement on a platform: S3 object versions, a document store's revisions, git objects, an EHR's document versions. A platform with no pins keeps a copy of each version when it is first cited, as the [folder host](#the-folder-host) does.
+A version the resolver gives should stay readable by its id: citations point at versions, so a cited version that disappears leaves what rests on it unverifiable. Bond never keeps a copy to prevent that; it reports it (`verify` says `blob_missing`, a support check says `unknown`). So a host whose platform keeps versions of its own (S3 object versions, git, a document store's revisions, an EHR's document versions) keeps everything verifiable, and one that doesn't ([a plain folder](#the-folder-host)) keeps current documents verifiable, and what cites an edited or deleted one becomes unverifiable. Bond is never a second copy of the system of record.
 
 ## keep
 
@@ -89,13 +89,12 @@ case-001/notes/summary.md                   an output an agent wrote: a plain fi
 case-001/.bond/workspace.json               the workspace's id
 case-001/.bond/documents/<sha256>.json      per document Bond filed or saw cited: its name, title and history
 case-001/.bond/manifests/<version>.json     per version Bond filed or saw cited
-case-001/.bond/pins/<sha256>                the bytes of every version Bond filed or saw cited
 ```
 
 - **The files are the documents**, named by their paths. A file people put there is a source if Bond reads its suffix (`.md`, `.json`, `.csv`, `.tsv`, `.pdf`). Removing a file takes it out of what agents can read.
-- **Pins.** A folder keeps no old versions, so keeping a write pins what it cites: its bytes and manifest go into `.bond`. A source edited or deleted after it was cited still verifies.
-- **History.** A source a person edits gets a new version, and `.bond/documents` remembers the versions it held, so an agent citing the old one is told it was superseded.
-- **Outputs never pass for sources.** If a person edits an output's file, Bond keeps reading the version it wrote, pinned, and `drift()` names it, until the next write puts the file back.
+- **No copies.** The folder's files are the only bytes there are. A folder keeps no old versions, so once a cited source is edited or deleted, what cites it is reported unverifiable, never quietly trusted.
+- **History.** A source a person edits gets a new version, and `.bond/documents` remembers the versions it held, so a trace of what cites the old one says a newer one exists.
+- **Outputs never pass for sources.** If a person edits an output's file, the version Bond wrote can't be read any more, and Bond never takes the edit for a source: `drift()` names the document, search skips it, and an agent reading it is told it was changed outside Bond, until the next write to it.
 - **Names stay inside the folder.** A name with `..`, a leading `/`, a dot-directory, or a path through a file is refused with `invalid_name`.
 - **Writers coordinate** through a lock file in `.bond`, which makes `keep`'s compare-and-set safe across processes on one machine.
 - **Everything Bond knows is in the folder.** A fresh engine on it verifies and traces every output, as `tests/test_folder.py` checks.
@@ -106,5 +105,5 @@ For whoever runs Bond on documents that matter:
 
 - **Manifests** hold no content (above), and every file Bond names in `.bond` is named by a hash, never by a document's name.
 - **`.bond/documents`** holds documents' names and titles, which may be anything a person or agent typed.
-- **`.bond/pins`** holds copies of the bytes of every version Bond wrote or saw cited. Deleting a document's file doesn't delete its pinned copies, which is what keeps what cites it verifiable. To remove a document entirely, remove its pins too, and accept that what cited it can no longer be checked against it.
+- **Nothing else.** Bond keeps no copy of any document's bytes, so deleting a file from the folder removes its content entirely; what cited it can then no longer be checked against it.
 - **Anything that can write the folder can add a source.** A file in the folder is a source, so an agent whose own tools can write there could declare its own text a source. Keep workspace folders outside what agents can write ([Running Bond locally](local.md#only-people-add-sources)).

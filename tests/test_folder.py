@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from bond import Bond, BondError, Citation, CitationKind, Format, Ref, TextLocator, VersionLocator, WriteError
-from bond.authoring import Edit, Tools
+from bond.authoring import Edit, ToolError, Tools
 from bond.details import citation_counts, citation_edges
 from bond.folder import Folder
 from bond.host import History
@@ -109,18 +109,21 @@ def test_a_source_needs_nothing_from_bond_until_it_is_cited(tmp_path: Path):
     assert list((tmp_path / ".bond" / "manifests").iterdir()) == []
     cite_policy(bond)
     policy = bond.document("policies/ip112.md").head
-    assert (tmp_path / ".bond" / "manifests" / f"{policy}.json").is_file()  # pinned when cited
+    assert (tmp_path / ".bond" / "manifests" / f"{policy}.json").is_file()  # noted when cited: its manifest only
+    assert sorted(p.name for p in (tmp_path / ".bond").iterdir()) == ["documents", "manifests", "workspace.json"]
 
 
-def test_a_source_changed_or_removed_after_it_was_cited_still_verifies(tmp_path: Path):
+def test_a_source_changed_or_removed_after_it_was_cited_is_reported_never_trusted(tmp_path: Path):
     bond = with_policy(tmp_path)
     summary = bond.document(cite_policy(bond)).head
+    policy = bond.document("policies/ip112.md").head
     source = tmp_path / "policies" / "ip112.md"
     source.write_bytes(POLICY.replace(b"6 weeks", b"8 weeks"))
-    assert bond.search("8 weeks of written notice")  # the folder's file is the document now
-    assert bond.verify(summary) == []
+    fresh = Folder(tmp_path).bond()  # Bond keeps no copy: the version the summary cites is gone with the edit
+    assert fresh.search("8 weeks of written notice")  # the folder's file is the document now
+    assert {(i.code, i.version) for i in fresh.verify(summary)} == {(IssueCode.BLOB_MISSING, policy)}
     source.unlink()
-    assert Folder(tmp_path).bond().verify(summary) == []
+    assert {(i.code, i.version) for i in Folder(tmp_path).bond().verify(summary)} == {(IssueCode.BLOB_MISSING, policy)}
 
 
 def test_an_output_never_passes_for_a_source(tmp_path: Path):
@@ -130,12 +133,13 @@ def test_an_output_never_passes_for_a_source(tmp_path: Path):
     (tmp_path / name).write_text("Edited by hand: no citations at all.\n")
     folder = Folder(tmp_path)
     assert folder.drift() == [name]
-    again = Bond(folder, folder.workspace, keep=folder.keep)
-    assert again.document(name).head == summary  # still what Bond wrote, pinned
-    assert again.check_support(Ref(summary, VersionLocator())).status is SupportStatus.SUPPORTED
-    (tmp_path / name).unlink()  # a person removed it: it's no longer a document, but what it was still verifies
+    again = folder.bond()
+    assert again.document(name).head == summary  # still the version Bond wrote, never the edit as a source
+    assert {(i.code, i.version) for i in again.verify(summary)} == {(IssueCode.BLOB_MISSING, summary)}
+    assert again.search("written notice") and not again.search("Edited by hand")  # one edit breaks no search
+    assert "can't be read" in str(pytest.raises(ToolError, Tools(again).read, name).value)
+    (tmp_path / name).unlink()  # a person removed it: it's no longer a document
     assert again.find(name) is None and folder.drift() == []
-    assert again.verify(summary) == []
 
 
 def test_the_next_write_puts_an_output_back_in_its_file(tmp_path: Path):
@@ -205,12 +209,13 @@ def test_a_source_a_person_edits_after_it_was_cited_is_superseded_evidence(tmp_p
     tools = Tools(bond)
     [old] = tools.search(QUOTE, document="policies/ip112.md")
     draft = f'<bond:cite kind="quote" from="{old.handle}">{old.text}</bond:cite>\n'
-    written(tools.write("first.md", draft))  # cited, so the folder pins it and notes it in the policy's history
+    written(tools.write("first.md", draft))  # noted in the policy's history when cited
+    first = bond.document("first.md").head
     (tmp_path / "policies" / "ip112.md").write_bytes(POLICY + b"\nRevised.\n")
     policy = bond.document("policies/ip112.md")
-    assert [e.version for e in bond.history("policies/ip112.md")][-1] == policy.head
-    assert len(bond.history("policies/ip112.md")) == 2
-    assert any("cites an older version" in w for w in written(tools.write("second.md", draft)).warnings)
+    history = bond.history("policies/ip112.md")
+    assert len(history) == 2 and history[-1].version == policy.head
+    assert bond.trace(Ref(first, VersionLocator())).newer  # what first.md rests on has a newer version now
 
 
 def test_a_folder_keeps_history_and_bond_works_out_the_rest(tmp_path: Path):

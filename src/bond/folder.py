@@ -7,16 +7,16 @@ like (an editor, a synced drive, git). Bond adds a .bond directory and nothing e
     <root>/.bond/workspace.json       the workspace's id, made once
     <root>/.bond/documents/<h>.json   per document Bond filed or saw cited: its name, title and history
     <root>/.bond/manifests/<v>.json   per version Bond filed or saw cited: its manifest (docs/hosts.md)
-    <root>/.bond/pins/<sha256>        the bytes of every version Bond filed or saw cited
 
-The files are the documents: removing a file takes it out of what agents can read. A file people put there is a
-source if Bond reads its suffix (.md, .json, .csv, .tsv, .pdf), and Bond stores nothing for it until a write cites
-it. A folder keeps no old versions, so citing a version pins it: its bytes and manifest are copied into .bond, and
-the source can then change or go while what cites it still verifies. A source a person edits gets a new version,
-and its history in .bond says which versions it held, so Bond can say that cited evidence was superseded.
+Bond keeps no copy of any document: the folder's files are the only bytes there are. Removing a file takes it out of
+what agents can read. A file people put there is a source if Bond reads its suffix (.md, .json, .csv, .tsv, .pdf),
+and Bond keeps nothing for it until a write cites it. A folder keeps no old versions, so a version whose file was
+changed or removed can no longer be read: what cites it is reported unverifiable, never quietly trusted. A source a
+person edits gets a new version, and its history in .bond says which versions it held, so Bond can say that cited
+evidence was superseded.
 
-A document Bond wrote (an output, a transcription) is never taken for a source: if a person edits its file, Bond
-keeps reading the version it wrote, pinned, and drift() names it, until the next write puts the file back.
+A document Bond wrote (an output, a transcription) is never taken for a source: if a person edits its file, the
+version Bond wrote can't be read any more, and drift() names it, until the next write to it.
 
 Writers coordinate through a lock file in .bond, which makes keep's compare-and-set on a document's head safe across
 processes on one machine.
@@ -78,10 +78,11 @@ class Folder:
         if not self.root.is_dir():
             raise BondError(f"{self.root} is not a folder")
         self.meta = self.root / META
-        for part in ("documents", "manifests", "pins"):
+        for part in ("documents", "manifests"):
             (self.meta / part).mkdir(parents=True, exist_ok=True)
         self.workspace = self._workspace(name or self.root.name)
         self._hashed: dict[Path, tuple[tuple[int, int], Record]] = {}  # file -> (mtime and size, its source record)
+        self._hashes: dict[Path, tuple[tuple[int, int], str]] = {}  # file -> (mtime and size, its bytes' sha256)
 
     def bond(self, links: Links = ()) -> Bond:
         """The engine on this folder: it reads the folder's files and keeps its writes here."""
@@ -110,11 +111,8 @@ class Folder:
     def blob(self, content_hash: str) -> bytes | None:
         if not _is_id(content_hash):
             return None
-        pinned = self.meta / "pins" / content_hash
-        if pinned.is_file():
-            return pinned.read_bytes()
-        for path, record in self._sources():
-            if record.version.content_hash == content_hash and (data := _read(path)) is not None \
+        for path in self._files():
+            if self._hash(path) == content_hash and (data := _read(path)) is not None \
                     and hash_bytes(data) == content_hash:
                 return data
         return None
@@ -153,8 +151,8 @@ class Folder:
     # --- keep ---
 
     def keep(self, plan: WritePlan) -> bool:
-        """Keep a plan in the folder: pin what it cites, then its version's bytes and manifest, then file it (its
-        history in .bond), then write its file. Raises WriteError for a name that isn't a path in the folder, or
+        """Keep a plan in the folder: note what it cites, then its version's manifest, then file it (its history in
+        .bond), then write its file. Raises WriteError for a name that isn't a path in the folder, or
         with filing_problem's conflict if the document moved since the plan was made."""
         f = plan.filing
         path = self._path(f.document)
@@ -173,8 +171,7 @@ class Folder:
                 data, body = stored, None
                 cited = [s.version for c in record.citations for s in c.supports if s.version != f.version]
             for version in cited:
-                self._pin(version)
-            _create(self.meta / "pins" / hash_bytes(data), data)
+                self._note_cited(version)
             if body is not None:
                 _create(self.meta / "manifests" / f"{f.version}.json", body)
             advanced = doc is None or doc.head != f.version
@@ -191,8 +188,8 @@ class Folder:
             return advanced
 
     def drift(self) -> list[str]:
-        """Documents Bond wrote whose file a person changed since, by name. Bond keeps reading the version it wrote,
-        pinned, until the next write to the document."""
+        """Documents Bond wrote whose file a person changed since, by name. The version Bond wrote can't be read any
+        more, so what rests on it is unverifiable until the next write to the document."""
         changed = []
         for name, entry in self._entries().items():
             head = self.record(entry.history[-1].version)
@@ -255,15 +252,12 @@ class Folder:
             r = self.record(entry.history[-1].version)
             filed[name] = None if r is not None and self._is_written(r) else (r.version.format if r else None)
         found = []
-        for dirpath, dirnames, filenames in os.walk(self.root):
-            dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
-            for filename in sorted(filenames):
-                path = Path(dirpath) / filename
-                name = self._name(path)
-                if filename.startswith(".") or (name in filed and filed[name] is None):
-                    continue
-                if (record := self._source(path, filed.get(name))) is not None:
-                    found.append((path, record))
+        for path in self._files():
+            name = self._name(path)
+            if name in filed and filed[name] is None:
+                continue
+            if (record := self._source(path, filed.get(name))) is not None:
+                found.append((path, record))
         return found
 
     def _source(self, path: Path, fmt: Format | None = None) -> Record | None:
@@ -286,28 +280,45 @@ class Folder:
             self._hashed[path] = seen
         return seen[1]
 
-    def _pin(self, version: VersionId) -> None:
-        """Copy a cited version's bytes and manifest into .bond if they aren't there yet, and note it in the history
-        of the document that holds it (a version in a linked workspace is that workspace's to keep)."""
+    def _note_cited(self, version: VersionId) -> None:
+        """Note a cited version: its manifest, if it is a source (its manifest follows from its bytes and format), and
+        its place in the history of the document holding it, so an edit to that document later shows it superseded.
+        A version in a linked workspace is that workspace's own."""
         record = self.record(version)
         if record is None:
             return
-        pinned = self.meta / "pins" / record.version.content_hash
-        if not pinned.is_file():
-            data = self.blob(record.version.content_hash)
-            if data is None:
-                raise BondError(f"version {version[:12]}… is cited, but its bytes are gone from the folder")
-            _create(pinned, data)
         path = self.meta / "manifests" / f"{version}.json"
-        if not path.is_file():  # a source: its manifest follows from its bytes and format
-            _create(path, manifest(source_version(pinned.read_bytes(), record.version.format),
-                                   record.version.created_at))
+        if not path.is_file() and (data := self.blob(record.version.content_hash)) is not None:
+            _create(path, manifest(source_version(data, record.version.format), record.version.created_at))
         entries = self._entries()
         for doc in self.documents():
             entry = entries.get(doc.name)
             if doc.head == version and (entry is None or entry.history[-1].version != version):
                 self._save(_Entry(doc.name, entry.created_at if entry else doc.created_at,
                                   entry.title if entry else None, self._history(doc)))
+
+    def _files(self) -> list[Path]:
+        """Every file in the folder outside dot-directories, whatever its suffix."""
+        found = []
+        for dirpath, dirnames, filenames in os.walk(self.root):
+            dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+            found += [Path(dirpath) / f for f in sorted(filenames) if not f.startswith(".")]
+        return found
+
+    def _hash(self, path: Path) -> str | None:
+        """A file's sha256, recomputed only when the file changes; None if it can't be read."""
+        try:
+            stat = path.stat()
+        except (FileNotFoundError, NotADirectoryError):
+            return None
+        seen = self._hashes.get(path)
+        if seen is None or seen[0] != (stat.st_mtime_ns, stat.st_size):
+            data = _read(path)
+            if data is None:
+                return None
+            seen = ((stat.st_mtime_ns, stat.st_size), hash_bytes(data))
+            self._hashes[path] = seen
+        return seen[1]
 
     def _name(self, path: Path) -> str:
         return path.relative_to(self.root).as_posix()

@@ -28,6 +28,7 @@ from ..models import (
     BondError,
     Citation,
     CitationKind,
+    CorruptVersion,
     Format,
     Issue,
     IssueCode,
@@ -363,6 +364,11 @@ def read(bond: Bond, document: str, citations: bool = False) -> Reading:
     that transcribe it instead.
     """
     version = details.version(bond, _head(bond, document))
+    try:
+        bond.blob(version.id)
+    except CorruptVersion:
+        raise ToolError(f"{document!r} can't be read: the version Bond checked was changed or removed where the "
+                        "workspace keeps its files. Ask the person about it, or write the document again") from None
     if not spec(version.format).has_text:
         # Documents whose head transcribes this version: one that held such a transcription once may hold one of
         # another version of the source now.
