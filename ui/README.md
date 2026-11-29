@@ -1,6 +1,6 @@
 # Bond UI
 
-A browser viewer for Bond stores, one workspace at a time: a full-window graph of its documents (the whole store when it
+A browser viewer for Bond workspaces, one at a time: a full-window graph of its documents (the whole workspace when it
 is small, the neighborhood of an open document when it isn't, picked from a filterable list), a drawer with
 per-format viewers that highlight each claim by how it is sourced, and click-through navigation
 from a claim to the exact region it cites, all the way down to a box on a PDF page or a cell of a table. It reads
@@ -32,7 +32,7 @@ in the browser from a snapshot of the case 001 example, including its claims CSV
 
 ## Using it
 
-- **Workspace**: the picker beside Bond switches between the stores offered by the server. Each store has
+- **Workspace**: the picker beside Bond switches between the workspaces offered by the server. Each has
   its own graph, documents, and citations. Switching closes the drawer and resets navigation and cached reads;
   the selected workspace stays in the URL for reloads and browser back/forward. The demo has `case-001`,
   `case-003`, and `policies`; each client lives in their own case, which links to the shared policy and cites it there.

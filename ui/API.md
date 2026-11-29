@@ -86,12 +86,12 @@ malformed or invalid in its version (including a citation id the version doesn't
 `GET /api/workspaces` returns `[{"id": str, "name": str, "created_at": str}]` for the workspaces the host offers
 (a `bond.workspaces.Workspaces`, read on every request), in default-first order: `name` is the name each is offered
 under, `id` Bond's own id for it. Every data route below accepts `?workspace=<name>`; without it the first offered
-is used, preserving single-store clients. A name that isn't offered returns 404.
+is used, preserving single-workspace clients. A name that isn't offered returns 404.
 The selection is per request, including blob requests; there is no shared mutable current workspace.
 
-`bond view` offers every workspace in the Bond home (`--home` moves it), or each `--workspace` given (repeatable:
-a name in the home, or a directory); with Postgres, each `--name`.
-The viewer has no authentication: offering several stores makes all of them readable to its callers.
+`bond view` offers every workspace in the Bond home (`--home` moves it), or each `--workspace` given (repeatable: a
+name in the home). The viewer has no authentication: offering several workspaces makes all of them readable to its
+callers.
 
 ## Routes
 

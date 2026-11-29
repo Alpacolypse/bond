@@ -18,10 +18,10 @@ from bond import (
     VersionLocator,
     details,
 )
+from bond.ids import hash_bytes
 from bond.models import Issue, SupportStatus
-from bond.storage.local import LocalBlobs
 from case_001 import SUMMARY, build_citations
-from conftest import overwrite, own, planned_issues, rewrite_record, store_unchecked
+from conftest import folder, manifest_path, planned_issues, rewrite_record, store_unchecked
 
 FIRST = "Water leaking through the bathroom ceiling for 8 weeks."
 
@@ -42,11 +42,18 @@ def check(bond, content: str, citations: list[Citation], policy: Policy = STRICT
     return planned_issues(bond, "checked", content, citations, format=Format.MARKDOWN, policy=policy)
 
 
+def lose_bytes(bond, version: VersionId) -> None:
+    """Lose a version's bytes from its folder: its pin, and any file that holds them."""
+    content_hash = details.version(bond, version).content_hash
+    blob_path(bond, version).unlink(missing_ok=True)
+    for path in folder(bond).root.rglob("*"):
+        if path.is_file() and hash_bytes(path.read_bytes()) == content_hash:
+            path.unlink()
+
+
 def blob_path(bond, version: VersionId):
     """Where a version's bytes are, to damage them as a failing disk or a careless hand might."""
-    blobs = own(bond).blobs
-    assert isinstance(blobs, LocalBlobs)
-    return blobs.path(details.version(bond, version).content_hash)
+    return folder(bond).meta / "pins" / details.version(bond, version).content_hash
 
 
 def codes(issues: list[Issue]) -> set[IssueCode]:
@@ -119,7 +126,7 @@ def test_verify_detects_tampering_anywhere_beneath(bond, case):
     [issue] = bond.verify(summary)
     assert (issue.code, issue.version) == (IssueCode.BLOB_MISMATCH, case["policy"])
     # And losing them.
-    path.unlink()
+    lose_bytes(bond, case["policy"])
     assert (IssueCode.BLOB_MISSING, case["policy"]) in {(i.code, i.version) for i in bond.verify(summary)}
 
 
@@ -194,7 +201,7 @@ def test_a_lost_blob_beneath_hides_nothing_about_what_rests_on_it(bond, case):
     content = "Made up.\n\nNot cited at all.\n"
     v = store_unchecked(bond, content, [
         Citation(CitationKind.PARAPHRASE, TextLocator(0, 8), [Ref(case["policy"], TextLocator(0, 5))])], "draft")
-    blob_path(bond, case["policy"]).unlink()
+    lose_bytes(bond, case["policy"])
     issues = bond.verify(v)
     assert {(i.code, i.version) for i in issues} == {
         (IssueCode.UNCOVERED_CLAIM, v), (IssueCode.BLOB_MISSING, case["policy"])}
@@ -209,9 +216,7 @@ def bond_citations(bond, version: VersionId) -> list[Citation]:
 def test_a_whole_record_swapped_under_another_key_is_caught(bond):
     a = bond.ingest("a", b"First note.", format=Format.MARKDOWN).version
     b = bond.ingest("b", b"Second note.", format=Format.MARKDOWN).version
-    b_record = own(bond).store.get((bond.workspace.id, "records", b))
-    assert b_record is not None
-    overwrite(own(bond).store, (bond.workspace.id, "records", a), b_record)  # an intact record, under the wrong key
+    manifest_path(bond, a).write_bytes(manifest_path(bond, b).read_bytes())  # an intact manifest, misfiled
     with pytest.raises(BondError, match="corrupt"):
         bond.blob(a)
     assert IssueCode.ID_MISMATCH in {i.code for i in bond.verify(a)}

@@ -1,60 +1,57 @@
 """What a host gives Bond: its documents to read, and a way to keep what Bond accepted.
 
 Bond is an engine: it checks writes, searches, traces and verifies. It isn't the system of record. A host (a
-document platform, a case system, an object store, or Bond's own storage in bond.storage.own) holds the documents
-and decides who may read them, and hands Bond two things:
+document platform, a case system, an object store, a folder: bond.folder) holds the documents and decides who may
+read them, and hands Bond two things:
 
 - a Resolver: the versions and documents of one workspace, as the caller may read them (five methods);
 - keep: how it keeps a WritePlan Bond accepted (its bytes, and its manifest, beside them in the host's store).
 
-Bond(resolver, workspace, keep=...) opens the engine on them. Bond.open(store, blobs) is the same engine on Bond's
-own storage, which is one host among others.
-
-Everything else Bond needs it works out from the Resolver: which citations rest on a version, and the viewer's
-counts and edges. A host may offer two more things, and Bond uses them when it does:
-
-- History (history, holding): which versions each document held before its head. Without it, a document holds
-  only its head, and Bond can't warn that cited evidence was superseded once no head holds it.
-- Index (supported_by, outside, counts, edges, view): reverse lookups the host keeps up to date, faster than Bond
-  working them out from every record. Bond's own storage keeps one.
-
-A host stores each planned version's bytes and its manifest (manifest(plan.new, created_at)) where its resolver
-will find them: docs/hosts.md specifies the manifest. Sources need no manifest: a version whose only citation
-is a whole-version SOURCE is named by its bytes and format alone (source_record).
+Bond(resolver, workspace, keep=...) opens the engine on them. A host that keeps the versions each document held
+also offers History; without it, a document holds only its head. Everything else Bond works out itself.
 """
 
 from __future__ import annotations
 
 import threading
 from collections.abc import Callable, Generator
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import contextmanager
+from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
-from .models import CitationKind, DocumentId, DocumentRef, HistoryEntry, StoredCitation, Version, VersionId
+from .manifest import Record
+from .models import (
+    CitationCounts,
+    CitationEdge,
+    CitationKind,
+    DocumentId,
+    DocumentRef,
+    HistoryEntry,
+    Issue,
+    IssueCode,
+    StoredCitation,
+    Version,
+    VersionId,
+)
 from .plans import WritePlan
-from .storage import CitationCounts, CitationEdge
-from .storage.records import Record, from_manifest, manifest, source_record, source_version
-
-__all__ = ["History", "Index", "Keep", "Record", "Resolver", "from_manifest", "manifest", "source_record",
-           "source_version"]
 
 Keep = Callable[[WritePlan], bool]
 """How a host keeps a plan Bond accepted: store plan.new (its bytes, and its manifest) if there is one, file
-plan.filing (plan.filing.version as the document's head, from plan.filing.base), and return whether the document
-advanced. It raises WriteError(stale_base) if the document moved since the plan was made: filing is a
-compare-and-set on the document's head, the one coordination Bond asks of a host. Keeping a plan again is
-harmless. Once keep returns, the host's Resolver must hold what it kept."""
+plan.filing (plan.filing.version as the document's head, from plan.filing.base, with plan.filing.title if given),
+and return whether the document advanced. Filing is a compare-and-set on the document's head, the one coordination
+Bond asks of a host: if filing_problem finds one, keep raises WriteError with it. Keeping a plan again is harmless.
+Once keep returns, the host's Resolver must hold what it kept."""
 
 
 class Resolver(Protocol):
     """A workspace's versions and documents, as the caller may read them: all Bond requires of a host to read.
 
-    What versions and documents leave out can't be found or cited: that is the host's access control."""
+    What versions and documents leave out can't be found or cited: that is the host's access control. A version
+    must stay readable by its id once something cites it."""
 
     def record(self, version: VersionId) -> Record | None:
-        """The version stored under this id and its citations (from its manifest, or for a source, source_record),
-        or None if the workspace doesn't hold it. A record naming another id (Record.stored_id) is a corrupt
-        store, which verify reports."""
+        """The version under this id and its citations (from its manifest, or for a source, source_record), or
+        None if the workspace doesn't hold it."""
         ...
 
     def blob(self, content_hash: str) -> bytes | None:
@@ -76,7 +73,8 @@ class Resolver(Protocol):
 
 @runtime_checkable
 class History(Protocol):
-    """Optional: the versions each document held, for a host that keeps them."""
+    """Optional: the versions each document held before its head. Without it, Bond can't tell that cited evidence
+    was superseded once no head holds it."""
 
     def history(self, document: DocumentId) -> list[HistoryEntry]:
         """A document's history, oldest first."""
@@ -87,45 +85,54 @@ class History(Protocol):
         ...
 
 
-@runtime_checkable
-class Index(Protocol):
-    """Optional: reverse lookups a host keeps, in place of Bond working them out from every record."""
+@dataclass(frozen=True)
+class Conflict:
+    """Why a version can't be filed where asked: the document isn't where the writer thought it was."""
 
-    def supported_by(self, version: VersionId) -> list[StoredCitation]:
-        """Citations, from any version held here, with at least one support in version."""
-        ...
+    code: IssueCode
+    message: str
+    hint: str
 
-    def outside(self) -> list[VersionId]:
-        """Versions supports here point at that aren't held here."""
-        ...
+    def issue(self) -> Issue:
+        """The conflict as a write's issue: what WriteError carries."""
+        return Issue(self.code, self.message, hint=self.hint)
 
-    def counts(self) -> dict[VersionId, CitationCounts]:
-        """Per version with citations: how many, how many rest on itself, and whether a whole-version SOURCE
-        covers it. For the viewer."""
-        ...
 
-    def edges(self) -> list[CitationEdge]:
-        """Supports between distinct versions, counted by citing version, cited version and kind. For the viewer."""
-        ...
+def filing_problem(doc: DocumentRef | None, document: str, base: VersionId | None, v: VersionId) -> Conflict | None:
+    """Why v can't be filed in document (currently doc, None if there is none) from base; None if it can.
 
-    def view(self) -> AbstractContextManager[None]:
-        """A scope in which every lookup reads one state of the workspace (one catch-up, one snapshot)."""
-        ...
+    Filing v where it already is the head is a no-op, whatever the base, so a retried write succeeds. Otherwise a
+    new document needs no base, and an existing one needs its current head as base: a writer who started from an
+    older head would overwrite someone else's version."""
+    if doc is None:
+        if base is None:
+            return None
+        return Conflict(IssueCode.UNKNOWN_DOCUMENT, f"no document is named {document!r}, but a base was given",
+                        "leave base out to create the document")
+    if doc.head == v:
+        return None
+    if base is None:
+        return Conflict(IssueCode.DOCUMENT_EXISTS, f"document {document!r} already exists (head {doc.head[:12]}…)",
+                        "pass its head as base to write its next version, or choose a new name")
+    if base != doc.head:
+        return Conflict(IssueCode.STALE_BASE, f"document {document!r} has moved past base {base[:12]}… to "
+                        f"{doc.head[:12]}…", "read its head, reconcile your changes with it, and write again with "
+                        "it as base")
+    return None
 
 
 _WHOLE_VERSION = {"type": "version"}
 
 
 class Reads:
-    """What Bond's engine reads: a host's Resolver, with what it doesn't offer worked out from it.
+    """What Bond's engine reads: a host's Resolver, and what Bond works out from it.
 
-    Bond's own; hosts don't implement it. Lookups the host offers (History, Index) go to the host. Otherwise a
-    document's history is its head alone, and reverse lookups scan every record, read once per view()."""
+    Bond's own; hosts don't implement it. History goes to the host when it offers it; otherwise a document's
+    history is its head alone. Reverse lookups scan every record, read once per view()."""
 
     def __init__(self, resolver: Resolver):
         self.resolver = resolver
         self._history = resolver if isinstance(resolver, History) else None
-        self._index = resolver if isinstance(resolver, Index) else None
         self._local = threading.local()  # each thread's snapshot of the records, inside view()
 
     def record(self, version: VersionId) -> Record | None:
@@ -143,8 +150,6 @@ class Reads:
     def document(self, name: str) -> DocumentRef | None:
         return self.resolver.document(name)
 
-    # --- history ---
-
     def history(self, document: DocumentId) -> list[HistoryEntry]:
         if self._history is not None:
             return self._history.history(document)
@@ -156,13 +161,9 @@ class Reads:
             return self._history.holding(version)
         return [d for d in self.documents() if d.head == version]
 
-    # --- reverse lookups ---
-
-    def view(self) -> AbstractContextManager[None]:
-        return self._index.view() if self._index is not None else self._snapshotting()
-
     @contextmanager
-    def _snapshotting(self) -> Generator[None]:
+    def view(self) -> Generator[None]:
+        """A scope in which reverse lookups read the records once."""
         if getattr(self._local, "records", None) is not None:  # nested: the outer view's snapshot stands
             yield
             return
@@ -180,13 +181,11 @@ class Reads:
         return records if records is not None else self._read_records()
 
     def supported_by(self, version: VersionId) -> list[StoredCitation]:
-        if self._index is not None:
-            return self._index.supported_by(version)
+        """Citations, from any version held here, with at least one support in version."""
         return [c for r in self._records() for c in r.citations if any(s.version == version for s in c.supports)]
 
     def outside(self) -> list[VersionId]:
-        if self._index is not None:
-            return self._index.outside()
+        """Versions supports here point at that aren't held here."""
         records = self._records()
         here = {r.version.id for r in records}
         found: dict[VersionId, None] = {}
@@ -198,8 +197,7 @@ class Reads:
         return list(found)
 
     def counts(self) -> dict[VersionId, CitationCounts]:
-        if self._index is not None:
-            return self._index.counts()
+        """Per version with citations, for the viewer."""
         return {
             r.version.id: CitationCounts(
                 len(r.citations),
@@ -210,8 +208,7 @@ class Reads:
         }
 
     def edges(self) -> list[CitationEdge]:
-        if self._index is not None:
-            return self._index.edges()
+        """Supports between distinct versions, counted by citing version, cited version and kind. For the viewer."""
         found: dict[tuple[VersionId, VersionId, CitationKind], set[str]] = {}
         for r in self._records():
             for c in r.citations:

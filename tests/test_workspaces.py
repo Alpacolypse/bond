@@ -6,7 +6,6 @@ nothing copied; a removed link leaves what rests on it unreachable, never broken
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -26,19 +25,15 @@ from bond import (
     details,
 )
 from bond.authoring import Grounds, ToolError, Tools
-from bond.storage.local import LocalBlobs
-from conftest import FIXTURES, STORES, rewrite_record, store_of, written
+from conftest import FIXTURES, local, rewrite_record, written
 
 CRITERION = "A needed repair still not made after at least 6 weeks of written notice to the landlord."
 
 
-@pytest.fixture(params=STORES)
-def spaces(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[tuple[Bond, Bond, Bond]]:
-    """policies, case-001 and case-002: three workspaces in one database, each with blobs of its own."""
-    names = ("policies", "case-001", "case-002")
-    with store_of(request.param, tmp_path) as store:
-        bonds = [Bond.open(store, LocalBlobs(tmp_path / name / "blobs"), name) for name in names]
-        yield bonds[0], bonds[1], bonds[2]
+@pytest.fixture
+def spaces(tmp_path: Path) -> tuple[Bond, Bond, Bond]:
+    """policies, case-001 and case-002: three workspaces, each a folder of its own."""
+    return local(tmp_path / "policies"), local(tmp_path / "case-001"), local(tmp_path / "case-002")
 
 
 @pytest.fixture

@@ -1,13 +1,13 @@
 """Bond on a system of record it doesn't own, here a folder: the customer's files are the documents, and Bond keeps
-only provenance beside them, in .bond. The same agent scenario comes out the same as on Bond's own storage, except
-for what only history gives (superseded-evidence warnings), and nothing of Bond's lives anywhere but the folder, so a
-fresh engine on it answers as the first did.
+only provenance beside them, in .bond. Nothing of Bond's lives anywhere but the folder, so a fresh engine on it
+answers as the first did.
 """
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -15,13 +15,11 @@ from bond import Bond, BondError, Citation, CitationKind, Format, Ref, TextLocat
 from bond.authoring import Edit, Tools
 from bond.details import citation_counts, citation_edges
 from bond.folder import Folder
-from bond.host import History, Index
+from bond.host import History
 from bond.importers.reducto import REDUCTO
 from bond.models import IssueCode, SupportStatus
-from bond.storage.local import MemoryBlobs
-from bond.storage.store import MemoryStore
 from bond.transcription import record
-from conftest import FIXTURES, own, refused, written
+from conftest import FIXTURES, local, refused, written
 
 POLICY = (FIXTURES / "policy_ip112.md").read_bytes()
 FAX = (FIXTURES / "fax_case_001.pdf").read_bytes()
@@ -30,11 +28,7 @@ PARSE = (FIXTURES / "fax_case_001.reducto.json").read_bytes()
 QUOTE = "at least 6 weeks of written notice to the landlord"
 
 
-def on_bonds_storage() -> Bond:
-    return Bond.open(MemoryStore(), MemoryBlobs(), "case")
-
-
-def scenario(bond: Bond, policy_name: str = "policy", fax_name: str = "fax") -> dict[str, object]:
+def scenario(bond: Bond, policy_name: str = "policy", fax_name: str = "fax") -> dict[str, Any]:
     """Ingest a policy and a fax, record the fax's transcription, then write, refuse, edit and race as an agent."""
     tools = Tools(bond)
     bond.ingest(policy_name, POLICY)
@@ -82,22 +76,26 @@ def cite_policy(bond: Bond, document: str = "notes/summary.md") -> str:
 def with_policy(root: Path) -> Bond:
     (root / "policies").mkdir()
     (root / "policies" / "ip112.md").write_bytes(POLICY)  # put there by a person, not through Bond
-    return Folder.open(root)
+    return Folder(root).bond()
 
 
-def test_a_folder_gets_the_same_answers_as_bonds_own_storage(tmp_path: Path):
-    on_folder = scenario(Folder.open(tmp_path), "policy.md", "fax.pdf")
-    on_bond = scenario(on_bonds_storage(), "policy.md", "fax.pdf")
-    folder_docs, bond_docs = on_folder.pop("documents"), on_bond.pop("documents")
-    assert isinstance(folder_docs, list) and isinstance(bond_docs, list)
-    assert sorted(folder_docs) == sorted(bond_docs)  # a folder lists by file time, Bond's storage by filing
-    assert on_folder == on_bond
+def test_an_agent_works_end_to_end_in_a_folder(tmp_path: Path):
+    bond = local(tmp_path)
+    found = scenario(bond, "policy.md", "fax.pdf")
+    assert found["support"] is SupportStatus.PARTIALLY_SUPPORTED and found["verify"] == []  # its heading is unsourced
+    assert any("changed since the base" in i for i in found["race"])
+    assert any("no citation covers" in i for i in found["uncited"])
+    assert found["trace"][2]  # complete, down to the policy's source
+    assert {name for name, _ in found["documents"]} == {
+        "policy.md", "fax.pdf", "fax.pdf.reducto", "summary.md"}
+    assert sorted(p.name for p in tmp_path.iterdir()) == [".bond", "fax.pdf", "fax.pdf.reducto", "policy.md",
+                                                          "summary.md"]
 
 
 def test_everything_bond_knows_is_in_the_folder(tmp_path: Path):
     bond = with_policy(tmp_path)
     summary = bond.document(cite_policy(bond)).head
-    again = Folder.open(tmp_path)  # a fresh engine: no state but the folder's
+    again = Folder(tmp_path).bond()  # a fresh engine: no state but the folder's
     assert again.workspace == bond.workspace
     assert again.verify(summary) == []
     assert again.check_support(Ref(summary, VersionLocator())).status is SupportStatus.SUPPORTED
@@ -122,7 +120,7 @@ def test_a_source_changed_or_removed_after_it_was_cited_still_verifies(tmp_path:
     assert bond.search("8 weeks of written notice")  # the folder's file is the document now
     assert bond.verify(summary) == []
     source.unlink()
-    assert Folder.open(tmp_path).verify(summary) == []
+    assert Folder(tmp_path).bond().verify(summary) == []
 
 
 def test_an_output_never_passes_for_a_source(tmp_path: Path):
@@ -135,8 +133,9 @@ def test_an_output_never_passes_for_a_source(tmp_path: Path):
     again = Bond(folder, folder.workspace, keep=folder.keep)
     assert again.document(name).head == summary  # still what Bond wrote, pinned
     assert again.check_support(Ref(summary, VersionLocator())).status is SupportStatus.SUPPORTED
-    (tmp_path / name).unlink()
-    assert again.document(name).head == summary and folder.drift() == [name]
+    (tmp_path / name).unlink()  # a person removed it: it's no longer a document, but what it was still verifies
+    assert again.find(name) is None and folder.drift() == []
+    assert again.verify(summary) == []
 
 
 def test_the_next_write_puts_an_output_back_in_its_file(tmp_path: Path):
@@ -152,7 +151,7 @@ def test_the_next_write_puts_an_output_back_in_its_file(tmp_path: Path):
 
 
 @pytest.mark.parametrize("name", ["../outside.md", "/tmp/outside.md", ".bond/x.md", "a/../../outside.md",
-                                  "notes\\x.md", "no-suffix"])
+                                  "notes\\x.md", "policies", "policies/ip112.md/x.md"])
 def test_no_name_writes_outside_the_folder(tmp_path: Path, name: str):
     bond = with_policy(tmp_path)
     tools = Tools(bond)
@@ -175,7 +174,7 @@ def test_two_writers_from_one_base_cant_both_win(tmp_path: Path):
     bond = with_policy(tmp_path)
     name = cite_policy(bond)
     base = bond.document(name).head
-    other = Folder.open(tmp_path)  # another process on the same folder
+    other = Folder(tmp_path).bond()  # another process on the same folder
     unsourced = [Citation(CitationKind.UNSOURCED, TextLocator(0, 9), [])]
     one = bond.plan_write(name, "Draft one", unsourced, base=base)
     two = other.plan_write(name, "Draft two", unsourced, base=base)  # both planned from the same head
@@ -184,8 +183,9 @@ def test_two_writers_from_one_base_cant_both_win(tmp_path: Path):
         other.commit(two)
     assert refusal.value.codes == [IssueCode.STALE_BASE]
     assert bond.document(name).head == one.version and (tmp_path / name).read_text() == "Draft one"
-    entries = list((tmp_path / ".bond" / "documents").glob("*.json"))
-    assert [json.loads(e.read_text())["head"] for e in entries] == [one.version]
+    [history] = [json.loads(e.read_text())["history"] for e in (tmp_path / ".bond" / "documents").glob("*.json")
+                 if json.loads(e.read_text())["name"] == name]
+    assert history[-1]["version"] == one.version and len(history) == 2
 
 
 def test_without_keep_the_engine_plans_but_stores_nothing(tmp_path: Path):
@@ -200,21 +200,18 @@ def test_without_keep_the_engine_plans_but_stores_nothing(tmp_path: Path):
     assert bond.search("written notice")
 
 
-def test_without_history_a_host_gives_up_only_warnings_about_superseded_evidence(tmp_path: Path):
-    def cite_old_policy(bond: Bond) -> list[str]:
-        tools = Tools(bond)
-        bond.ingest("policy.md", POLICY)
-        old = tools.search(QUOTE)[0]
-        draft = f'<bond:cite kind="quote" from="{old.handle}">{old.text}</bond:cite>\n'
-        written(tools.write("first.md", draft))  # cited, so a folder pins it
-        bond.ingest("policy.md", POLICY + b"\nRevised.\n", base=bond.document("policy.md").head)
-        return written(tools.write("second.md", draft)).warnings
+def test_a_source_a_person_edits_after_it_was_cited_is_superseded_evidence(tmp_path: Path):
+    bond = with_policy(tmp_path)
+    tools = Tools(bond)
+    [old] = tools.search(QUOTE, document="policies/ip112.md")
+    draft = f'<bond:cite kind="quote" from="{old.handle}">{old.text}</bond:cite>\n'
+    written(tools.write("first.md", draft))  # cited, so the folder pins it and notes it in the policy's history
+    (tmp_path / "policies" / "ip112.md").write_bytes(POLICY + b"\nRevised.\n")
+    policy = bond.document("policies/ip112.md")
+    assert [e.version for e in bond.history("policies/ip112.md")][-1] == policy.head
+    assert len(bond.history("policies/ip112.md")) == 2
+    assert any("cites an older version" in w for w in written(tools.write("second.md", draft)).warnings)
 
-    assert cite_old_policy(on_bonds_storage())  # Bond's history knows the policy moved past the cited version
-    assert cite_old_policy(Folder.open(tmp_path)) == []  # a folder keeps heads only: nothing holds the old version
 
-
-def test_only_what_a_host_offers_is_asked_of_it(tmp_path: Path):
-    own_storage, folder = own(on_bonds_storage()), Folder(tmp_path)
-    assert isinstance(own_storage, History) and isinstance(own_storage, Index)  # its index and histories are used
-    assert not isinstance(folder, History) and not isinstance(folder, Index)  # Bond works these out itself
+def test_a_folder_keeps_history_and_bond_works_out_the_rest(tmp_path: Path):
+    assert isinstance(Folder(tmp_path), History)

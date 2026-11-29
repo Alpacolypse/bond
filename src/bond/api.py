@@ -22,9 +22,10 @@ from typing import Concatenate
 
 from . import kinds
 from .formats import from_suffix, parse, sniff, spec
-from .host import Keep, Reads, Resolver
+from .host import Keep, Reads, Resolver, filing_problem
 from .ids import citation_id, hash_bytes, version_id
 from .locators import VersionLocator, contains, overlaps
+from .manifest import NewVersion, Record
 from .models import (
     BondError,
     Citation,
@@ -55,19 +56,14 @@ from .models import (
 from .parsers import Malformed, ParsedDoc
 from .plans import FilingChange, WritePlan
 from .policies import STRICT, Policy
-from .storage import Blobs, NewVersion, filing_problem
-from .storage.own import OwnStorage
-from .storage.records import Record
-from .storage.store import Store
 from .support import check_support, partition, walk
 
 # Parsed documents kept in memory by default. Versions are immutable, so any eviction is safe.
 DEFAULT_PARSED_CACHE_SIZE = 256
 
 
-
 def _one_view[**P, R](method: Callable[Concatenate[Bond, P], R]) -> Callable[Concatenate[Bond, P], R]:
-    """Run a query against one catch-up of the index, however many lookups it makes."""
+    """Run a query against one read of the workspace's records, however many lookups it makes."""
 
     @functools.wraps(method)
     def wrapper(self: Bond, *args: P.args, **kwargs: P.kwargs) -> R:
@@ -76,11 +72,12 @@ def _one_view[**P, R](method: Callable[Concatenate[Bond, P], R]) -> Callable[Con
 
     return wrapper
 
+
 class Bond:
     """The engine on one workspace: it checks writes, grounds search results in exact spans, traces and verifies.
 
     Bond isn't the system of record. It reads a workspace through its host's Resolver and hands each write it
-    accepts to the host's keep (see bond.host); Bond.open and Bond.local are the same engine on Bond's own storage.
+    accepts to the host's keep (see bond.host; bond.folder is a host on a folder of files).
     A workspace is a world of its own, like a case: writes cite versions in it, or in the workspaces it links to
     (links), which a deployment decides and may change at any time. Safe to share across threads, with any
     host: Bond holds no connection or transaction of its own.
@@ -98,74 +95,22 @@ class Bond:
         self.workspace = workspace
         self._source = Reads(resolver)  # what the engine reads: the host's resolver, and what follows from it
         self._keep = keep  # how the host keeps what the engine accepted
-        self._owned: list[object] = []  # what this Bond opened itself, and closes
         self.set_links(links)
-        # Per instance, so the cache doesn't keep this Bond alive after it is closed.
+        # Per instance, so the cache doesn't keep this Bond alive.
         self._load = lru_cache(maxsize=parsed_cache_size)(self._load_version)
-
-    @classmethod
-    def open(
-        cls, store: Store, blobs: Blobs, workspace: str | None = None, *, create: bool = True, links: Links = (),
-        parsed_cache_size: int = DEFAULT_PARSED_CACHE_SIZE,
-    ) -> Bond:
-        """The engine on Bond's own storage: the workspace named workspace in store (created if missing, unless
-        create is False; with no name, the only one there is), its bytes in blobs. The store and blobs stay the
-        caller's: close() leaves them open."""
-        own = OwnStorage(store, blobs, workspace, create)
-        return cls(own, own.workspace, keep=own.keep, links=links, parsed_cache_size=parsed_cache_size)
-
-    @classmethod
-    def local(
-        cls, root: str | os.PathLike[str], parsed_cache_size: int = DEFAULT_PARSED_CACHE_SIZE,
-        create: bool = True, links: Links = (),
-    ) -> Bond:
-        """Open a workspace in a local directory: a SQLite store and a directory of blobs, closed with the Bond.
-
-        It is created if it doesn't exist, named after the directory, unless create is False.
-        """
-        from .storage.local import LocalBlobs
-        from .storage.sqlite import SQLiteStore
-
-        root = Path(root)
-        # A new directory's workspace is named after it; an existing one opens the workspace it holds.
-        name = None if (root / "bond.db").exists() else root.resolve().name
-        store = SQLiteStore(root / "bond.db", create=create)
-        try:
-            bond = cls.open(store, LocalBlobs(root / "blobs"), name, create=create, links=links,
-                            parsed_cache_size=parsed_cache_size)
-        except BaseException:
-            store.close()
-            raise
-        bond._owned.append(store)
-        return bond
 
     def _record(self, version: VersionId) -> Record | None:
         """The record held here under version; raises BondError if it names another (a corrupt store)."""
         record = self._source.record(version)
         if record is not None and record.stored_id != version:
-            raise BondError(f"the record under version {version[:12]}… is version {record.stored_id[:12]}…'s; "
-                            "the store is corrupt")
+            raise BondError(f"the manifest under version {version[:12]}… is version {record.stored_id[:12]}…'s; "
+                            "the workspace is corrupt")
         return record
 
     def _citations_here(self, version: VersionId) -> list[StoredCitation]:
         """The citations a version held here was written with, in id order; none if it isn't held here."""
         record = self._record(version)
         return [] if record is None else list(record.citations)
-
-    def close(self) -> None:
-        """Stop this Bond, and close what it opened itself (Bond.local's store); a store, pool or client its host
-        passed in stays open."""
-        for owned in self._owned:
-            close = getattr(owned, "close", None)
-            if callable(close):
-                close()
-        self._owned.clear()
-
-    def __enter__(self) -> Bond:
-        return self
-
-    def __exit__(self, *exc: object) -> None:
-        self.close()
 
     # --- links ---------------------------------------------------------------
 
@@ -449,8 +394,8 @@ class Bond:
         return WritePlan(self.workspace.id, new, filing, _seal=_SEAL)
 
     def commit(self, plan: WritePlan) -> WriteResult:
-        """Do a planned write: hand it to the host's keep, which stores its version and files it (on Bond's own
-        storage: blob, then record, then history entry, then title), and say what changed. Raises
+        """Do a planned write: hand it to the host's keep, which stores its version and files it, and say what
+        changed. Raises
         WriteError(stale_base) if the document moved since the plan was made, having filed nothing; BondError on a
         Bond opened without keep. Committing again is harmless.
 

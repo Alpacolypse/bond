@@ -4,7 +4,7 @@
 
 ## The Bond home
 
-Workspaces live in a **Bond home**: one store (`bond.db`) and one blob directory (`blobs/`) holding every workspace by name, as a hosted deployment's database does, so a policy several cases cite is stored once:
+Each workspace is a folder ([the folder host](hosts.md#the-folder-host)): its files are its documents, and Bond keeps its manifests beside them in `.bond/`. The **Bond home** names them, and keeps the person's decisions about them:
 
 | Platform | Default home |
 |---|---|
@@ -12,14 +12,14 @@ Workspaces live in a **Bond home**: one store (`bond.db`) and one blob directory
 | Windows | `%LOCALAPPDATA%\Bond` |
 | Linux | `$XDG_DATA_HOME/bond` (or `~/.local/share/bond`) |
 
-`BOND_HOME`, or `--home`, moves it. Keep it outside the folders people keep their files in, and outside synced ones (iCloud Drive, OneDrive, Dropbox), where a SQLite store can be corrupted. Links and grants are rows in the home's `home.db`. Wherever a command takes a workspace, it is a name in the home (`smith`); a program that wants a workspace in a directory of its own opens it with `Bond.local(path)`.
+`BOND_HOME`, or `--home`, moves it. Which folder each workspace is, and the links and grants between them, are rows in the home's `home.db`. A workspace made without `--folder` is a new folder in the home, `workspaces/NAME`. Wherever a command takes a workspace, it is a name in the home (`smith`); a program opens a folder directly with `Folder(path).bond()`.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `bond new NAME` | Create a workspace in the home. |
-| `bond add WORKSPACE FILE... [--as NAME] [--update]` | Add files as sources. Each is copied in, so the original can change or go without changing Bond; its document is named after the file. Where the file was on disk isn't kept, since a path can name a person. A name already taken is refused unless `--as` gives another or `--update` adds the file as that document's next version; a file the same as the current version adds nothing. Every file is checked first (it exists, Bond reads its format, names don't collide), so a refusal adds none of them. |
+| `bond new NAME [--folder PATH]` | Make a workspace: the folder given (one you already keep files in, or a new one), or a new folder in the home. |
+| `bond add WORKSPACE FILE... [--as NAME] [--update]` | Copy files into the workspace's folder as sources, which is the same as copying them there yourself, with checks; its document is named after the file. Where the file was on disk isn't kept, since a path can name a person. A name already taken is refused unless `--as` gives another or `--update` adds the file as that document's next version; a file the same as the current version adds nothing. Every file is checked first (it exists, Bond reads its format, names don't collide), so a refusal adds none of them. |
 | `bond transcribe WORKSPACE DOCUMENT [--with PRODUCER] [--output FILE [--of VERSION]]` | Write the transcription of a source with no text of its own (a PDF) as `DOCUMENT.PRODUCER`. By default Bond runs a producer that reads the source's format: for a PDF, `pypdf` reads its own text layer, and a scan or fax, which has none, is refused. `--with reducto --output parse.json` records a parse Reducto returned to you instead: Bond runs no vendor. Add `--of VERSION` when the document may have moved on since you sent its bytes, so the parse cites the version it read. Transcribing the same source again changes nothing. See [Transcriptions](python-api.md#transcriptions). |
 | `bond link WORKSPACE --to OTHER [--remove]` | Let `WORKSPACE`'s documents cite `OTHER`'s where they are (a case citing a policy library), and what `OTHER` links to in turn. A link gives read access only: an agent in `WORKSPACE` can read, search and cite `OTHER`, never write there. A link that would loop (`OTHER` already reaches `WORKSPACE`) is refused. Removing one leaves what already cites `OTHER` unreachable from `WORKSPACE`, until it is linked again. See [Workspaces and links](python-api.md#workspaces-and-links). |
 | `bond grant WORKSPACE --to NAME [--remove]` | Let the agent of the server configuration `NAME` (`bond mcp --grants NAME`) work in `WORKSPACE`, or stop it: for hosts with no view to grant from. |
@@ -40,7 +40,7 @@ A grant belongs to a server configuration, named by `--grants` (the Claude Deskt
 
 No tool the model can call adds a source, writes a transcription, creates a workspace, grants one or changes a link, and `bond view` only reads. Bond's protocol prevents an agent's mistakes: uncited claims, made-up handles, stale edits, its own text declared a source or a producer's reading.
 
-It doesn't stop an agent that has a shell running as you, which could run `bond add`, record made-up output with `bond transcribe --output`, or write to a store directly. That boundary is the host's. In Claude Code, deny it in `.claude/settings.json` (Linux paths shown; use your home's):
+It doesn't stop an agent that can write files as you. A file in a workspace's folder is a source, so an agent that writes one there (with a shell, or a coding agent's own file tools) declares its own text a source; it could also run `bond add`, or record made-up output with `bond transcribe --output`. That boundary is the host's: keep workspace folders outside what agents can write. In Claude Code, deny it in `.claude/settings.json` (Linux paths shown; use your home's):
 
 ```json
 {
@@ -49,13 +49,14 @@ It doesn't stop an agent that has a shell running as you, which could run `bond 
       "Bash(bond new:*)", "Bash(bond add:*)", "Bash(bond transcribe:*)", "Bash(bond link:*)", "Bash(bond grant:*)",
       "Bash(uv run bond new:*)", "Bash(uv run bond add:*)", "Bash(uv run bond transcribe:*)",
       "Bash(uv run bond link:*)", "Bash(uv run bond grant:*)",
-      "Edit(~/.local/share/bond/**)", "Write(~/.local/share/bond/**)"
+      "Edit(~/.local/share/bond/**)", "Write(~/.local/share/bond/**)",
+      "Edit(~/Cases/**)", "Write(~/Cases/**)"
     ]
   }
 }
 ```
 
-Command rules match by prefix, so they stop the obvious calls, not a determined script: for that, run Claude Code with its sandbox on, which keeps shell writes inside the project. Keep the home outside any folder Cowork can reach. Agents in Claude Desktop's and claude.ai's chat have no shell.
+Command rules match by prefix, so they stop the obvious calls, not a determined script: for that, run Claude Code with its sandbox on, which keeps shell writes inside the project. `~/Cases` stands for wherever your workspace folders are. Keep the home and those folders outside any folder Cowork can reach. Agents in Claude Desktop's and claude.ai's chat have no shell.
 
 ## The viewer
 
@@ -66,7 +67,7 @@ bond view                                                   # every workspace in
 bond view --workspace smith --workspace jones               # some of them
 ```
 
-It opens workspaces as they are and never creates one: each `--workspace` given, or with none every workspace in the home. The picker beside Bond switches between them. Workspaces on other stores (Postgres, S3) are served from Python: `bond.http.server.create_app(Fixed({...}))` is the app `bond view` runs (see [Storage](storage.md)).
+It opens workspaces as they are and never creates one: each `--workspace` given, or with none every workspace in the home. The picker beside Bond switches between them. Workspaces on another host are served from Python: `bond.http.server.create_app(Fixed({...}))` is the app `bond view` runs (see [Hosts](hosts.md)).
 
 It listens on 127.0.0.1 unless you pass `--host`. **It has no authentication**, so anyone who can reach it can read every offered workspace.
 

@@ -23,7 +23,7 @@ from bond import (
 )
 from bond.ids import citation_id
 from case_001 import SUMMARY, build_citations, claim_locator
-from conftest import planned_issues
+from conftest import local, planned_issues
 
 
 def write_summary(bond, case, content=SUMMARY, citations=None, base=None):
@@ -345,11 +345,10 @@ def test_a_versions_citations_are_a_set(bond, case):
 
 
 def test_ids_are_reproducible_and_names_are_not_part_of_them(bond, case, tmp_path):
-    from bond import Bond
 
-    with Bond.local(tmp_path / "other") as other:
-        assert other.ingest("renamed", bond.blob(case["policy"]), format=Format.MARKDOWN).version == \
-            case["policy"]
+    other = local(tmp_path / "other")
+    assert other.ingest("renamed", bond.blob(case["policy"]), format=Format.MARKDOWN).version == \
+        case["policy"]
     also = bond.ingest("also filed", bond.blob(case["policy"]), format=Format.MARKDOWN)
     assert also.version == case["policy"]
     assert [d.name for d in details.filed_in(bond, case["policy"])] == ["policy_ip112", "also filed"]
@@ -410,20 +409,6 @@ def test_self_supports_are_hashed_relative_and_stored_absolute(bond, case):
     hashed = [c.as_written() for c in stored]
     assert hashed[1].supports == [SelfRef(p1)] and hashed[0].supports[0].version == case["fax"]
     assert version_id(hash_bytes(content.encode()), Format.MARKDOWN, hashed) == result.version
-
-
-def test_a_store_with_another_schema_is_refused(tmp_path):
-    import sqlite3
-
-    from bond import Bond, BondError
-
-    root = tmp_path / "old"
-    root.mkdir()
-    db = sqlite3.connect(root / "bond.db")
-    db.executescript("CREATE TABLE bond_schema (version INTEGER NOT NULL); INSERT INTO bond_schema VALUES (1);")
-    db.close()
-    with pytest.raises(BondError, match="Bond schema 1, but this Bond needs .*; re-create it"):
-        Bond.local(root)
 
 
 def _units(markdown):

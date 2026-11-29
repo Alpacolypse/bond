@@ -1,6 +1,6 @@
 # Concepts
 
-Bond stores bytes, citations, and filing. Everything else, including the structure of each format, is computed on demand.
+A host keeps bytes, manifests (a version's citations) and filing ([Hosts](hosts.md)). Everything else, including the structure of each format, Bond computes on demand.
 
 - **Version.** One exact file together with its citations, identified by a hash of its bytes, format and citations. Immutable and nameless: the unit of evidence, and the only thing a citation can point at. Every write, ingested or written, produces one.
 - **Document.** A name, like a file path, with a stable id and an append-only history of the versions it pointed at; the last is its head. Documents are filing, never provenance. One version can be filed in many documents, and one document can hold the same version more than once (a revert).
@@ -120,11 +120,11 @@ What everything relies on, and what any change has to keep:
 1. Versions are immutable and identified by a hash of their bytes, format and citations, with cited versions by id. A version's citations are set once, when it is written.
 2. A version's id is global: computed from its content and citations alone, never from where it is stored, so the same version has the same id in every workspace.
 3. One canonical locator per format, always travelling with its version. Text offsets are code points over unmodified UTF-8; JSON values are addressed by position, never by key.
-4. Bond stores bytes, citations and filing; all structure is computed on demand by parsers.
+4. A host keeps bytes, manifests and filing; Bond stores nothing, and computes all structure on demand with parsers.
 5. Provenance is one fixed citation structure plus an enum of kinds, each with a validator that checks as much as it honestly can.
 6. Coverage is enforced word by word by default. Absence of supporting evidence is declared with `unsourced` and an origin of evidence with `source`; Bond never infers either. Gaps (under `ALLOW_GAPS`) stay gaps.
 7. A PDF's text is a derived document whose citations transcribe it (a transcription), never part of ingestion, and a producer's output reaches it only from whatever ran the producer.
 8. Provenance composes by overlap, every edge runs between spans of versions, and edges never loop.
 9. Evidence and filing are separate. Citations point at versions, never documents, and a write advances a document only from the head it started from.
-10. Records hold no content: every stored field of a version and its citations is a hash, an enum, a number, a positional locator, a producer id or Bond's workspace id.
+10. Manifests hold no content: every field of a version and its citations is a hash, an enum, a number, a positional locator or a producer id.
 11. The workspace is the unit of access, isolation and deletion. Citations rest on versions in the workspace or in the workspaces it links to, which a deployment decides; a workspace can read what those link to in turn, links never give write access, and a deployment's links never loop, so a shared workspace never rests on the cases that cite it. A support no reachable workspace holds (its link was removed) is a valid state that `verify` reports as `unreachable` rather than fails.

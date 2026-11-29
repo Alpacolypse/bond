@@ -1,16 +1,16 @@
 # Architecture
 
-Bond is a core, two APIs over it, and deployments that decide where workspaces live and who reaches them.
+Bond is a core, two APIs over it, hosts that keep the documents, and deployments that decide which workspaces there are and who reaches them.
 
-- The **core** (`bond`) keeps provenance. It is also the API for software: a program opens workspaces and calls `Bond` directly, as importers do. It stores no decision about where workspaces live or who may reach them, and needn't store documents either: `Bond` reads a host's resolver and hands accepted writes to its `keep` (`bond.host`, [hosts.md](hosts.md)), and Bond's own storage (`bond.storage.own`) is one host.
+- The **core** (`bond`) keeps provenance. It is also the API for software: a program opens workspaces and calls `Bond` directly, as importers do. It stores nothing: `Bond` reads a host's resolver and hands accepted writes to its `keep` (`bond.host`, [hosts.md](hosts.md)). `bond.folder` is the host Bond ships.
 - **`bond.mcp`** is the API for agents: the authoring tools over MCP, and the document in the chat (the app view, `show`, adding sources). **`bond.http`** is the read-only JSON API the viewer uses.
-- A **deployment** decides which workspaces an API offers and which each links to (whose versions its citations may rest on). It hands the first over as a `bond.workspaces.Workspaces`: `names()` and `open(name)`, read on every call; each `Bond` it opens carries its links (`Bond.set_links`, a list or a function read on every call). `Fixed` holds workspaces a program opened itself (directories, Postgres). **`bond.local`** is one deployment: one person's computer, where workspaces live in a home and the person decides who reaches them (see [Running Bond locally](local.md)).
+- A **deployment** decides which workspaces an API offers and which each links to (whose versions its citations may rest on). It hands the first over as a `bond.workspaces.Workspaces`: `names()` and `open(name)`, read on every call; each `Bond` it opens carries its links (`Bond.set_links`, a list or a function read on every call). `Fixed` holds workspaces a program opened itself. **`bond.local`** is one deployment: one person's computer, where workspaces live in a home and the person decides who reaches them (see [Running Bond locally](local.md)).
 
 ## Layering rules
 
 The core imports neither API nor `bond.local`, `bond.http` imports neither `bond.mcp` nor `bond.local`, and `bond.mcp` never imports `bond.local`. `tests/test_layers.py` checks this. Only `bond.cli` ties them together.
 
-So a deployment with its own stores and access control takes the core and the APIs it wants, implements `Workspaces`, and leaves `bond.local` out.
+So a deployment with its own system of record and access control implements a host (a resolver and `keep`) and `Workspaces`, takes the APIs it wants, and leaves `bond.folder` and `bond.local` out.
 
 Changes must also keep the [invariants](concepts.md#invariants).
 
@@ -19,8 +19,9 @@ Changes must also keep the [invariants](concepts.md#invariants).
 ```
 src/bond/
   api.py          the Bond class: the core API
-  host.py         what a host gives Bond: Resolver and keep, optionally History and Index; the manifest
-  folder.py       a reference host: a folder of files, with Bond's provenance beside them in .bond
+  host.py         what a host gives Bond: Resolver and keep, optionally History; the filing rule keep applies
+  manifest.py     the manifest a host keeps beside each version Bond wrote, and a source's record from its bytes
+  folder.py       the host Bond ships: a folder of files, with Bond's manifests beside them in .bond
   models.py       plain data types passed in and out of the core API
   details.py      lower-level reads for tools built on the core: version records, places, JSON Pointers, reverse lookups
   formats.py      the format registry: each format's media type, suffixes, sniffing, parser and whether it has text
@@ -30,12 +31,8 @@ src/bond/
   parsers.py      Markdown, JSON, CSV/TSV and PDF parsed documents
   support.py      the recursive support check
   normalize.py    quote normalization with raw-offset mapping
-  ids.py          the hashes that name blobs, citations and versions
+  ids.py          the hashes that name bytes, citations and versions
   jsonvalue.py    JSON as a type
-  storage/        the Store and Blobs protocols (store.py, __init__.py); what Bond keeps in a store: versions
-                  (records.py), documents (filing.py), reverse lookups (index.py), workspaces (workspace.py),
-                  stored JSON (values.py); all of it as one host (own.py: OwnStorage);
-                  SQLite, Postgres (sql.py) and memory stores; local and S3 blobs
   workspaces.py   the Workspaces protocol: what a deployment offers an API, and Fixed
   sources.py      adding files to a workspace as sources (bond add, the app view)
   transcription.py  the text of a source with none of its own, as a document citing where it was read: the

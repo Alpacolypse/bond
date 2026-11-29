@@ -3,8 +3,8 @@
 A version's id is a hash over its content hash, format and citations, and a
 citation's over everything it rests on, so an id commits to the version's
 provenance as well as its bytes. These are provenance rules, so they live in the
-core, never in a storage backend: a backend stores what it is given, and verify
-recomputes every id from what it returns.
+core, never in a host: a host keeps what it is given, and verify recomputes every
+id from what it returns.
 """
 
 from __future__ import annotations

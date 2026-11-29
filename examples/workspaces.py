@@ -8,8 +8,10 @@
    writes an intake decision quoting the fax and the policy. Tracing it runs from the case into policies.
 4. The host, who may open every case, asks each what rests on the policy's six-week criterion.
 
+Each workspace is a folder under --root: its files are its documents, the agents' decisions among them.
+
 Run with: uv run python examples/workspaces.py [--root .bond-workspaces] [--force]
-then:     uv run bond view --workspace .bond-workspaces/case-001 (the viewer opens the case alone, without its link)
+then:     uv run bond new case-001 --folder .bond-workspaces/case-001 && uv run bond view --workspace case-001
 """
 
 from __future__ import annotations
@@ -17,11 +19,11 @@ from __future__ import annotations
 import argparse
 import shutil
 import sys
-from contextlib import ExitStack
 from pathlib import Path
 
 from bond import Bond, Ref, SupportStatus, VersionId, VersionLocator, details
 from bond.authoring import Tools, Written
+from bond.folder import Folder
 from bond.importers.reducto import import_reducto
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
@@ -37,7 +39,7 @@ CASES = {
 
 def build_policies(root: Path) -> Bond:
     """The policies workspace: two policies, and a criteria summary that quotes IP-112."""
-    policies = Bond.local(root / "policies")
+    policies = Folder(_made(root / "policies")).bond()
     policies.ingest("policy/IP-112", FIXTURES / "policy_ip112.md")
     policies.ingest("policy/IP-140", FIXTURES / "policy_ip140.md")
     tools = Tools(policies)
@@ -52,7 +54,7 @@ def build_policies(root: Path) -> Bond:
 def build_case(root: Path, name: str, policies: Bond) -> tuple[Bond, VersionId]:
     """A case's workspace, linked to policies, and an agent's determination in it; the determination's version."""
     fax, notice, verdict = CASES[name]
-    case = Bond.local(root / name, links=[policies])
+    case = Folder(_made(root / name)).bond(links=[policies])
     import_reducto(case, (FIXTURES / f"{fax}.pdf").read_bytes(), (FIXTURES / f"{fax}.reducto.json").read_bytes(), fax)
     tools = Tools(case)
 
@@ -84,22 +86,25 @@ def ask_every_case(policies: Bond, cases: dict[str, Bond]) -> dict[str, list[str
     return found
 
 
+def _made(folder: Path) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
 def build(root: Path) -> dict[str, list[str]]:
-    with ExitStack() as stack:
-        print("policies")
-        policies = stack.enter_context(build_policies(root))
-        print(f"  {', '.join(d.name for d in policies.documents())}")
-        cases: dict[str, Bond] = {}
-        for name in CASES:
-            print(name)
-            case, _ = build_case(root, name, policies)
-            cases[name] = stack.enter_context(case)
-        found = ask_every_case(policies, cases)
-        policy = policies.document("policy/IP-112").head
-        print(f"\nthe host asks every case what rests on {CRITERION!r} (IP-112, version {policy[:12]}…):")
-        for name, documents in found.items():
-            print(f"  {name}: {', '.join(documents)}")
-        return found
+    print("policies")
+    policies = build_policies(root)
+    print(f"  {', '.join(d.name for d in policies.documents())}")
+    cases: dict[str, Bond] = {}
+    for name in CASES:
+        print(name)
+        cases[name], _ = build_case(root, name, policies)
+    found = ask_every_case(policies, cases)
+    policy = policies.document("policy/IP-112").head
+    print(f"\nthe host asks every case what rests on {CRITERION!r} (IP-112, version {policy[:12]}…):")
+    for name, documents in found.items():
+        print(f"  {name}: {', '.join(documents)}")
+    return found
 
 
 def prepare(root: Path, force: bool) -> None:
@@ -107,7 +112,7 @@ def prepare(root: Path, force: bool) -> None:
         if not force:
             raise SystemExit(f"{root} is not empty; pass --force to replace it")
         workspaces = {"policies", *CASES}
-        if not {p.name for p in root.iterdir()} <= workspaces or not all((root / w / "bond.db").exists()
+        if not {p.name for p in root.iterdir()} <= workspaces or not all((root / w / ".bond").is_dir()
                                                                           for w in workspaces if (root / w).exists()):
             raise SystemExit(f"{root} holds more than this example's workspaces; refusing to delete it")
         shutil.rmtree(root)
@@ -121,7 +126,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     prepare(args.root, args.force)
     build(args.root)
-    print(f"\nview one with: uv run bond view --workspace {args.root / 'case-001'}")
+    print(f"\nview one with: uv run bond new case-001 --folder {args.root / 'case-001'} && "
+          "uv run bond view --workspace case-001")
     return 0
 
 

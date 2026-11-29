@@ -6,7 +6,6 @@ import pytest
 
 from bond import (
     ALLOW_GAPS,
-    Bond,
     Citation,
     Format,
     JsonLocator,
@@ -24,7 +23,7 @@ from bond.authoring import Shortfall, Tools
 from bond.locators import CsvLocator, Locator
 from bond.models import SupportReason
 from bond.parsers import CsvDoc, Malformed, MarkdownDoc, ParsedDoc
-from conftest import json_doc, refused, written
+from conftest import json_doc, local, refused, written
 
 
 def head(bond, document):
@@ -220,34 +219,35 @@ def test_trace_reports_gaps_inside_partly_cited_ancestry_and_honest_limits(bond)
 
 
 def test_linked_unsourced_material_stays_unsourced(bond, tmp_path):
-    with Bond.local(tmp_path / "external") as source:
-        written(Tools(source).write("draft", '<bond:cite kind="unsourced">Unsupported assertion.</bond:cite>'))
-        bond.set_links([source])
-        tools = Tools(bond)
-        [hit] = tools.search("Unsupported assertion.")
-        assert (hit.workspace, hit.documents, hit.support) == ("external", ["draft"], SupportStatus.UNSUPPORTED)
-        assert bond.citations(head(source, "draft"))[0].kind is K.UNSOURCED
-        assert bond.documents() == []  # nothing was copied
+    source = local(tmp_path / "external")
+    written(Tools(source).write("draft", '<bond:cite kind="unsourced">Unsupported assertion.</bond:cite>'))
+    bond.set_links([source])
+    tools = Tools(bond)
+    [hit] = tools.search("Unsupported assertion.")
+    assert (hit.workspace, hit.documents, hit.support) == ("external", ["draft"], SupportStatus.UNSUPPORTED)
+    assert bond.citations(head(source, "draft"))[0].kind is K.UNSOURCED
+    assert bond.documents() == []  # nothing was copied
 
 
 def test_trace_distinguishes_unreachable_from_truncated(bond, tmp_path):
-    with Bond.local(tmp_path / "external") as source, Bond.local(tmp_path / "library") as library:
-        root = source.ingest("root", b"Root fact.").version
-        library.set_links([source])
-        library.write_document("derived", b"Root fact.", [Citation(K.QUOTE, TextLocator(0, 10), [Ref(root, TextLocator(0, 10))])],
-                               format=Format.MARKDOWN)
-        library.set_links([])  # the library stops linking to what derived rests on
-        bond.set_links([library])
-        tools = Tools(bond)
-        [hit] = tools.search("Root fact.")
-        assert hit.support is SupportStatus.UNKNOWN and hit.workspace == "library"
-        why = tools.trace(hit.handle)
-        assert why.status is SupportStatus.UNKNOWN and not why.truncated and why.unreachable == [root]
-        assert why.spans[-1].handle == root and why.spans[-1].rests_on == [] and why.spans[-1].unreachable
-        library.set_links([source])
-        again = tools.trace(hit.handle)
-        assert again.status is SupportStatus.SUPPORTED and again.unreachable == []
-        assert [g.workspace for g in again.spans] == ["library", "external"]
+    source = local(tmp_path / "external")
+    library = local(tmp_path / "library")
+    root = source.ingest("root", b"Root fact.").version
+    library.set_links([source])
+    library.write_document("derived", b"Root fact.", [Citation(K.QUOTE, TextLocator(0, 10), [Ref(root, TextLocator(0, 10))])],
+                           format=Format.MARKDOWN)
+    library.set_links([])  # the library stops linking to what derived rests on
+    bond.set_links([library])
+    tools = Tools(bond)
+    [hit] = tools.search("Root fact.")
+    assert hit.support is SupportStatus.UNKNOWN and hit.workspace == "library"
+    why = tools.trace(hit.handle)
+    assert why.status is SupportStatus.UNKNOWN and not why.truncated and why.unreachable == [root]
+    assert why.spans[-1].handle == root and why.spans[-1].rests_on == [] and why.spans[-1].unreachable
+    library.set_links([source])
+    again = tools.trace(hit.handle)
+    assert again.status is SupportStatus.SUPPORTED and again.unreachable == []
+    assert [g.workspace for g in again.spans] == ["library", "external"]
 
 
 def test_trace_detects_unsourced_self_support(bond):

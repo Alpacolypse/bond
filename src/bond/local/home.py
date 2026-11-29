@@ -1,12 +1,13 @@
 """The Bond home: one person's local workspaces, and their decisions about them.
 
-A home is one store and one blob directory, `<home>/bond.db` and `<home>/blobs/`, holding every workspace by name,
-as a hosted deployment's database does: the same policy PDF cited by several cases is stored once. The home sits
-in the platform's application-data directory, outside the folders people keep their own files in (and outside
-synced ones, where a SQLite store can be corrupted); BOND_HOME moves it.
+Each workspace is a folder (bond.folder): one the person already keeps their files in (`bond new smith --folder
+~/Cases/Smith`), or a new one in the home (`<home>/workspaces/<name>`). The home sits in the platform's
+application-data directory; BOND_HOME moves it.
 
-The home also keeps two kinds of decision, rows in its home.db, made only by a person (`bond link`, `bond grant`,
-or a click in the app view) and never by an agent:
+The home keeps the person's decisions as rows in its home.db, made only by a person (`bond new`, `bond link`,
+`bond grant`, or a click in the app view) and never by an agent:
+
+- a workspace is a name for a folder, so agents and the viewer name workspaces, never paths.
 
 - a link lets one workspace's documents cite another's (a case citing a policy library): an agent working in the
   first can read, search and cite the second, and what the second links to, but never write there. Links never
@@ -24,24 +25,21 @@ from __future__ import annotations
 import os
 import sqlite3
 import sys
-import threading
 from collections.abc import Mapping
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
 from ..api import Bond, Links
+from ..folder import Folder
 from ..models import BondError
-from ..storage.local import LocalBlobs
-from ..storage.sqlite import SQLiteStore
-from ..storage.workspace import find_workspace, open_workspace, workspaces
 
 ENV = "BOND_HOME"
 DECISIONS = "home.db"
-STORE = "bond.db"  # the store every workspace in the home is kept in
-BLOBS = "blobs"  # and their bytes
+WORKSPACES = "workspaces"  # where a workspace made without a folder of its own is kept
 
 _SCHEMA = (
+    "CREATE TABLE IF NOT EXISTS workspaces (name TEXT PRIMARY KEY, folder TEXT NOT NULL, at TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS links (workspace TEXT NOT NULL, source TEXT NOT NULL, at TEXT NOT NULL, "
     "PRIMARY KEY (workspace, source))",
     "CREATE TABLE IF NOT EXISTS grants (config TEXT NOT NULL, workspace TEXT NOT NULL, at TEXT NOT NULL, "
@@ -77,74 +75,58 @@ def check_config(name: str) -> str:
 
 
 class Home:
-    """A Bond home at root: its workspaces, by name, and the links and grants a person made between them.
-
-    Its store is opened on first use and kept open until close (a Home is a context manager); workspaces opened from
-    it share that store and its blobs, and closing one leaves them open.
-    """
+    """A Bond home at root: its workspaces, by name, and the links and grants a person made between them."""
 
     def __init__(self, root: str | os.PathLike[str]):
         self.root = Path(root)
-        self._store: SQLiteStore | None = None
-        self._lock = threading.Lock()
 
     @classmethod
     def default(cls) -> Home:
         return cls(default_home())
 
-    def __enter__(self) -> Home:
-        return self
-
-    def __exit__(self, *exc: object) -> None:
-        self.close()
-
-    def close(self) -> None:
-        with self._lock:
-            if self._store is not None:
-                self._store.close()
-                self._store = None
-
-    def _opened(self, create: bool) -> SQLiteStore | None:
-        """The home's store; None if it has none yet and create is False."""
-        with self._lock:
-            if self._store is None:
-                if not create and not (self.root / STORE).is_file():
-                    return None
-                self.root.mkdir(parents=True, exist_ok=True)
-                self._store = SQLiteStore(self.root / STORE)
-            return self._store
-
     # --- workspaces ------------------------------------------------------------
 
     def names(self) -> list[str]:
         """The workspaces in the home, by name, sorted."""
-        store = self._opened(create=False)
-        return [] if store is None else sorted(w.name for w in workspaces(store))
+        return sorted(self._column("SELECT name FROM workspaces"))
 
     def exists(self, name: str) -> bool:
-        store = self._opened(create=False)
-        return store is not None and find_workspace(store, check_name(name)) is not None
+        return self.folder(name) is not None
 
-    def require(self, name: str) -> None:
-        """Raises BondError, saying how to create it, unless there is a workspace called name."""
-        if not self.exists(name):
+    def folder(self, name: str) -> Path | None:
+        """The folder a workspace is, or None if there's no workspace by that name."""
+        found = self._column("SELECT folder FROM workspaces WHERE name = ?", check_name(name))
+        return Path(found[0]) if found else None
+
+    def require(self, name: str) -> Path:
+        """The folder a workspace is; raises BondError, saying how to create it, unless there is one called name."""
+        folder = self.folder(name)
+        if folder is None:
             raise BondError(f"no workspace named {name!r} in {self.root}; create it with: bond new {name}")
+        return folder
 
-    def create(self, name: str) -> None:
-        """A new, empty workspace called name; raises BondError if there already is one."""
+    def create(self, name: str, folder: str | os.PathLike[str] | None = None) -> Path:
+        """A workspace called name: the folder given (made if missing), or a new one in the home. Raises BondError
+        if there already is a workspace by that name."""
         if self.exists(name):
             raise BondError(f"there's already a workspace named {name!r} in {self.root}")
-        store = self._opened(create=True)
-        assert store is not None
-        open_workspace(store, name, create=True)
+        if folder is None and (name in (".", "..") or name.startswith(".") or any(c in name for c in "/\\:")):
+            raise BondError(f"{name!r} can't name a folder in the home; give the workspace a folder with --folder")
+        path = Path(folder).expanduser().resolve() if folder is not None else self.root / WORKSPACES / name
+        if path.exists() and not path.is_dir():
+            raise BondError(f"{path} is a file, not a folder")
+        path.mkdir(parents=True, exist_ok=True)
+        if not self._change("INSERT INTO workspaces VALUES (?, ?, ?) ON CONFLICT DO NOTHING", name, str(path),
+                            _now()):
+            raise BondError(f"there's already a workspace named {name!r} in {self.root}")
+        return path
 
     def open(self, name: str, links: Links = ()) -> Bond:
-        """The workspace called name, linked to links (see Bond.set_links); raises BondError if there is none.
-        Closing it leaves the home's store open."""
-        self.require(name)
-        store = self._opened(create=False)
-        assert store is not None
-        return Bond.open(store, LocalBlobs(self.root / BLOBS), name, create=False, links=links)
+        """The workspace called name, linked to links (see Bond.set_links); raises BondError if there is none."""
+        folder = self.require(name)
+        if not folder.is_dir():
+            raise BondError(f"workspace {name!r} is the folder {folder}, which is gone")
+        return Folder(folder, name).bond(links)
 
     # --- links -----------------------------------------------------------------
 

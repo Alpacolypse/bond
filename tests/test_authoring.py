@@ -23,7 +23,7 @@ from bond.authoring import AGENT_POLICY, Checked, Edit, Shortfall, ToolError, To
 from bond.authoring.markup import Unrenderable, parse, render
 from bond.authoring.tools import TRACE_TEXT
 from bond.models import Citation, SupportReason
-from conftest import refused, written
+from conftest import local, refused, written
 
 FIRST = "Water leaking through the bathroom ceiling for 8 weeks."
 SECOND = "No significant damage to other rooms."
@@ -361,15 +361,15 @@ def test_only_formats_with_a_codec_can_be_written_and_a_document_keeps_its_forma
 
 @pytest.mark.parametrize("case_id", ["001", "003"])
 def test_every_seeded_markdown_document_round_trips(tmp_path, case_id):
-    with Bond.local(tmp_path / "store") as bond:
-        seed.seed(bond, case_id)
-        tools = Tools(bond, ALLOW_GAPS)  # the round trip is under test, not the agent policy
-        markdown = [d for d in bond.documents() if details.version(bond, d.head).format is Format.MARKDOWN]
-        assert len(markdown) >= 3
-        for doc in markdown:
-            reading = tools.read(doc.name, citations=True)
-            out = written(tools.write(doc.name, reading.text, reading.base))
-            assert (head(bond, doc.name), out.advanced) == (doc.head, False), doc.name
+    bond = local(tmp_path / "store")
+    seed.seed(bond, case_id)
+    tools = Tools(bond, ALLOW_GAPS)  # the round trip is under test, not the agent policy
+    markdown = [d for d in bond.documents() if details.version(bond, d.head).format is Format.MARKDOWN]
+    assert len(markdown) >= 3
+    for doc in markdown:
+        reading = tools.read(doc.name, citations=True)
+        out = written(tools.write(doc.name, reading.text, reading.base))
+        assert (head(bond, doc.name), out.advanced) == (doc.head, False), doc.name
 
 
 # --- markup and handles ---------------------------------------------------------------------

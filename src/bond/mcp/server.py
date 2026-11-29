@@ -114,8 +114,7 @@ class ServedTool:
 
 @dataclass(frozen=True)
 class Served:
-    """The workspaces a server offers the agent, and the policy every write must meet. The deployment that made
-    workspaces owns every Bond in it, and closes them."""
+    """The workspaces a server offers the agent, and the policy every write must meet."""
 
     workspaces: Workspaces
     policy: Policy = AGENT_POLICY

@@ -9,9 +9,19 @@ from __future__ import annotations
 
 from .api import Bond
 from .locators import JsonLocator, Locator, Span, overlaps
-from .models import CitationKind, DocumentRef, Format, HistoryEntry, Ref, StoredCitation, Version, VersionId
+from .models import (
+    CitationCounts,
+    CitationEdge,
+    CitationKind,
+    DocumentRef,
+    Format,
+    HistoryEntry,
+    Ref,
+    StoredCitation,
+    Version,
+    VersionId,
+)
 from .parsers import JsonDoc
-from .storage import CitationCounts, CitationEdge
 
 
 def version(bond: Bond, version: VersionId) -> Version:

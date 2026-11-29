@@ -52,8 +52,7 @@ def create_app(
 ) -> FastAPI:
     """The API over the workspaces a deployment offers, plus the built UI from static_dir.
 
-    workspaces is read on every request, so what it offers may change while the app runs; whoever made it owns
-    every Bond in it, and closes them once the app has stopped. Every data request selects a workspace by the name
+    workspaces is read on every request, so what it offers may change while the app runs. Every data request selects a workspace by the name
     it is offered under (?workspace=), defaulting to the first offered. Versions in the workspaces a workspace
     links to are read through it, so the viewer can follow a citation into a policy library. /api/graph refuses
     a store of more than graph_limit versions; the UI browses such a store with /api/documents and

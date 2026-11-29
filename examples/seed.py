@@ -39,7 +39,7 @@ from bond import (
 from bond.importers.reducto import import_reducto
 from bond.jsonvalue import JsonObject
 from bond.local import DECISIONS, Home
-from bond.local.home import BLOBS, STORE
+from bond.local.home import WORKSPACES
 from bond.locators import format_pointer
 from bond.models import WriteResult
 from bond.parsers import JsonDoc, Malformed
@@ -314,35 +314,33 @@ def print_summary(bond: Bond, root: Path, docs: dict[str, VersionId]) -> None:
         print(f"  {kind.value:<15} {kinds[kind.value]}")
 
 
-STORES = ("case-001", "case-003", "policies")
+DEMO_WORKSPACES = ("case-001", "case-003", "policies")
 
 
 def prepare(root: Path, force: bool) -> None:
     if root.exists() and any(root.iterdir()):
         if not force:
             raise SystemExit(f"{root} is not empty; pass --force to replace it")
-        with Home(root) as home:
-            names = set(home.names())
-        if {p.name for p in root.iterdir()} - {STORE, f"{STORE}-wal", f"{STORE}-shm", BLOBS, DECISIONS} \
-                or names - set(STORES):
+        names = set(Home(root).names())
+        if {p.name for p in root.iterdir()} - {WORKSPACES, DECISIONS} or names - set(DEMO_WORKSPACES):
             raise SystemExit(f"{root} is not a demo Bond home; refusing to delete it")
         shutil.rmtree(root)
 
 
 def build(root: Path) -> None:
     """A Bond home at root: a workspace per case, and a policies workspace each case links to and cites."""
-    with Home(root) as home:
-        home.create("policies")
-        with home.open("policies") as policies:
-            policy = policies.ingest("policy_ip112", FIXTURES / "policy_ip112.md")
-            retitle(policies)
-            for case in ("001", "003"):
-                home.create(f"case-{case}")
-                with home.open(f"case-{case}") as bond:
-                    docs = seed(bond, case, policies)
-                    print_summary(bond, root, docs)
-                home.link(f"case-{case}", "policies")
-            print_summary(policies, root, {"policy_112": policy.version})
+    home = Home(root)
+    home.create("policies")
+    policies = home.open("policies")
+    policy = policies.ingest("policy_ip112", FIXTURES / "policy_ip112.md")
+    retitle(policies)
+    for case in ("001", "003"):
+        home.create(f"case-{case}")
+        bond = home.open(f"case-{case}")
+        docs = seed(bond, case, policies)
+        print_summary(bond, root, docs)
+        home.link(f"case-{case}", "policies")
+    print_summary(policies, root, {"policy_112": policy.version})
 
 
 def main(argv: list[str] | None = None) -> int:

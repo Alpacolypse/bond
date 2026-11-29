@@ -8,7 +8,7 @@ from bond import Bond, Citation, CitationKind, Format, JsonLocator, Ref, SelfRef
 from bond.authoring import Tools
 from bond.authoring.jsonmarkup import canonical, compile, render
 from bond.authoring.markup import Unrenderable
-from conftest import json_doc, refused, written
+from conftest import json_doc, local, refused, written
 
 
 def head(bond: Bond, document: str) -> VersionId:
@@ -183,12 +183,12 @@ def test_every_seeded_json_document_round_trips(tmp_path, case_id):
 
     from bond import ALLOW_GAPS
 
-    with Bond.local(tmp_path / "store") as bond:
-        seed.seed(bond, case_id)
-        tools = Tools(bond, ALLOW_GAPS)  # the round trip is under test, not the agent policy
-        documents = [d for d in bond.documents() if details.version(bond, d.head).format is Format.JSON]
-        assert len(documents) >= 1
-        for doc in documents:
-            reading = tools.read(doc.name, citations=True)
-            out = written(tools.write(doc.name, reading.text, reading.base))
-            assert (head(bond, doc.name), out.advanced) == (doc.head, False), doc.name
+    bond = local(tmp_path / "store")
+    seed.seed(bond, case_id)
+    tools = Tools(bond, ALLOW_GAPS)  # the round trip is under test, not the agent policy
+    documents = [d for d in bond.documents() if details.version(bond, d.head).format is Format.JSON]
+    assert len(documents) >= 1
+    for doc in documents:
+        reading = tools.read(doc.name, citations=True)
+        out = written(tools.write(doc.name, reading.text, reading.base))
+        assert (head(bond, doc.name), out.advanced) == (doc.head, False), doc.name

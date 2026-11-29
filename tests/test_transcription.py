@@ -22,7 +22,7 @@ from bond.importers.text_layer import TEXT_LAYER
 from bond.models import SupportStatus, UnknownDocument, Version
 from bond.parsers import ParsedDoc
 from bond.transcription import Transcriber, TranscriptionError, record, transcribe, transcription_name
-from conftest import FIXTURES, written
+from conftest import FIXTURES, local, written
 
 FAX = (FIXTURES / "fax_case_001.pdf").read_bytes()
 PARSE = (FIXTURES / "fax_case_001.reducto.json").read_bytes()
@@ -100,9 +100,9 @@ def test_a_vendors_output_is_recorded_as_returned_and_is_the_same_however_it_cam
     bond.ingest("fax_case_001", FAX, format=Format.PDF)
     recorded = record(bond, "fax_case_001", REDUCTO, PARSE)
     assert bond.blob(recorded.version) == PARSE  # byte-for-byte
-    with Bond.local(tmp_path / "other") as other:
-        imported = import_reducto(other, FAX, PARSE, "fax_case_001")
-        assert imported.parse.version == recorded.version  # the same version, recorded or imported
+    other = local(tmp_path / "other")
+    imported = import_reducto(other, FAX, PARSE, "fax_case_001")
+    assert imported.parse.version == recorded.version  # the same version, recorded or imported
     assert transcription_name("fax_case_001", "reducto") == "fax_case_001.reducto"
 
 

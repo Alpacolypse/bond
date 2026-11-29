@@ -1,7 +1,7 @@
 import pytest
 
 from bond import CitationKind, Format, IssueCode, Ref, UnknownVersion, VersionLocator, WriteError, details
-from conftest import FIXTURES
+from conftest import FIXTURES, local
 
 
 def whole(version):
@@ -81,12 +81,11 @@ def test_unknown_version(bond):
 
 
 def test_store_persists_across_instances(tmp_path):
-    from bond import Bond
 
-    with Bond.local(tmp_path) as b:
-        ref = b.ingest("p", b"persist me")
-    with Bond.local(tmp_path) as b:
-        assert b.text(whole(ref.version)) == "persist me"
+    b = local(tmp_path)
+    ref = b.ingest("p", b"persist me")
+    b = local(tmp_path)
+    assert b.text(whole(ref.version)) == "persist me"
 
 
 def test_ingest_takes_a_path_or_bytes(bond, tmp_path):

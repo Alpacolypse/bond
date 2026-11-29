@@ -33,6 +33,7 @@ from bond import (
     details,
 )
 from bond.authoring import Tools
+from bond.folder import Folder
 from bond.importers.reducto import import_reducto
 from bond.locators import CsvLocator, Span
 from bond.models import Support, Trace
@@ -58,7 +59,7 @@ TITLES = {
 
 
 def retitle(bond: Bond) -> None:
-    """Give every document in the store that has a title in TITLES that title.
+    """Give every document in the workspace that has a title in TITLES that title.
 
     A write can title the document it writes (title=); these were written by helpers and importers that
     don't take one, so they are titled afterwards, through Bond's filing.
@@ -335,7 +336,8 @@ def print_trace(bond: Bond, trace: Trace, node: Ref | None = None, indent: int =
 
 
 def main() -> int:
-    with tempfile.TemporaryDirectory() as root, Bond.local(root) as bond:
+    with tempfile.TemporaryDirectory() as root:
+        bond = Folder(root).bond()
         docs = ingest(bond)
         result = bond.write_document("summary_case_001", SUMMARY.encode(), build_citations(bond, docs), format=Format.MARKDOWN)
         print(f"wrote summary {result.version[:12]}… with {len(bond.citations(result.version))} citations, "

@@ -11,9 +11,8 @@ from mcp_types import TextContent
 from bond import Bond, CitationKind, Ref, VersionLocator, details
 from bond.authoring import Tools
 from bond.mcp.server import create_server
-from bond.storage.local import LocalBlobs
 from bond.workspaces import Fixed, Workspaces
-from conftest import own, written
+from conftest import folder, local, written
 
 FINDING = "No significant damage to other rooms."
 CASE = "case-001"  # the name the server serves the bond fixture under
@@ -79,8 +78,8 @@ def test_the_server_offers_the_authoring_tools_and_says_how_to_cite(bond):
 
 
 def test_the_instructions_list_each_workspace_and_its_links_or_that_there_are_none_yet(bond, tmp_path):
-    with Bond.local(tmp_path / "policies") as policies:
-        instructions, _ = session(bond, offered, {"policies": policies})
+    policies = local(tmp_path / "policies")
+    instructions, _ = session(bond, offered, {"policies": policies})
     assert instructions is not None and instructions.endswith(
         f"Workspaces you can work in:\n- {CASE!r}, links to: 'policies'\n")
 
@@ -130,35 +129,36 @@ def test_an_agent_finds_evidence_writes_reads_and_edits(bond, case):
 
 
 def test_one_server_serves_several_workspaces_by_name_and_citing_stays_within_one(tmp_path):
-    with Bond.local(tmp_path / "case-001") as one, Bond.local(tmp_path / "case-002") as two:
-        one.ingest("exam", b"Active drip.\n")
-        two.ingest("exam", b"Floor dry.\n")
+    one = local(tmp_path / "case-001")
+    two = local(tmp_path / "case-002")
+    one.ingest("exam", b"Active drip.\n")
+    two.ingest("exam", b"Floor dry.\n")
 
-        async def steps(client: Client):
-            [first] = await call(client, "search", workspace="case-001", phrases=["Active drip"])
-            [second] = await call(client, "search", workspace="case-002", phrases=["Floor dry"])
-            quote = f'<bond:cite kind="quote" from="{first["handle"]}">Active drip</bond:cite>'
-            here = await call(client, "write", workspace="case-001", document="note", draft=quote)
-            there = await call(client, "write", workspace="case-002", document="note", draft=quote)
-            gait = f'<bond:cite kind="quote" from="{second["handle"]}">Floor dry</bond:cite>'
-            other = await call(client, "write", workspace="case-002", document="note", draft=gait)
-            elsewhere = await error(client, "trace", workspace="case-002", handle=first["handle"])
-            unknown = await error(client, "read", workspace="case-003", document="exam")
-            listed = {w: await call(client, "documents", workspace=w) for w in ("case-001", "case-002")}
-            return client.instructions, here, there, other, elsewhere, unknown, listed
+    async def steps(client: Client):
+        [first] = await call(client, "search", workspace="case-001", phrases=["Active drip"])
+        [second] = await call(client, "search", workspace="case-002", phrases=["Floor dry"])
+        quote = f'<bond:cite kind="quote" from="{first["handle"]}">Active drip</bond:cite>'
+        here = await call(client, "write", workspace="case-001", document="note", draft=quote)
+        there = await call(client, "write", workspace="case-002", document="note", draft=quote)
+        gait = f'<bond:cite kind="quote" from="{second["handle"]}">Floor dry</bond:cite>'
+        other = await call(client, "write", workspace="case-002", document="note", draft=gait)
+        elsewhere = await error(client, "trace", workspace="case-002", handle=first["handle"])
+        unknown = await error(client, "read", workspace="case-003", document="exam")
+        listed = {w: await call(client, "documents", workspace=w) for w in ("case-001", "case-002")}
+        return client.instructions, here, there, other, elsewhere, unknown, listed
 
-        instructions, here, there, other, elsewhere, unknown, listed = serve(
-            Fixed({"case-001": one, "case-002": two}), steps)
-        assert instructions is not None and "- 'case-001'\n- 'case-002'\n" in instructions
-        assert here["status"] == "written" and here["support"] == "supported"
-        # A handle from one workspace names nothing in the other, so a write there can't cite it.
-        assert there["status"] == "refused" and "names nothing" in there["issues"][0]
-        assert other["status"] == "written" and other["support"] == "supported"
-        assert "names nothing" in elsewhere
-        assert "'case-003' isn't a workspace you can work in (you can in: 'case-001', 'case-002')" in unknown
-        assert all([d["document"] for d in listing] == ["exam", "note"] for listing in listed.values())
-        assert one.text(Ref(one.document("note").head, VersionLocator())) == "Active drip"
-        assert two.text(Ref(two.document("note").head, VersionLocator())) == "Floor dry"
+    instructions, here, there, other, elsewhere, unknown, listed = serve(
+        Fixed({"case-001": one, "case-002": two}), steps)
+    assert instructions is not None and "- 'case-001'\n- 'case-002'\n" in instructions
+    assert here["status"] == "written" and here["support"] == "supported"
+    # A handle from one workspace names nothing in the other, so a write there can't cite it.
+    assert there["status"] == "refused" and "names nothing" in there["issues"][0]
+    assert other["status"] == "written" and other["support"] == "supported"
+    assert "names nothing" in elsewhere
+    assert "'case-003' isn't a workspace you can work in (you can in: 'case-001', 'case-002')" in unknown
+    assert all([d["document"] for d in listing] == ["exam", "note"] for listing in listed.values())
+    assert one.text(Ref(one.document("note").head, VersionLocator())) == "Active drip"
+    assert two.text(Ref(two.document("note").head, VersionLocator())) == "Floor dry"
 
 
 def test_workspaces_are_looked_up_on_each_call_so_one_granted_later_is_served(bond, case):
@@ -190,11 +190,9 @@ def test_a_call_that_cant_be_carried_out_is_an_error_the_agent_can_read(bond, ca
 
 
 def test_a_failure_the_agent_cant_fix_is_a_crash_not_an_explanation(bond, case):
-    # The store loses a blob: nothing the agent asked for was wrong, so nothing about the store is explained to it.
+    # The folder loses a version's bytes: nothing the agent asked for was wrong, so nothing about it is explained.
     content_hash = details.version(bond, case["fax"]).content_hash
-    blobs = own(bond).blobs
-    assert isinstance(blobs, LocalBlobs)
-    blobs.path(content_hash).unlink()
+    (folder(bond).meta / "pins" / content_hash).unlink()
 
     async def steps(client: Client):
         return await error(client, "read", workspace=CASE, document="fax_case_001.reducto")
@@ -204,19 +202,19 @@ def test_a_failure_the_agent_cant_fix_is_a_crash_not_an_explanation(bond, case):
 
 
 def test_an_agent_cites_a_policy_in_a_linked_workspace_where_it_is(bond, tmp_path):
-    with Bond.local(tmp_path / "policies") as policies:
-        policies.ingest("policy/IP-112", b"# IP-112\n\nSix weeks of written notice.\n")
+    policies = local(tmp_path / "policies")
+    policies.ingest("policy/IP-112", b"# IP-112\n\nSix weeks of written notice.\n")
 
-        async def steps(client: Client):
-            listed = await call(client, "documents", workspace=CASE, from_workspace="policies")
-            read = await call(client, "read", workspace=CASE, document="policy/IP-112", from_workspace="policies")
-            [hit] = await call(client, "search", workspace=CASE, phrases=["Six weeks"])
-            draft = f'<bond:cite kind="quote" from="{hit["handle"]}">Six weeks</bond:cite>'
-            written = await call(client, "write", workspace=CASE, document="note", draft=draft)
-            return listed, read, hit, written
+    async def steps(client: Client):
+        listed = await call(client, "documents", workspace=CASE, from_workspace="policies")
+        read = await call(client, "read", workspace=CASE, document="policy/IP-112", from_workspace="policies")
+        [hit] = await call(client, "search", workspace=CASE, phrases=["Six weeks"])
+        draft = f'<bond:cite kind="quote" from="{hit["handle"]}">Six weeks</bond:cite>'
+        written = await call(client, "write", workspace=CASE, document="note", draft=draft)
+        return listed, read, hit, written
 
-        listed, read, hit, written = session(bond, steps, {"policies": policies})
-        assert bond.verify(bond.document("note").head) == []
+    listed, read, hit, written = session(bond, steps, {"policies": policies})
+    assert bond.verify(bond.document("note").head) == []
     assert listed == [{"document": "policy/IP-112", "format": "markdown"}]
     assert read["workspace"] == "policies" and "Six weeks" in read["text"]
     assert hit["workspace"] == "policies" and hit["documents"] == ["policy/IP-112"]
@@ -226,19 +224,20 @@ def test_an_agent_cites_a_policy_in_a_linked_workspace_where_it_is(bond, tmp_pat
 
 
 def test_a_workspace_that_isnt_linked_cant_be_read_naming_the_linked_ones(bond, tmp_path):
-    with Bond.local(tmp_path / "policies") as policies, Bond.local(tmp_path / "case-002") as other:
-        other.ingest("exam", b"Normal gait.\n")
-        bond.set_links([policies])
+    policies = local(tmp_path / "policies")
+    other = local(tmp_path / "case-002")
+    other.ingest("exam", b"Normal gait.\n")
+    bond.set_links([policies])
 
-        async def steps(client: Client):
-            return (
-                # Served, but not linked to CASE: serving a workspace doesn't let others read it.
-                await error(client, "read", workspace=CASE, document="exam", from_workspace="case-002"),
-                await error(client, "documents", workspace=CASE, from_workspace="case-002"),
-                await error(client, "search", workspace="case-002", phrases=["gait"], from_workspace="policies"),
-            )
+    async def steps(client: Client):
+        return (
+            # Served, but not linked to CASE: serving a workspace doesn't let others read it.
+            await error(client, "read", workspace=CASE, document="exam", from_workspace="case-002"),
+            await error(client, "documents", workspace=CASE, from_workspace="case-002"),
+            await error(client, "search", workspace="case-002", phrases=["gait"], from_workspace="policies"),
+        )
 
-        unlinked, unlisted, no_links = serve(Fixed({CASE: bond, "case-002": other}), steps)
+    unlinked, unlisted, no_links = serve(Fixed({CASE: bond, "case-002": other}), steps)
     assert "this workspace doesn't link to 'case-002' (it links to: 'policies')" in unlinked
     assert "(it links to: 'policies')" in unlisted
     assert "doesn't link to 'policies' (it links to: none)" in no_links
@@ -255,16 +254,16 @@ def test_the_agent_cant_mark_its_own_text_source(bond, case):
 
 
 def test_a_linked_unsourced_draft_stays_unsupported(bond, tmp_path):
-    with Bond.local(tmp_path / "external") as source:
-        written(Tools(source).write("draft", '<bond:cite kind="unsourced">No evidence.</bond:cite>'))
-        original = source.document("draft").head
+    source = local(tmp_path / "external")
+    written(Tools(source).write("draft", '<bond:cite kind="unsourced">No evidence.</bond:cite>'))
+    original = source.document("draft").head
 
-        async def steps(client: Client):
-            [hit] = await call(client, "search", workspace=CASE, phrases=["No evidence."])
-            why = await call(client, "trace", workspace=CASE, handle=hit["handle"])
-            return hit, why
+    async def steps(client: Client):
+        [hit] = await call(client, "search", workspace=CASE, phrases=["No evidence."])
+        why = await call(client, "trace", workspace=CASE, handle=hit["handle"])
+        return hit, why
 
-        hit, why = session(bond, steps, {"external": source})
+    hit, why = session(bond, steps, {"external": source})
     assert original.startswith(hit["handle"].split("@")[0]) and hit["workspace"] == "external"
     assert hit["support"] == "unsupported" and hit["kinds"] == ["unsourced"]  # never promoted to a source
     assert why["status"] == "unsupported" and why["issues"] == [{"reason": "unsourced", "handle": hit["handle"]}]
@@ -276,20 +275,21 @@ def test_a_linked_unsourced_draft_stays_unsupported(bond, tmp_path):
 def test_mcp_trace_reports_unreachable_dependencies(bond, tmp_path):
     from bond import Citation, Format, TextLocator
 
-    with Bond.local(tmp_path / "external") as source, Bond.local(tmp_path / "library") as library:
-        root = source.ingest("root", b"Root fact.").version
-        library.set_links([source])
-        library.write_document("derived", b"Root fact.", [
-            Citation(CitationKind.QUOTE, TextLocator(0, 10), [Ref(root, TextLocator(0, 10))]),
-        ], format=Format.MARKDOWN)
-        library.set_links([])  # the library stops linking to what derived rests on
+    source = local(tmp_path / "external")
+    library = local(tmp_path / "library")
+    root = source.ingest("root", b"Root fact.").version
+    library.set_links([source])
+    library.write_document("derived", b"Root fact.", [
+        Citation(CitationKind.QUOTE, TextLocator(0, 10), [Ref(root, TextLocator(0, 10))]),
+    ], format=Format.MARKDOWN)
+    library.set_links([])  # the library stops linking to what derived rests on
 
-        async def steps(client: Client):
-            [hit] = await call(client, "search", workspace=CASE, phrases=["Root fact."])
-            why = await call(client, "trace", workspace=CASE, handle=hit["handle"])
-            return hit, why
+    async def steps(client: Client):
+        [hit] = await call(client, "search", workspace=CASE, phrases=["Root fact."])
+        why = await call(client, "trace", workspace=CASE, handle=hit["handle"])
+        return hit, why
 
-        hit, why = session(bond, steps, {"library": library})
+    hit, why = session(bond, steps, {"library": library})
     assert hit["support"] == "unknown" and hit["workspace"] == "library"
     assert why["status"] == "unknown" and not why["truncated"] and why["unreachable"] == [root]
     assert why["spans"][-1]["handle"] == root and why["spans"][-1]["undeclared"] == []
@@ -324,20 +324,21 @@ def test_search_and_trace_report_support_over_mcp(bond):
 def test_a_missing_json_support_is_named_by_its_version_without_a_made_up_handle(bond, tmp_path):
     from bond import Citation, Format, JsonLocator, TextLocator
 
-    with Bond.local(tmp_path / "json-source") as source, Bond.local(tmp_path / "library") as library:
-        original = source.ingest("source", b'{"evidence":"fact"}', format=Format.JSON).version
-        library.set_links([source])
-        library.write_document("derived", b"fact", [
-            Citation(CitationKind.QUOTE, TextLocator(0, 4), [Ref(original, JsonLocator((0,)))]),
-        ], format=Format.MARKDOWN)
-        library.set_links([])
+    source = local(tmp_path / "json-source")
+    library = local(tmp_path / "library")
+    original = source.ingest("source", b'{"evidence":"fact"}', format=Format.JSON).version
+    library.set_links([source])
+    library.write_document("derived", b"fact", [
+        Citation(CitationKind.QUOTE, TextLocator(0, 4), [Ref(original, JsonLocator((0,)))]),
+    ], format=Format.MARKDOWN)
+    library.set_links([])
 
-        async def steps(client: Client):
-            [hit] = await call(client, "search", workspace=CASE, phrases=["fact"])
-            why = await call(client, "trace", workspace=CASE, handle=hit["handle"])
-            return hit, why
+    async def steps(client: Client):
+        [hit] = await call(client, "search", workspace=CASE, phrases=["fact"])
+        why = await call(client, "trace", workspace=CASE, handle=hit["handle"])
+        return hit, why
 
-        hit, why = session(bond, steps, {"library": library})
+    hit, why = session(bond, steps, {"library": library})
     assert hit["support"] == "unknown"
     assert why["status"] == "unknown" and {"reason": "unreachable", "handle": original} in why["issues"]
     assert why["spans"][0]["rests_on"][0]["handles"] == [original] and why["unreachable"] == [original]

@@ -7,7 +7,7 @@ from bond import Bond, Citation, CitationKind, Format, Ref, TextLocator, details
 from bond.http.server import create_app
 from bond.workspaces import Fixed
 from case_001 import SUMMARY, build_citations, claim_locator
-from conftest import written
+from conftest import local, written
 
 
 @pytest.fixture
@@ -37,7 +37,7 @@ def test_versions(bond, client, docs):
     assert [v["version"] for v in vs] == [docs[k] for k in ("pdf", "fax", "policy", "summary")]
     pdf = details.version(bond, docs["pdf"])
     assert vs[0] == {
-        "version": docs["pdf"], "workspace": "default", "content_hash": pdf.content_hash, "name": "fax_case_001",
+        "version": docs["pdf"], "workspace": "case", "content_hash": pdf.content_hash, "name": "fax_case_001",
         "title": None,
         "documents": ["fax_case_001"], "format": "pdf", "created_at": pdf.created_at, "version_index": 1,
         "version_count": 1, "latest": True,
@@ -269,30 +269,31 @@ def test_the_packaged_ui_is_served_when_built(bond):
 
 
 def test_a_workspace_shows_what_it_cites_in_linked_workspaces_and_what_is_unreachable(tmp_path):
-    with Bond.local(tmp_path / "policies") as policies, Bond.local(tmp_path / "case-001") as case:
-        policy = policies.ingest("policy", b"Six weeks of written notice.\n", format=Format.MARKDOWN).version
-        text = "Six weeks"
-        case.set_links([policies])
-        note = case.write_document(
-            "note",
-            text.encode(),
-            [
-            Citation(CitationKind.QUOTE, TextLocator(0, len(text)), [Ref(policy, TextLocator(0, len(text)))]),
-        ],
-            format=Format.MARKDOWN,
-        ).version
-        with TestClient(create_app(offered(case), static_dir=None)) as c:
-            overview = c.get("/api/overview").json()
-            graph = c.get("/api/graph").json()
-            hood = c.get(f"/api/neighborhood?version={note}").json()
-            [cited] = c.get(f"/api/versions/{note}/citations").json()
-            trace = c.get(f"/api/trace?version={note}").json()
-            [listed] = c.get("/api/documents").json()["documents"]
-            opened = c.get(f"/api/versions/{policy}").json()
-            case.set_links([])  # the link is removed
-            unlinked = c.get("/api/overview").json()
-            gone = c.get("/api/graph").json()
-            missing = c.get(f"/api/versions/{policy}")
+    policies = local(tmp_path / "policies")
+    case = local(tmp_path / "case-001")
+    policy = policies.ingest("policy", b"Six weeks of written notice.\n", format=Format.MARKDOWN).version
+    text = "Six weeks"
+    case.set_links([policies])
+    note = case.write_document(
+        "note",
+        text.encode(),
+        [
+        Citation(CitationKind.QUOTE, TextLocator(0, len(text)), [Ref(policy, TextLocator(0, len(text)))]),
+    ],
+        format=Format.MARKDOWN,
+    ).version
+    with TestClient(create_app(offered(case), static_dir=None)) as c:
+        overview = c.get("/api/overview").json()
+        graph = c.get("/api/graph").json()
+        hood = c.get(f"/api/neighborhood?version={note}").json()
+        [cited] = c.get(f"/api/versions/{note}/citations").json()
+        trace = c.get(f"/api/trace?version={note}").json()
+        [listed] = c.get("/api/documents").json()["documents"]
+        opened = c.get(f"/api/versions/{policy}").json()
+        case.set_links([])  # the link is removed
+        unlinked = c.get("/api/overview").json()
+        gone = c.get("/api/graph").json()
+        missing = c.get(f"/api/versions/{policy}")
     assert overview["workspace"]["name"] == "case-001" and overview["unreachable_count"] == 0
     assert {(n["version"], n["workspace"], n["unreachable"]) for n in graph["nodes"]} == {
         (note, "case-001", False), (policy, "policies", False)}
@@ -365,47 +366,49 @@ def test_support_endpoint_has_display_regions_paths_and_validated_enum(bond):
 def test_workspace_selection_scopes_every_data_route(tmp_path):
     from concurrent.futures import ThreadPoolExecutor
 
-    with Bond.local(tmp_path / "case-a") as a, Bond.local(tmp_path / "case-b") as b:
-        av = a.ingest("record-a", b"Alice only", format=Format.MARKDOWN).version
-        bv = b.ingest("record-b", b"Bob only", format=Format.MARKDOWN).version
-        app = create_app(offered(a, b), static_dir=None)
-        with TestClient(app) as client:
-            stores = client.get("/api/workspaces").json()
-            assert [(s["name"], s["id"]) for s in stores] == [("case-a", a.workspace.id), ("case-b", b.workspace.id)]
-            assert client.get("/api/overview").json()["workspace"]["id"] == a.workspace.id
-            for bond, version, other, phrase in ((a, av, bv, "Bob"), (b, bv, av, "Alice")):
-                params = {"workspace": bond.workspace.name}
-                assert client.get("/api/overview", params=params).json()["workspace"]["id"] == bond.workspace.id
-                assert [n["version"] for n in client.get("/api/graph", params=params).json()["nodes"]] == [version]
-                assert [d["head"] for d in client.get("/api/documents", params=params).json()["documents"]] == [version]
-                assert [v["version"] for v in client.get("/api/versions", params=params).json()] == [version]
-                assert client.get("/api/search", params={**params, "q": phrase}).json() == []
-                for suffix in ("", "/blob", "/citations", "/annotations"):
-                    assert client.get(f"/api/versions/{version}{suffix}", params=params).status_code == 200
-                    assert client.get(f"/api/versions/{other}{suffix}", params=params).status_code == 404
-                for route in ("neighborhood", "cited-by", "trace", "declarations", "check-support", "text"):
-                    assert client.get(f"/api/{route}", params={**params, "version": version}).status_code == 200
-                    assert client.get(f"/api/{route}", params={**params, "version": other}).status_code == 404
-            assert client.get("/api/graph?workspace=missing").status_code == 404
-            assert client.get("/api/overview?workspace=../unlisted").status_code == 404
-            assert client.get(f"/api/overview?workspace={a.workspace.id}").status_code == 404  # by name, not id
-            # Tabs and concurrent callers cannot change each other's selected workspace.
-            names = ["case-a", "case-b"] * 5
-            with ThreadPoolExecutor() as pool:
-                found = list(pool.map(lambda name: client.get("/api/overview", params={"workspace": name}).json()
-                                      ["workspace"]["name"], names))
-            assert found == names
-            assert client.get("/api/overview").json()["workspace"]["id"] == a.workspace.id
+    a = local(tmp_path / "case-a")
+    b = local(tmp_path / "case-b")
+    av = a.ingest("record-a", b"Alice only", format=Format.MARKDOWN).version
+    bv = b.ingest("record-b", b"Bob only", format=Format.MARKDOWN).version
+    app = create_app(offered(a, b), static_dir=None)
+    with TestClient(app) as client:
+        stores = client.get("/api/workspaces").json()
+        assert [(s["name"], s["id"]) for s in stores] == [("case-a", a.workspace.id), ("case-b", b.workspace.id)]
+        assert client.get("/api/overview").json()["workspace"]["id"] == a.workspace.id
+        for bond, version, other, phrase in ((a, av, bv, "Bob"), (b, bv, av, "Alice")):
+            params = {"workspace": bond.workspace.name}
+            assert client.get("/api/overview", params=params).json()["workspace"]["id"] == bond.workspace.id
+            assert [n["version"] for n in client.get("/api/graph", params=params).json()["nodes"]] == [version]
+            assert [d["head"] for d in client.get("/api/documents", params=params).json()["documents"]] == [version]
+            assert [v["version"] for v in client.get("/api/versions", params=params).json()] == [version]
+            assert client.get("/api/search", params={**params, "q": phrase}).json() == []
+            for suffix in ("", "/blob", "/citations", "/annotations"):
+                assert client.get(f"/api/versions/{version}{suffix}", params=params).status_code == 200
+                assert client.get(f"/api/versions/{other}{suffix}", params=params).status_code == 404
+            for route in ("neighborhood", "cited-by", "trace", "declarations", "check-support", "text"):
+                assert client.get(f"/api/{route}", params={**params, "version": version}).status_code == 200
+                assert client.get(f"/api/{route}", params={**params, "version": other}).status_code == 404
+        assert client.get("/api/graph?workspace=missing").status_code == 404
+        assert client.get("/api/overview?workspace=../unlisted").status_code == 404
+        assert client.get(f"/api/overview?workspace={a.workspace.id}").status_code == 404  # by name, not id
+        # Tabs and concurrent callers cannot change each other's selected workspace.
+        names = ["case-a", "case-b"] * 5
+        with ThreadPoolExecutor() as pool:
+            found = list(pool.map(lambda name: client.get("/api/overview", params={"workspace": name}).json()
+                                  ["workspace"]["name"], names))
+        assert found == names
+        assert client.get("/api/overview").json()["workspace"]["id"] == a.workspace.id
 
 
 def test_what_is_offered_is_read_on_every_request(tmp_path):
-    with Bond.local(tmp_path / "case-a") as a, Bond.local(tmp_path / "case-b") as b:
-        offering: dict[str, Bond] = {"case-a": a}
-        with TestClient(create_app(Fixed(offering), static_dir=None)) as client:
-            before = client.get("/api/overview", params={"workspace": "case-b"}).status_code
-            offering["case-b"] = b  # granted while the app runs
-            listed = [w["name"] for w in client.get("/api/workspaces").json()]
-            after = client.get("/api/overview", params={"workspace": "case-b"}).json()["workspace"]["name"]
-            del offering["case-a"], offering["case-b"]  # revoked
-            empty = client.get("/api/workspaces").json(), client.get("/api/overview").status_code
+    a = local(tmp_path / "case-a")
+    b = local(tmp_path / "case-b")
+    offering: dict[str, Bond] = {"case-a": a}
+    with TestClient(create_app(Fixed(offering), static_dir=None)) as client:
+        before = client.get("/api/overview", params={"workspace": "case-b"}).status_code
+        offering["case-b"] = b  # granted while the app runs
+        listed = [w["name"] for w in client.get("/api/workspaces").json()]
+        after = client.get("/api/overview", params={"workspace": "case-b"}).json()["workspace"]["name"]
+        del offering["case-a"], offering["case-b"]  # revoked
+        empty = client.get("/api/workspaces").json(), client.get("/api/overview").status_code
     assert (before, listed, after, empty) == (404, ["case-a", "case-b"], "case-b", ([], 404))

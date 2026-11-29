@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import KW_ONLY, dataclass, field
 from enum import Enum, StrEnum
-from typing import NewType
+from typing import NamedTuple, NewType
 
 from .jsonvalue import JsonObject
 from .locators import Locator
@@ -410,3 +410,22 @@ class WriteError(BondError):
     @property
     def codes(self) -> list[IssueCode]:
         return [e.code for e in self.errors]
+
+
+@dataclass(frozen=True)
+class CitationCounts:
+    """Per version, for the viewer: how many citations, how many rest on the version itself, and whether a
+    whole-version SOURCE covers it."""
+
+    citations: int
+    self_supported: int
+    whole_source: bool
+
+
+class CitationEdge(NamedTuple):
+    """Citations of one kind from one version resting on another. For the viewer."""
+
+    citing: VersionId
+    cited: VersionId
+    kind: CitationKind
+    citations: int

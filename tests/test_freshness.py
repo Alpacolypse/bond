@@ -6,7 +6,6 @@ from __future__ import annotations
 import pytest
 
 from bond import (
-    Bond,
     Citation,
     CitationKind,
     Format,
@@ -18,7 +17,7 @@ from bond import (
 from bond.authoring import AGENT_POLICY, Tools
 from bond.importers.text_layer import TEXT_LAYER
 from bond.transcription import transcribe
-from conftest import FIXTURES, own, planned_issues, written
+from conftest import FIXTURES, folder, local, planned_issues, written
 
 NOTE = "Six weeks of written notice."
 
@@ -40,7 +39,7 @@ def test_a_version_held_as_a_head_somewhere_isnt_superseded(bond):
 
 
 def test_a_linked_version_is_newer_or_not_in_the_workspace_that_holds_it(bond):
-    policies = Bond.open(own(bond).store, own(bond).blobs, "policies")
+    policies = local(folder(bond).root.parent / "policies")
     v1 = policies.ingest("policy", NOTE.encode(), format=Format.MARKDOWN).version
     bond.set_links([policies])
     cite = [Citation(CitationKind.QUOTE, TextLocator(0, 9), [Ref(v1, span(NOTE, "Six weeks"))])]

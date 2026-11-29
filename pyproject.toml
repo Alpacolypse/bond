@@ -1,7 +1,7 @@
 [project]
 name = "bond"
 version = "0.1.0"
-description = "Immutable documents with explicit, inspectable provenance."
+description = "An engine that lets agents write documents citing exactly where every word came from."
 readme = "README.md"
 license = "LicenseRef-Proprietary"
 license-files = ["LICENSE"]
@@ -36,18 +36,13 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "boto3>=1.43.114",
     "fastapi>=0.143.0",
     "httpx>=0.28.1",
     "mcp>=2.3.0",
-    "moto>=5.2.4",
-    "psycopg-pool>=3.3.3",
-    "psycopg[binary]>=3.3.6",
     "pytest>=9.1.1",
     "reportlab>=5.0.1",
     "ruff>=0.17.0",
     "ty>=0.0.86",
-    "types-boto3[s3]>=1.43.117",
     "uvicorn>=0.54.0",
 ]
 
