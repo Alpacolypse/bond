@@ -16,12 +16,13 @@ import functools
 import os
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
-from functools import lru_cache, partial
+from functools import lru_cache
 from pathlib import Path
 from typing import Concatenate
 
 from . import kinds
 from .formats import from_suffix, parse, sniff, spec
+from .host import Keep, Resolver, Searcher
 from .ids import citation_id, hash_bytes, version_id
 from .locators import VersionLocator, contains, overlaps
 from .models import (
@@ -55,11 +56,9 @@ from .parsers import Malformed, ParsedDoc
 from .plans import FilingChange, WritePlan
 from .policies import STRICT, Policy
 from .storage import Blobs, Conflict, NewVersion, filing_problem
-from .storage.filing import Filing
-from .storage.index import MemoryIndex
-from .storage.records import Records
+from .storage.own import OwnStorage
+from .storage.records import Record
 from .storage.store import Store
-from .storage.workspace import open_workspace
 from .support import check_support, partition, walk
 
 # Parsed documents kept in memory by default. Versions are immutable, so any eviction is safe.
@@ -72,38 +71,54 @@ def _one_view[**P, R](method: Callable[Concatenate[Bond, P], R]) -> Callable[Con
 
     @functools.wraps(method)
     def wrapper(self: Bond, *args: P.args, **kwargs: P.kwargs) -> R:
-        with self._index.view():
+        with self._source.view():
             return method(self, *args, **kwargs)
 
     return wrapper
 
 class Bond:
-    """One provenance-enforcing workspace: its keys in a store, its bytes in blobs.
+    """The engine on one workspace: it checks writes, grounds search results in exact spans, traces and verifies.
 
+    Bond isn't the system of record. It reads a workspace through its host's Resolver and hands each write it
+    accepts to the host's keep (see bond.host); Bond.open and Bond.local are the same engine on Bond's own storage.
     A workspace is a world of its own, like a case: writes cite versions in it, or in the workspaces it links to
     (links), which a deployment decides and may change at any time. Safe to share across threads, with any
-    backends: Bond holds no connection or transaction of its own. See bond.storage for the backends.
+    host: Bond holds no connection or transaction of its own.
     """
 
     def __init__(
-        self, store: Store, blobs: Blobs, workspace: str | None = None, *, create: bool = True,
-        links: Links = (), parsed_cache_size: int = DEFAULT_PARSED_CACHE_SIZE,
+        self, resolver: Resolver, workspace: Workspace, *, keep: Keep | None = None,
+        searcher: Searcher | None = None, links: Links = (), parsed_cache_size: int = DEFAULT_PARSED_CACHE_SIZE,
     ):
-        """The workspace named workspace in store (created if missing, unless create is False; with no name, the only
-        one there is), its bytes in blobs, keeping up to parsed_cache_size parsed versions in memory.
+        """The engine on a host's workspace: it reads what resolver gives it, and commit hands each plan to keep.
 
-        links are the workspaces this one links to (see set_links). The store and blobs stay the caller's: close()
-        leaves them open."""
-        self.store = store
-        self.blobs = blobs
-        self.workspace: Workspace = open_workspace(store, workspace, create)  # the workspace this Bond reads and writes
-        self._records = Records(store, self.workspace.id)  # its versions
-        self._filing = Filing(store, self.workspace.id)  # its documents
-        self._index = MemoryIndex(self._records, self._filing)  # reverse lookups, derived from both
+        workspace names the host's workspace (plans are made in its id). Without keep, Bond checks and plans
+        writes but commit refuses: the host keeps each plan its own way. searcher is the host's own search,
+        which find grounds in exact spans; without it, find searches phrases itself. links are the workspaces
+        this one links to (see set_links). Up to parsed_cache_size parsed versions are kept in memory."""
+        self.workspace = workspace
+        self._source = resolver  # what the engine reads
+        self._keep = keep  # how the host keeps what the engine accepted
+        self._searcher = searcher
+        self._own: OwnStorage | None = None  # Bond's own storage, on a Bond opened on it
         self._owned: list[object] = []  # what this Bond opened itself, and closes
         self.set_links(links)
         # Per instance, so the cache doesn't keep this Bond alive after it is closed.
         self._load = lru_cache(maxsize=parsed_cache_size)(self._load_version)
+
+    @classmethod
+    def open(
+        cls, store: Store, blobs: Blobs, workspace: str | None = None, *, create: bool = True, links: Links = (),
+        searcher: Searcher | None = None, parsed_cache_size: int = DEFAULT_PARSED_CACHE_SIZE,
+    ) -> Bond:
+        """The engine on Bond's own storage: the workspace named workspace in store (created if missing, unless
+        create is False; with no name, the only one there is), its bytes in blobs. The store and blobs stay the
+        caller's: close() leaves them open."""
+        own = OwnStorage(store, blobs, workspace, create)
+        bond = cls(own, own.workspace, keep=own.keep, searcher=searcher, links=links,
+                   parsed_cache_size=parsed_cache_size)
+        bond._own = own
+        return bond
 
     @classmethod
     def local(
@@ -122,13 +137,33 @@ class Bond:
         name = None if (root / "bond.db").exists() else root.resolve().name
         store = SQLiteStore(root / "bond.db", create=create)
         try:
-            bond = cls(store, LocalBlobs(root / "blobs"), name, create=create, links=links,
-                       parsed_cache_size=parsed_cache_size)
+            bond = cls.open(store, LocalBlobs(root / "blobs"), name, create=create, links=links,
+                            parsed_cache_size=parsed_cache_size)
         except BaseException:
             store.close()
             raise
         bond._owned.append(store)
         return bond
+
+    @property
+    def storage(self) -> OwnStorage:
+        """Bond's own storage, on a Bond opened on it (open, local); raises BondError on a host's."""
+        if self._own is None:
+            raise BondError("this Bond reads a host's workspace and stores nothing of its own")
+        return self._own
+
+    def _record(self, version: VersionId) -> Record | None:
+        """The record held here under version; raises BondError if it names another (a corrupt store)."""
+        record = self._source.record(version)
+        if record is not None and record.stored_id != version:
+            raise BondError(f"the record under version {version[:12]}… is version {record.stored_id[:12]}…'s; "
+                            "the store is corrupt")
+        return record
+
+    def _citations_here(self, version: VersionId) -> list[StoredCitation]:
+        """The citations a version held here was written with, in id order; none if it isn't held here."""
+        record = self._record(version)
+        return [] if record is None else list(record.citations)
 
     def close(self) -> None:
         """Stop this Bond, and close what it opened itself (Bond.local's store); a store, pool or client its host
@@ -181,9 +216,9 @@ class Bond:
     def _owner(self, version: VersionId) -> Bond | None:
         """The workspace a version is read from: this one if it holds it, else the nearest reachable one that
         does; None if none does."""
-        if self._records.as_stored(version) is not None:
+        if self._source.record(version) is not None:
             return self
-        return next((b for b in self.reachable() if b._records.as_stored(version) is not None), None)
+        return next((b for b in self.reachable() if b._source.record(version) is not None), None)
 
     def _held(self, version: VersionId) -> Bond:
         """The workspace a version is read from; raises UnknownVersion if none reachable holds it."""
@@ -195,7 +230,7 @@ class Bond:
     def _citations_of(self, version: VersionId) -> list[StoredCitation]:
         """The citations a version was written with, wherever it is held; none if it is unreachable."""
         owner = self._owner(version)
-        return [] if owner is None else owner._records.citations(version)
+        return [] if owner is None else owner._citations_here(version)
 
     # --- ingest --------------------------------------------------------------
 
@@ -229,7 +264,7 @@ class Bond:
             fmt = format or from_suffix(path.suffix) or sniff(data)
         whole = [Citation(CitationKind.SOURCE, VersionLocator(), [])]
         version = version_id(hash_bytes(data), fmt, whole)
-        if self._records.version(version):  # stored already: only filing it is left, so skip parsing it again
+        if self._record(version) is not None:  # stored already: only filing it is left, so skip parsing it again
             return self._plan_filing(None, FilingChange(document, version, base, title))
         return self._plan_written(data, fmt, document, whole, base, STRICT, title)
 
@@ -238,7 +273,7 @@ class Bond:
     def blob(self, version: VersionId) -> bytes:
         """A version's raw bytes, in any format; raises CorruptVersion if they are missing."""
         owner = self._held(version)
-        data = owner.blobs.get(owner._version(version).content_hash)
+        data = owner._source.blob(owner._version(version).content_hash)
         if data is None:
             raise CorruptVersion(version, "its blob is missing")
         return data
@@ -252,12 +287,12 @@ class Bond:
 
     def _version(self, version: VersionId) -> Version:
         """A version's record, here or in a reachable workspace; raises UnknownVersion if there is none."""
-        stored = self._records.version(version)
-        if stored is None:
-            stored = self._held(version)._records.version(version)
-        if stored is None:
+        record = self._record(version)
+        if record is None:
+            record = self._held(version)._record(version)
+        if record is None:
             raise UnknownVersion(version)
-        return stored
+        return record.version
 
     # --- search --------------------------------------------------------------
 
@@ -290,21 +325,55 @@ class Bond:
                     return hits
         return hits
 
+    @_one_view
+    def discover(self, query: str, *, documents: list[str] | None = None, limit: int = 50) -> list[Hit]:
+        """Search with the host's own search, and ground what it found in exact spans: each hit is a span Bond found
+        and pinned, with its declarations, as search gives them. Without a searcher, this is search(query).
+
+        The host's searcher finds passages, by keywords, meaning or anything else; Bond finds each passage's text
+        in the document it names (the version it names, or else the document's head) and pins every match. For a
+        source with no text (a PDF), Bond grounds the passage in its current transcriptions. A result Bond can't
+        ground is dropped: a document this workspace doesn't hold (so a searcher can't widen what may be read), a
+        version it doesn't hold, or text that isn't in the document."""
+        if limit < 1:
+            raise ValueError("limit must be at least 1")
+        if self._searcher is None:
+            return self.search(query, documents=documents, limit=limit)
+        hits: dict[Ref, Hit] = {}
+        for found in self._searcher.search(query, documents, limit):
+            if documents is not None and found.document not in documents:
+                continue
+            doc = self._source.document(found.document)
+            if doc is None:
+                continue
+            record = self._record(found.version or doc.head)
+            if record is None:
+                continue
+            versions = [record.version]
+            if not spec(record.version.format).has_text:
+                versions = [self._version(t.version) for t in self.transcriptions_of(record.version.id) if t.current]
+            for version in versions:
+                for hit in self._search_version(version, found.text):
+                    hits.setdefault(hit.ref, hit)
+                    if len(hits) >= limit:
+                        return list(hits.values())
+        return list(hits.values())
+
     def _search_scope(self, documents: list[str] | None, within: Ref | None) -> list[Version]:
         if within is not None:
             return [self._version(within.version)]
         if documents is not None:
             return [self._version(v) for v in dict.fromkeys(self.document(d).head for d in documents)]
-        heads = {d.head for d in self._filing.documents()}
-        return [v for v in self._index.versions() if v.id in heads]
+        heads = {d.head for d in self._source.documents()}
+        return [v for v in self._source.versions() if v.id in heads]
 
     def _search_version(self, version: Version, phrase: str) -> list[Hit]:
         matches = self._doc(version.id).search(phrase)
         if not matches:
             return []
         owner = self._held(version.id)
-        owned = owner._records.citations(version.id)
-        holding = owner._index.holding(version.id)
+        owned = owner._citations_here(version.id)
+        holding = owner._source.holding(version.id)
         names = [d.name for d in holding]
         newer = {d.name: d.head for d in holding if d.head != version.id}
         return [
@@ -400,7 +469,7 @@ class Bond:
     ) -> list[Issue]:
         issues = _label_issues(document, title) + self._check(content, format, citations, policy, frozenset())
         version = version_id(hash_bytes(content), format, list(citations))
-        if conflict := filing_problem(self._filing.document(document), document, base, version):
+        if conflict := filing_problem(self._source.document(document), document, base, version):
             issues.append(_conflict_issue(conflict))
         return issues
 
@@ -419,7 +488,7 @@ class Bond:
     def _plan_filing(self, new: NewVersion | None, filing: FilingChange) -> WritePlan:
         """A plan that files a version stored already, checked for its label and filing."""
         issues = _label_issues(filing.document, filing.title)
-        conflict = filing_problem(self._filing.document(filing.document), filing.document, filing.base, filing.version)
+        conflict = filing_problem(self._source.document(filing.document), filing.document, filing.base, filing.version)
         if conflict:
             issues.append(_conflict_issue(conflict))
         if issues:
@@ -427,9 +496,10 @@ class Bond:
         return WritePlan(self.workspace.id, new, filing, _seal=_SEAL)
 
     def commit(self, plan: WritePlan) -> WriteResult:
-        """Do a planned write: store its version (blob, then record), file it (its history entry, then its title),
-        and say what changed. Raises WriteError(stale_base) if the document moved since the plan was made, having
-        stored no version. Committing again is harmless.
+        """Do a planned write: hand it to the host's keep, which stores its version and files it (on Bond's own
+        storage: blob, then record, then history entry, then title), and say what changed. Raises
+        WriteError(stale_base) if the document moved since the plan was made, having filed nothing; BondError on a
+        Bond opened without keep. Committing again is harmless.
 
         Only a plan plan_write or plan_ingest made is committed: commit doesn't check it again, so it refuses one
         made any other way (ValueError). A plan is kept only in memory: to commit later or elsewhere, keep what
@@ -444,24 +514,10 @@ class Bond:
         if new is not None and (hash_bytes(new.data) != new.content_hash
                                 or version_id(new.content_hash, new.format, list(new.citations)) != new.id):
             raise BondError(f"the plan's version {new.id[:12]}… doesn't hash to its id")
-        before = None
-        if new is not None:
-            self.blobs.put(new.content_hash, new.data)  # before any record names it
-            before = partial(self._records.put, new)  # stored with its filing, only if that goes through
-        f = plan.filing
-        filed = self._filing.file(f.version, f.document, f.base, before=before)
-        if isinstance(filed, Conflict):  # another write moved the document since the plan was made
-            raise WriteError([_conflict_issue(filed)])
-        if f.title is not None and (filed.advanced or f.base == f.version or self._untitled_since_filed(f.document)):
-            self._filing.retitle(f.document, f.title)
-        return WriteResult(f.version, filed.advanced, plan.warnings)
-
-    def _untitled_since_filed(self, document: str) -> bool:
-        """For a plan committed again, its version already the head: whether no title came since it was filed, so
-        its title is still to apply (as after a crash between filing and titling). A later title wins over a
-        replay; a plan made to relabel the head (its base its version) applies its title whatever came before."""
-        head = self._filing.get(document)
-        return head is not None and self._filing.titled_after(head.ref.id) < head.seq
+        if self._keep is None:
+            raise BondError("this Bond was opened without keep, so it stores nothing: keep the plan in the host's "
+                            "store, where its resolver finds it")
+        return WriteResult(plan.filing.version, self._keep(plan), plan.warnings)
 
     def _check(
         self, content: bytes, format: Format, citations: Sequence[Citation], policy: Policy,
@@ -533,29 +589,37 @@ class Bond:
 
     def document(self, name: str) -> DocumentRef:
         """The document with this name, with its head; raises UnknownDocument if there is none (find doesn't)."""
-        doc = self._filing.document(name)
+        doc = self._source.document(name)
         if doc is None:
             raise UnknownDocument(name)
         return doc
 
     def find(self, name: str) -> DocumentRef | None:
         """The document with this name, with its head; None if there is none."""
-        return self._filing.document(name)
+        return self._source.document(name)
 
     def retitle(self, name: str, title: str | None) -> DocumentRef:
         """Give a document a new title for people to read it by (None for none), changing no version or provenance.
-        The latest title wins. Raises UnknownDocument; ValueError for a blank title."""
+        The latest title wins. Raises UnknownDocument; ValueError for a blank title. On a host's workspace, the
+        title is filed as a plan its keep keeps (the head filed again, with the title), and None is refused: clearing
+        a title there is the host's own business."""
         if title is not None and not title.strip():
             raise ValueError("a document's title must be a non-empty string, or None")
-        return self._filing.retitle(name, title)
+        if self._own is not None:
+            return self._own.retitle(name, title)
+        if title is None:
+            raise BondError("clearing a title is the host's own business on a host's workspace")
+        head = self.document(name).head
+        self.commit(self._plan_filing(None, FilingChange(name, head, head, title)))
+        return self.document(name)
 
     def documents(self) -> list[DocumentRef]:
         """Every document, oldest first."""
-        return self._filing.documents()
+        return self._source.documents()
 
     def history(self, name: str) -> list[HistoryEntry]:
         """A document's history, oldest first: the versions it pointed at, and the base each was written from."""
-        return self._filing.history(self.document(name).id)
+        return self._source.history(self.document(name).id)
 
     # --- citations / trace ---------------------------------------------------
 
@@ -589,7 +653,7 @@ class Bond:
         unreachable = frozenset(v for v, owner in owners.items() if owner is None)
         newer: dict[VersionId, dict[str, VersionId]] = {}
         for v, held in owners.items():
-            if held is not None and (moved := {d.name: d.head for d in held._index.holding(v) if d.head != v}):
+            if held is not None and (moved := {d.name: d.head for d in held._source.holding(v) if d.head != v}):
                 newer[v] = moved
         return Trace(ref, nodes, edges, complete, unreachable, newer, walked.report)
 
@@ -603,7 +667,7 @@ class Bond:
         """
         self._check_ref(ref)
         return [
-            c for c in self._index.supported_by(ref.version)
+            c for c in self._source.supported_by(ref.version)
             if any(s.version == ref.version and overlaps(s.locator, ref.locator) for s in c.supports)
         ]
 
@@ -620,7 +684,7 @@ class Bond:
                 found.setdefault(c.owner_version, c.producer)
         transcriptions = []
         for v, producer in found.items():
-            holding = self._index.holding(v)
+            holding = self._source.holding(v)
             transcriptions.append(TranscriptionOf(v, producer, [d.name for d in holding],
                                                   [d.name for d in holding if d.head == v]))
         return transcriptions
@@ -638,7 +702,7 @@ class Bond:
             for j, s in enumerate(c.supports):
                 if not isinstance(s, Ref) or (owner := self._owner(s.version)) is None or self._locator_problem(s):
                     continue
-                holding = owner._index.holding(s.version)
+                holding = owner._source.holding(s.version)
                 if holding and all(d.head != s.version for d in holding):
                     moved = "; ".join(f"{d.name!r} has moved past it to {d.head[:12]}…" for d in holding)
                     found.append(Issue(
@@ -684,7 +748,7 @@ class Bond:
                 continue
             seen.add(v)
             owner = self._owner(v)
-            record = None if owner is None else owner._records.as_stored(v)  # checked against v, whatever it names
+            record = None if owner is None else owner._source.record(v)  # checked against v, whatever it names
             if owner is None or record is None:
                 unreachable[v] = None
                 continue
@@ -712,7 +776,7 @@ class Bond:
                 issues.append(Issue(IssueCode.ID_MISMATCH, f"citation {c.id[:12]}… does not hash to its id"))
         if version_id(version.content_hash, version.format, written) != v:
             issues.append(Issue(IssueCode.ID_MISMATCH, "its content hash, format and citations do not hash to its id"))
-        content = owner.blobs.get(version.content_hash)
+        content = owner._source.blob(version.content_hash)
         if content is None:
             return issues + [Issue(IssueCode.BLOB_MISSING, "its blob is missing")]
         if hash_bytes(content) != version.content_hash:
@@ -723,11 +787,11 @@ class Bond:
         """Whether what rests on a version can be checked against it: it is reachable, and its bytes are there,
         hash to its content hash and are well-formed."""
         owner = self._owner(version)
-        record = None if owner is None else owner._records.as_stored(version)
+        record = None if owner is None else owner._source.record(version)
         if owner is None or record is None or record.stored_id != version:
             return False
         stored = record.version
-        data = owner.blobs.get(stored.content_hash)
+        data = owner._source.blob(stored.content_hash)
         return (data is not None and hash_bytes(data) == stored.content_hash
                 and not isinstance(self._load(version), Malformed))
 
@@ -738,7 +802,7 @@ class Bond:
         go stale: versions are immutable."""
         owner = self._held(version)
         stored = owner._version(version)
-        data = owner.blobs.get(stored.content_hash)
+        data = owner._source.blob(stored.content_hash)
         return Malformed("its blob is missing") if data is None else parse(stored.format, data)
 
     def _doc(self, version: VersionId) -> ParsedDoc:

@@ -100,7 +100,7 @@ Bond is a **core**, two **APIs** over it, and **deployments** that decide where 
 - **`bond.mcp`** is the API for agents: authoring tools over MCP, plus an in-chat view of the document. **`bond.http`** is the read-only JSON API behind the viewer.
 - **`bond.local`** is one deployment: one person's computer, with workspaces in a Bond home and the person granting access. Another deployment implements the `Workspaces` protocol over its own stores and access control and leaves `bond.local` out.
 
-Storage is pluggable: any store that can create a key once (SQLite, Postgres or memory ship with Bond), and a local directory or S3 for blobs.
+Bond doesn't have to be the system of record. A **host** keeps the documents and decides who may read them, and gives Bond a resolver (a workspace's documents, read by version), `keep` (where accepted writes go) and optionally its own search, whose results Bond pins to exact spans. Sources need nothing from Bond. For what Bond writes, the host keeps the bytes and a small [manifest](docs/hosts.md#the-manifest) beside them, from which anyone can recompute every id. `bond.folder` runs Bond on a plain folder of files this way. Bond's own storage is one host among others: any store that can create a key once (SQLite, Postgres or memory ship with Bond), and a local directory or S3 for blobs.
 
 ## Documentation
 
@@ -110,7 +110,8 @@ Storage is pluggable: any store that can create a key once (SQLite, Postgres or 
 | [Python API](docs/python-api.md) | `Bond`'s methods, workspaces and links, formats, transcriptions of PDFs |
 | [Agents](docs/agents.md) | The authoring tools, inline citation markup, handles, the MCP server and its app view |
 | [Running Bond locally](docs/local.md) | The Bond home, the `bond` CLI, grants, the viewer, the Claude Desktop extension |
-| [Storage and data handling](docs/storage.md) | Backends, schema, concurrency, and exactly where document content can end up |
+| [Hosts](docs/hosts.md) | Running Bond on a system of record it doesn't own: the resolver, keep, a host's own search, the manifest, the folder host |
+| [Storage and data handling](docs/storage.md) | Bond's own storage: backends, schema, concurrency, and exactly where document content can end up |
 | [Architecture](docs/architecture.md) | Layering rules and the source layout, for contributors |
 | [Viewer API](ui/API.md), [UI development](ui/README.md) | The viewer's JSON API and its React front end |
 

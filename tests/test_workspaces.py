@@ -37,7 +37,7 @@ def spaces(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[tuple[Bon
     """policies, case-001 and case-002: three workspaces in one database, each with blobs of its own."""
     names = ("policies", "case-001", "case-002")
     with store_of(request.param, tmp_path) as store:
-        bonds = [Bond(store, LocalBlobs(tmp_path / name / "blobs"), name) for name in names]
+        bonds = [Bond.open(store, LocalBlobs(tmp_path / name / "blobs"), name) for name in names]
         yield bonds[0], bonds[1], bonds[2]
 
 

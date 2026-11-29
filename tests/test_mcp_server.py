@@ -192,8 +192,8 @@ def test_a_call_that_cant_be_carried_out_is_an_error_the_agent_can_read(bond, ca
 def test_a_failure_the_agent_cant_fix_is_a_crash_not_an_explanation(bond, case):
     # The store loses a blob: nothing the agent asked for was wrong, so nothing about the store is explained to it.
     content_hash = details.version(bond, case["fax"]).content_hash
-    assert isinstance(bond.blobs, LocalBlobs)
-    bond.blobs.path(content_hash).unlink()
+    assert isinstance(bond.storage.blobs, LocalBlobs)
+    bond.storage.blobs.path(content_hash).unlink()
 
     async def steps(client: Client):
         return await error(client, "read", workspace=CASE, document="fax_case_001.reducto")

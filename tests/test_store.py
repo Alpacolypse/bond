@@ -108,9 +108,9 @@ def test_the_clock_never_repeats():
 def test_a_claimed_name_with_no_entries_is_not_a_document_and_is_reused():
     # A writer that crashed after claiming a name, before writing the document's first entry.
     store = MemoryStore()
-    ws = Bond(store, MemoryBlobs())
-    claim = ws._filing.claim("note")
-    assert ws.find("note") is None and ws._filing.documents() == []
+    ws = Bond.open(store, MemoryBlobs())
+    claim = ws.storage.filing.claim("note")
+    assert ws.find("note") is None and ws.storage.filing.documents() == []
     v = new_version("One.")
     result = file_in(ws, v, "note", None)
     assert isinstance(result, Filed) and result.document.id == claim.id
@@ -118,23 +118,23 @@ def test_a_claimed_name_with_no_entries_is_not_a_document_and_is_reused():
 
 def test_a_crash_before_the_entry_leaves_an_unfiled_version_that_a_retry_files():
     store = MemoryStore()
-    ws = Bond(store, MemoryBlobs())
+    ws = Bond.open(store, MemoryBlobs())
     v = new_version("One.")
-    ws._records.put(v)  # the record went in, then the writer stopped
-    assert ws.find("note") is None and ws._index.holding(v.id) == []
+    ws.storage.records.put(v)  # the record went in, then the writer stopped
+    assert ws.find("note") is None and ws.storage.index.holding(v.id) == []
     assert isinstance(file_in(ws, v, "note", None), Filed)  # the retry
-    assert [d.name for d in ws._index.holding(v.id)] == ["note"]
+    assert [d.name for d in ws.storage.index.holding(v.id)] == ["note"]
 
 
 def test_an_entry_taken_by_the_same_version_is_a_write_that_already_happened():
     store = MemoryStore()
-    ws = Bond(store, MemoryBlobs())
+    ws = Bond.open(store, MemoryBlobs())
     v1, v2 = new_version("One."), new_version("Two.")
     doc = file_in(ws, v1, "note", None)
     assert isinstance(doc, Filed)
     # Another writer filed v2 from v1 between this writer's read and its append.
-    assert ws._filing.append(doc.document.id, HistoryEntry(2, v2.id, v1.id, now()))
-    ws._records.put(v2)
+    assert ws.storage.filing.append(doc.document.id, HistoryEntry(2, v2.id, v1.id, now()))
+    ws.storage.records.put(v2)
     again = file_in(ws, v2, "note", v1.id)
     assert isinstance(again, Filed) and not again.advanced
     late = new_version("Late.")
@@ -144,7 +144,7 @@ def test_an_entry_taken_by_the_same_version_is_a_write_that_already_happened():
 
 def test_titles_are_a_log_and_the_latest_wins():
     store = MemoryStore()
-    ws = Bond(store, MemoryBlobs())
+    ws = Bond.open(store, MemoryBlobs())
     v = new_version("One.")
     doc = file_in(ws, v, "note", None)
     assert isinstance(doc, Filed)
@@ -158,7 +158,7 @@ def test_titles_are_a_log_and_the_latest_wins():
 
 def test_racing_retitles_all_land():
     store = MemoryStore()
-    ws = Bond(store, MemoryBlobs())
+    ws = Bond.open(store, MemoryBlobs())
     v = new_version("One.")
     doc = file_in(ws, v, "note", None)
     assert isinstance(doc, Filed)
@@ -171,26 +171,26 @@ def test_racing_retitles_all_land():
 
 def test_another_bond_on_the_same_store_sees_writes_at_its_next_query():
     store = MemoryStore()
-    a, b = Bond(store, MemoryBlobs(), "case"), Bond(store, MemoryBlobs(), "case")
+    a, b = Bond.open(store, MemoryBlobs(), "case"), Bond.open(store, MemoryBlobs(), "case")
     src = new_version("Evidence.")
     assert isinstance(file_in(a, src, "src", None), Filed)
-    assert [v.id for v in b._index.versions()] == [src.id]  # b's index catches up
+    assert [v.id for v in b.storage.index.versions()] == [src.id]  # b's index catches up
     v = new_version("More.")
     assert isinstance(file_in(a, v, "src", src.id), Filed)
-    assert [d.head for d in b._index.holding(src.id)] == [v.id]
+    assert [d.head for d in b.storage.index.holding(src.id)] == [v.id]
     assert b.workspace == a.workspace
 
 
 def test_documents_and_versions_list_oldest_first():
-    ws = Bond(MemoryStore(), MemoryBlobs())
+    ws = Bond.open(MemoryStore(), MemoryBlobs())
     names = [f"doc-{i:02}" for i in range(20)][::-1]  # created in an order their hashes don't share
     versions: list[VersionId] = []
     for i, name in enumerate(names):
         v = new_version(f"Version {i}.")
         versions.append(v.id)
         assert isinstance(file_in(ws, v, name, None), Filed)
-    assert [d.name for d in ws._filing.documents()] == names
-    assert [v.id for v in ws._index.versions()] == versions
+    assert [d.name for d in ws.storage.filing.documents()] == names
+    assert [v.id for v in ws.storage.index.versions()] == versions
 
 
 class CountingStore(MemoryStore):
@@ -218,7 +218,7 @@ def test_a_search_reads_the_store_a_number_of_times_linear_in_the_documents(n):
     from bond import Format
 
     store = CountingStore()
-    bond = Bond(store, MemoryBlobs(), "ws")
+    bond = Bond.open(store, MemoryBlobs(), "ws")
     for i in range(n):
         bond.ingest(f"doc{i}", f"Note {i}.".encode(), format=Format.MARKDOWN)
     bond.search("absent")  # warm the caches
@@ -235,4 +235,4 @@ def test_a_version_id_that_isnt_one_is_unknown_not_a_key_error(bond):
 
     with pytest.raises(UnknownVersion):
         bond.verify(VersionId("Not/an-ID"))
-    assert bond._records.version(VersionId("Not/an-ID")) is None
+    assert bond.storage.records.version(VersionId("Not/an-ID")) is None

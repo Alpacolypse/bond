@@ -62,7 +62,7 @@ def filed(result: Filed | Conflict) -> Filed:
 
 def file_in(bond: Bond, new: NewVersion, document: str, base: VersionId | None, **entry: Any) -> Filed | Conflict:
     """File new in document from base, storing its record first, as a commit does."""
-    return bond._filing.file(new.id, document, base, before=lambda: bond._records.put(new), **entry)
+    return bond.storage.filing.file(new.id, document, base, before=lambda: bond.storage.records.put(new), **entry)
 
 
 def store(bond: Bond, new: NewVersion, document: str, base: VersionId | None = None) -> VersionId:
@@ -72,8 +72,8 @@ def store(bond: Bond, new: NewVersion, document: str, base: VersionId | None = N
 
 def heads(bond: Bond) -> list[Version]:
     """The versions that are some document's head, oldest first."""
-    heads = {d.head for d in bond._filing.documents()}
-    return [v for v in bond._index.versions() if v.id in heads]
+    heads = {d.head for d in bond.storage.filing.documents()}
+    return [v for v in bond.storage.index.versions() if v.id in heads]
 
 
 def run_threads(n: int, work: Callable[[int], None]) -> None:
@@ -95,13 +95,13 @@ def run_threads(n: int, work: Callable[[int], None]) -> None:
 @pytest.fixture(params=STORES)
 def ws(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Bond]:
     """A new workspace's records, filing and index, on each kind of store."""
-    with store_of(request.param, tmp_path) as s, Bond(s, MemoryBlobs()) as b:
+    with store_of(request.param, tmp_path) as s, Bond.open(s, MemoryBlobs()) as b:
         yield b
 
 
 def test_a_new_workspace_is_empty(ws):
-    assert ws._index.versions() == [] and ws._filing.documents() == [] and heads(ws) == []
-    assert ws._records.version(VersionId("0" * 64)) is None and ws.find("note") is None
+    assert ws.storage.index.versions() == [] and ws.storage.filing.documents() == [] and heads(ws) == []
+    assert ws.storage.records.version(VersionId("0" * 64)) is None and ws.find("note") is None
 
 
 def test_filing_creates_and_advances_a_document(ws):
@@ -112,8 +112,8 @@ def test_filing_creates_and_advances_a_document(ws):
     v2 = new_version("Two.")
     second = filed(file_in(ws, v2, "note", v1.id))
     assert second.advanced and second.document.id == doc.id and second.document.head == v2.id
-    assert [(e.seq, e.version, e.base) for e in ws._filing.history(doc.id)] == [(1, v1.id, None), (2, v2.id, v1.id)]
-    assert [v.id for v in ws._index.versions()] == [v1.id, v2.id]
+    assert [(e.seq, e.version, e.base) for e in ws.storage.filing.history(doc.id)] == [(1, v1.id, None), (2, v2.id, v1.id)]
+    assert [v.id for v in ws.storage.index.versions()] == [v1.id, v2.id]
     assert [v.id for v in heads(ws)] == [v2.id]
 
 
@@ -121,7 +121,7 @@ def test_filing_the_head_again_is_a_no_op(ws):
     v1 = new_version("One.")
     store(ws, v1, "note")
     again = filed(file_in(ws, v1, "note", None))
-    assert not again.advanced and again.document.head == v1.id and len(ws._filing.history(again.document.id)) == 1
+    assert not again.advanced and again.document.head == v1.id and len(ws.storage.filing.history(again.document.id)) == 1
 
 
 @pytest.mark.parametrize(("document", "base", "code"), [
@@ -136,15 +136,15 @@ def test_a_filing_conflict_stores_nothing(ws, document, base, code):
     late = new_version("Late.")
     conflict = file_in(ws, late, document, None if base is None else {"v0": v0.id, "v1": v1.id}[base])
     assert isinstance(conflict, Conflict) and conflict.code is code
-    assert ws._records.version(late.id) is None and ws._records.citations(late.id) == []
+    assert ws.storage.records.version(late.id) is None and ws.storage.records.citations(late.id) == []
 
 
 def test_one_version_in_many_documents_is_stored_once(ws):
     v = new_version("Fax text.")
     store(ws, v, "case_002/fax")
     store(ws, v, "case_007/fax")
-    assert len(ws._index.versions()) == 1 and len(ws._records.citations(v.id)) == 1
-    assert [d.name for d in ws._index.holding(v.id)] == ["case_002/fax", "case_007/fax"]
+    assert len(ws.storage.index.versions()) == 1 and len(ws.storage.records.citations(v.id)) == 1
+    assert [d.name for d in ws.storage.index.holding(v.id)] == ["case_002/fax", "case_007/fax"]
 
 
 def test_citations_round_trip_with_supports_inside_and_outside(ws):
@@ -158,16 +158,16 @@ def test_citations_round_trip_with_supports_inside_and_outside(ws):
     ]
     note = new_version(text, cited)
     store(ws, note, "note")
-    by_claim = {c.claim: c for c in ws._records.citations(note.id)}
+    by_claim = {c.claim: c for c in ws.storage.records.citations(note.id)}
     assert by_claim[first].supports == [Ref(src.id, TextLocator(0, 30))]
     assert by_claim[second].supports == [Ref(note.id, first)]  # SELF is stored under the version's own id
     # and read back as written
-    assert sorted(citation_id(c.as_written()) for c in ws._records.citations(note.id)) == sorted(map(citation_id, cited))
-    assert [c.owner_version for c in ws._index.supported_by(src.id)] == [note.id]
-    assert ws._index.counts()[note.id].citations == 2
-    assert ws._index.counts()[note.id].self_supported == 1
-    assert ws._index.counts()[src.id].whole_source
-    assert ws._index.edges() == [CitationEdge(note.id, src.id, CitationKind.PARAPHRASE, 1)]
+    assert sorted(citation_id(c.as_written()) for c in ws.storage.records.citations(note.id)) == sorted(map(citation_id, cited))
+    assert [c.owner_version for c in ws.storage.index.supported_by(src.id)] == [note.id]
+    assert ws.storage.index.counts()[note.id].citations == 2
+    assert ws.storage.index.counts()[note.id].self_supported == 1
+    assert ws.storage.index.counts()[src.id].whole_source
+    assert ws.storage.index.edges() == [CitationEdge(note.id, src.id, CitationKind.PARAPHRASE, 1)]
 
 
 def test_retitle(ws):
@@ -188,7 +188,7 @@ def test_retitle(ws):
 def two(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[list[Bond]]:
     """Two workspaces, case-001 and case-002, in one store."""
     with store_of(request.param, tmp_path) as s:
-        yield [Bond(s, MemoryBlobs(), "case-001"), Bond(s, MemoryBlobs(), "case-002")]
+        yield [Bond.open(s, MemoryBlobs(), "case-001"), Bond.open(s, MemoryBlobs(), "case-002")]
 
 
 def test_each_bond_is_opened_on_its_own_workspace(two):
@@ -209,16 +209,16 @@ def test_nothing_in_one_workspace_is_visible_from_another(two):
     store(a, secret, "determination")
     store(a, new_version("Only in A."), "a-only")
 
-    assert [v.id for v in b._index.versions()] == [policy.id] == [v.id for v in heads(b)]
-    assert b._records.version(secret.id) is None and b._records.citations(secret.id) == []
-    assert b._index.supported_by(policy.id) == []  # who cites the shared policy is case data
-    assert [c.owner_version for c in a._index.supported_by(policy.id)] == [secret.id]
-    assert b._index.edges() == [] and set(b._index.counts()) == {policy.id}
-    assert [d.name for d in b._filing.documents()] == ["policy"] and b.find("a-only") is None
+    assert [v.id for v in b.storage.index.versions()] == [policy.id] == [v.id for v in heads(b)]
+    assert b.storage.records.version(secret.id) is None and b.storage.records.citations(secret.id) == []
+    assert b.storage.index.supported_by(policy.id) == []  # who cites the shared policy is case data
+    assert [c.owner_version for c in a.storage.index.supported_by(policy.id)] == [secret.id]
+    assert b.storage.index.edges() == [] and set(b.storage.index.counts()) == {policy.id}
+    assert [d.name for d in b.storage.filing.documents()] == ["policy"] and b.find("a-only") is None
     a_policy, b_policy = a.find("policy"), b.find("policy")
     assert a_policy is not None and b_policy is not None and a_policy.id != b_policy.id
-    assert b._index.holding(secret.id) == [] and b._filing.history(a_policy.id) == []
-    assert b._index.outside() == [] == a._index.outside()
+    assert b.storage.index.holding(secret.id) == [] and b.storage.filing.history(a_policy.id) == []
+    assert b.storage.index.outside() == [] == a.storage.index.outside()
 
 
 def test_titles_change_in_one_workspace_only(two):
@@ -235,22 +235,22 @@ def test_titles_change_in_one_workspace_only(two):
 
 def test_a_workspace_opened_without_a_name_needs_to_be_the_only_one(tmp_path):
     with SQLiteStore(tmp_path / "bond.db") as store:
-        Bond(store, MemoryBlobs(), "case-001")
-        Bond(store, MemoryBlobs(), "case-002")
+        Bond.open(store, MemoryBlobs(), "case-001")
+        Bond.open(store, MemoryBlobs(), "case-002")
         with pytest.raises(BondError, match="holds 2 workspaces.*open one by name"):
-            Bond(store, MemoryBlobs())
+            Bond.open(store, MemoryBlobs())
         with pytest.raises(BondError, match="no workspace named 'case-003'"):
-            Bond(store, MemoryBlobs(), "case-003", create=False)
+            Bond.open(store, MemoryBlobs(), "case-003", create=False)
     with SQLiteStore(tmp_path / "other.db") as other:
-        assert Bond(other, MemoryBlobs()).workspace.name == "default"
+        assert Bond.open(other, MemoryBlobs()).workspace.name == "default"
 
 
 def test_a_version_can_be_stored_without_a_document(ws):
     v = new_version("Evidence a summary rests on.")
-    ws._records.put(v)
-    ws._records.put(v)  # stored once
-    assert [x.id for x in ws._index.versions()] == [v.id] and heads(ws) == []
-    assert ws._index.holding(v.id) == [] and len(ws._records.citations(v.id)) == 1
+    ws.storage.records.put(v)
+    ws.storage.records.put(v)  # stored once
+    assert [x.id for x in ws.storage.index.versions()] == [v.id] and heads(ws) == []
+    assert ws.storage.index.holding(v.id) == [] and len(ws.storage.records.citations(v.id)) == 1
 
 
 def test_supports_may_name_versions_outside_the_workspace(ws):
@@ -258,11 +258,11 @@ def test_supports_may_name_versions_outside_the_workspace(ws):
     elsewhere = new_version("Evidence that stayed behind.")
     cited = [Citation(CitationKind.PARAPHRASE, TextLocator(0, 7), [Ref(elsewhere.id, TextLocator(0, 8))])]
     summary = new_version("Summary", cited)
-    ws._records.put(summary)
-    assert ws._index.outside() == [elsewhere.id]
-    assert [s.version for c in ws._records.citations(summary.id) for s in c.supports] == [elsewhere.id]
-    ws._records.put(elsewhere)
-    assert ws._index.outside() == []
+    ws.storage.records.put(summary)
+    assert ws.storage.index.outside() == [elsewhere.id]
+    assert [s.version for c in ws.storage.records.citations(summary.id) for s in c.supports] == [elsewhere.id]
+    ws.storage.records.put(elsewhere)
+    assert ws.storage.index.outside() == []
 
 
 def test_threads_share_one_workspace(ws):
@@ -273,9 +273,9 @@ def test_threads_share_one_workspace(ws):
             store(ws, new_version(f"Thread {t}, document {i}."), f"t{t}/{i}")
 
     run_threads(THREADS, work)
-    docs = ws._filing.documents()
-    assert len(docs) == len(ws._index.versions()) == THREADS * per_thread
-    assert all(len(ws._filing.history(d.id)) == 1 for d in docs)
+    docs = ws.storage.filing.documents()
+    assert len(docs) == len(ws.storage.index.versions()) == THREADS * per_thread
+    assert all(len(ws.storage.filing.history(d.id)) == 1 for d in docs)
 
 
 def test_writers_racing_on_one_head_form_one_unbroken_history(ws):
@@ -298,11 +298,11 @@ def test_writers_racing_on_one_head_form_one_unbroken_history(ws):
                 assert result.code is IssueCode.STALE_BASE  # another writer moved it: read the head again
 
     run_threads(THREADS, work)
-    history = ws._filing.history(head().id)
+    history = ws.storage.filing.history(head().id)
     assert [e.seq for e in history] == list(range(1, THREADS * per_thread + 2))
     assert all(e.base == prev.version for prev, e in zip(history, history[1:], strict=False))
     assert len({e.version for e in history}) == len(history)
-    assert len(ws._index.versions()) == len(history)  # a refused write stored nothing
+    assert len(ws.storage.index.versions()) == len(history)  # a refused write stored nothing
 
 
 def test_writers_storing_the_same_version_at_once_store_it_once(ws):
@@ -312,8 +312,8 @@ def test_writers_storing_the_same_version_at_once_store_it_once(ws):
         store(ws, src, f"case_{t}/fax")
 
     run_threads(THREADS, work)
-    assert len(ws._index.versions()) == 1 and len(ws._records.citations(src.id)) == 1
-    assert len(ws._index.holding(src.id)) == THREADS
+    assert len(ws.storage.index.versions()) == 1 and len(ws.storage.records.citations(src.id)) == 1
+    assert len(ws.storage.index.holding(src.id)) == THREADS
 
 
 def test_writers_creating_one_document_at_once(ws):
@@ -323,19 +323,19 @@ def test_writers_creating_one_document_at_once(ws):
         assert isinstance(result, Filed) or result.code is IssueCode.DOCUMENT_EXISTS
 
     run_threads(THREADS, work)
-    [doc] = ws._filing.documents()
-    [entry] = ws._filing.history(doc.id)
+    [doc] = ws.storage.filing.documents()
+    [entry] = ws.storage.filing.history(doc.id)
     # A writer that lost the race may have stored its version before losing (on a Store, a record goes in before
     # the entry that names it): it is unfiled, held by no document, never the head.
-    assert all(ws._index.holding(v.id) == [] for v in ws._index.versions() if v.id != entry.version)
+    assert all(ws.storage.index.holding(v.id) == [] for v in ws.storage.index.versions() if v.id != entry.version)
 
 
 def test_a_store_reopens_with_what_it_stored(tmp_path):
     v = new_version("Persist me.")
     with SQLiteStore(tmp_path / "bond.db") as first:
-        store(Bond(first, MemoryBlobs()), v, "p")
+        store(Bond.open(first, MemoryBlobs()), v, "p")
     again = SQLiteStore(tmp_path / "bond.db")
-    doc = Bond(again, MemoryBlobs()).find("p")
+    doc = Bond.open(again, MemoryBlobs()).find("p")
     assert doc is not None and doc.head == v.id
     again.close()
     with pytest.raises(BondError, match="closed"):
@@ -362,8 +362,8 @@ def test_a_postgres_store_lives_alongside_other_tables():
         # Several processes starting at once on an empty database create the tables once.
         stores: list[PostgresStore] = []
         run_threads(4, lambda _: stores.append(PostgresStore(pool)))
-        store(Bond(stores[0], MemoryBlobs()), new_version("One."), "note")
-        assert Bond(stores[1], MemoryBlobs()).find("note") is not None
+        store(Bond.open(stores[0], MemoryBlobs()), new_version("One."), "note")
+        assert Bond.open(stores[1], MemoryBlobs()).find("note") is not None
         with pool.connection() as conn:
             conn.execute("UPDATE bond_schema SET version = 1")
         with pytest.raises(BondError, match="Bond schema 1, but this Bond needs"):
@@ -507,7 +507,7 @@ def test_threads_share_one_bond(bond):
 
 def test_a_case_over_s3_verifies_down_to_the_page(s3, tmp_path):
     blobs = S3Blobs(s3, "evidence")
-    with SQLiteStore(tmp_path / "bond.db") as sqlite, Bond(sqlite, blobs) as bond:
+    with SQLiteStore(tmp_path / "bond.db") as sqlite, Bond.open(sqlite, blobs) as bond:
         case = case_001.ingest(bond)
         summary = bond.write_document(
             "summary",

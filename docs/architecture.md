@@ -2,7 +2,7 @@
 
 Bond is a core, two APIs over it, and deployments that decide where workspaces live and who reaches them.
 
-- The **core** (`bond`) keeps provenance. It is also the API for software: a program opens workspaces and calls `Bond` directly, as importers do. It stores no decision about where workspaces live or who may reach them.
+- The **core** (`bond`) keeps provenance. It is also the API for software: a program opens workspaces and calls `Bond` directly, as importers do. It stores no decision about where workspaces live or who may reach them, and needn't store documents either: `Bond` reads a host's resolver and hands accepted writes to its `keep` (`bond.host`, [hosts.md](hosts.md)), and Bond's own storage (`bond.storage.own`) is one host.
 - **`bond.mcp`** is the API for agents: the authoring tools over MCP, and the document in the chat (the app view, `show`, adding sources). **`bond.http`** is the read-only JSON API the viewer uses.
 - A **deployment** decides which workspaces an API offers and which each links to (whose versions its citations may rest on). It hands the first over as a `bond.workspaces.Workspaces`: `names()` and `open(name)`, read on every call; each `Bond` it opens carries its links (`Bond.set_links`, a list or a function read on every call). `Fixed` holds workspaces a program opened itself (directories, Postgres). **`bond.local`** is one deployment: one person's computer, where workspaces live in a home and the person decides who reaches them (see [Running Bond locally](local.md)).
 
@@ -19,6 +19,8 @@ Changes must also keep the [invariants](concepts.md#invariants).
 ```
 src/bond/
   api.py          the Bond class: the core API
+  host.py         what a host gives Bond: Resolver, keep, Searcher (and Found), Derived, the manifest
+  folder.py       a reference host: a folder of files, with Bond's provenance beside them in .bond
   models.py       plain data types passed in and out of the core API
   details.py      lower-level reads for tools built on the core: version records, places, JSON Pointers, reverse lookups
   formats.py      the format registry: each format's media type, suffixes, sniffing, parser and whether it has text
@@ -32,7 +34,7 @@ src/bond/
   jsonvalue.py    JSON as a type
   storage/        the Store and Blobs protocols (store.py, __init__.py); what Bond keeps in a store: versions
                   (records.py), documents (filing.py), reverse lookups (index.py), workspaces (workspace.py),
-                  stored JSON (values.py);
+                  stored JSON (values.py); all of it as one host (own.py: OwnStorage);
                   SQLite, Postgres (sql.py) and memory stores; local and S3 blobs
   workspaces.py   the Workspaces protocol: what a deployment offers an API, and Fixed
   sources.py      adding files to a workspace as sources (bond add, the app view)

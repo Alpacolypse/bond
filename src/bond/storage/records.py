@@ -10,10 +10,10 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 
-from ..ids import canonical, supports
+from ..ids import canonical, hash_bytes, supports, version_id
 from ..jsonvalue import JsonObject, JsonValue
-from ..locators import locator_from_dict
-from ..models import SELF, BondError, CitationKind, Format, Ref, StoredCitation, Version, VersionId
+from ..locators import VersionLocator, locator_from_dict
+from ..models import SELF, BondError, Citation, CitationKind, Format, Ref, StoredCitation, Version, VersionId
 from . import NewVersion
 from .store import Key, Store, is_word, now
 from .values import decode, encode, items, mapping, text
@@ -38,14 +38,7 @@ class Records:
 
     def put(self, new: NewVersion) -> bool:
         """Store a version's record unless it is stored already; True if this call stored it."""
-        citations: list[JsonValue] = [
-            {"id": cid, "kind": c.kind.value, "claim": c.claim.to_dict(), "producer": c.producer,
-             "supports": [[new.id if version == SELF else version, locator] for version, locator in supports(c)]}
-            for cid, c in canonical(new.citations)
-        ]
-        value: JsonObject = {"id": new.id, "content_hash": new.content_hash, "format": new.format.value,
-                             "created_at": now(), "citations": citations}
-        return self.store.create((*self.prefix, new.id), encode(value))
+        return self.store.create((*self.prefix, new.id), manifest(new, now()))
 
     def get(self, v: VersionId) -> Record | None:
         """The record stored under v. Raises BondError if it names another version: a record is read by its key,
@@ -78,6 +71,41 @@ class Records:
         """Every version stored, in no particular order."""
         for key in self.store.list(self.prefix):
             yield VersionId(str(key[-1]))
+
+
+def manifest(new: NewVersion, created_at: str) -> bytes:
+    """A version's record as bytes, without its content: its id, content hash, format and canonical citations.
+
+    What a Store holds under the version's key, and what a host that keeps versions in its own system of record
+    stores beside the bytes (see bond.host and docs/manifest.md), to read back with from_manifest."""
+    citations: list[JsonValue] = [
+        {"id": cid, "kind": c.kind.value, "claim": c.claim.to_dict(), "producer": c.producer,
+         "supports": [[new.id if version == SELF else version, locator] for version, locator in supports(c)]}
+        for cid, c in canonical(new.citations)
+    ]
+    value: JsonObject = {"id": new.id, "content_hash": new.content_hash, "format": new.format.value,
+                         "created_at": created_at, "citations": citations}
+    return encode(value)
+
+
+def from_manifest(data: bytes, version: VersionId | None = None) -> Record:
+    """The record a manifest holds, read as version (by default, the id it names itself)."""
+    obj = decode(data, "a version's record")
+    return _record(VersionId(text(obj, "id")) if version is None else version, obj)
+
+
+def source_version(data: bytes, format: Format) -> NewVersion:
+    """A source as a version: its bytes, declared a source throughout. Its id follows from its bytes and format
+    alone, so a host needs to keep nothing beside a source's bytes for Bond to name and cite it."""
+    whole = [Citation(CitationKind.SOURCE, VersionLocator(), [])]
+    content_hash = hash_bytes(data)
+    return NewVersion(version_id(content_hash, format, whole), content_hash, format, data, whole)
+
+
+def source_record(data: bytes, format: Format, created_at: str) -> Record:
+    """The record of a source with these bytes, as Bond would have stored it: what a host's resolver returns for a
+    source it keeps no manifest for."""
+    return from_manifest(manifest(source_version(data, format), created_at))
 
 
 def _record(key: VersionId, obj: Mapping[str, JsonValue]) -> Record:

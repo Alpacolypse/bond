@@ -111,7 +111,7 @@ def test_words_offered_as_tag_attributes_are_refused(store):
 
 def keyed(bond: Bond) -> dict[Key, Any]:
     """Every key in the store, with its value as JSON."""
-    store = bond.store
+    store = bond.storage.store
     found = {}
     for key in store.list(()):
         data = store.get(key)

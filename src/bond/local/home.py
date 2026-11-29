@@ -144,7 +144,7 @@ class Home:
         self.require(name)
         store = self._opened(create=False)
         assert store is not None
-        return Bond(store, LocalBlobs(self.root / BLOBS), name, create=False, links=links)
+        return Bond.open(store, LocalBlobs(self.root / BLOBS), name, create=False, links=links)
 
     # --- links -----------------------------------------------------------------
 

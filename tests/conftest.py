@@ -69,7 +69,7 @@ def store_of(kind: str, tmp_path: Path) -> Generator[Store]:
 
 @pytest.fixture(params=STORES)
 def bond(request: pytest.FixtureRequest, tmp_path: Path):
-    with store_of(request.param, tmp_path / "store") as store, Bond(store, LocalBlobs(tmp_path / "store" / "blobs")) as b:
+    with store_of(request.param, tmp_path / "store") as store, Bond.open(store, LocalBlobs(tmp_path / "store" / "blobs")) as b:
         yield b
 
 
@@ -93,21 +93,21 @@ def overwrite(store: Store, key: Key, value: bytes) -> None:
 def rewrite_record(bond: Bond, version: VersionId, change: Callable[[dict[str, Any]], None]) -> None:
     """Change a version's stored record (its JSON, as bond.storage.records writes it) behind Bond's back."""
     key = (bond.workspace.id, "records", version)
-    data = bond.store.get(key)
+    data = bond.storage.store.get(key)
     assert data is not None, version
     record = json.loads(data)
     change(record)
-    overwrite(bond.store, key, dumps(record).encode())
-    bond._index = MemoryIndex(bond._records, bond._filing)  # read what was rewritten
+    overwrite(bond.storage.store, key, dumps(record).encode())
+    bond.storage.index = MemoryIndex(bond.storage.records, bond.storage.filing)  # read what was rewritten
 
 
 def store_unchecked(bond: Bond, content: str, citations: list[Citation], document: str) -> VersionId:
     """Store a version the way another code path might: with a valid id, but none of Bond's checks."""
     data = content.encode()
     version = version_id(hash_bytes(data), Format.MARKDOWN, citations)
-    bond.blobs.put(hash_bytes(data), data)
+    bond.storage.blobs.put(hash_bytes(data), data)
     new = NewVersion(version, hash_bytes(data), Format.MARKDOWN, data, citations)
-    bond._filing.file(version, document, None, before=lambda: bond._records.put(new))
+    bond.storage.filing.file(version, document, None, before=lambda: bond.storage.records.put(new))
     return version
 
 

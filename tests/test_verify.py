@@ -44,8 +44,8 @@ def check(bond, content: str, citations: list[Citation], policy: Policy = STRICT
 
 def blob_path(bond, version: VersionId):
     """Where a version's bytes are, to damage them as a failing disk or a careless hand might."""
-    assert isinstance(bond.blobs, LocalBlobs)
-    return bond.blobs.path(details.version(bond, version).content_hash)
+    assert isinstance(bond.storage.blobs, LocalBlobs)
+    return bond.storage.blobs.path(details.version(bond, version).content_hash)
 
 
 def codes(issues: list[Issue]) -> set[IssueCode]:
@@ -208,9 +208,9 @@ def bond_citations(bond, version: VersionId) -> list[Citation]:
 def test_a_whole_record_swapped_under_another_key_is_caught(bond):
     a = bond.ingest("a", b"First note.", format=Format.MARKDOWN).version
     b = bond.ingest("b", b"Second note.", format=Format.MARKDOWN).version
-    b_record = bond.store.get((bond.workspace.id, "records", b))
+    b_record = bond.storage.store.get((bond.workspace.id, "records", b))
     assert b_record is not None
-    overwrite(bond.store, (bond.workspace.id, "records", a), b_record)  # an intact record, under the wrong key
+    overwrite(bond.storage.store, (bond.workspace.id, "records", a), b_record)  # an intact record, under the wrong key
     with pytest.raises(BondError, match="corrupt"):
         bond.blob(a)
     assert IssueCode.ID_MISMATCH in {i.code for i in bond.verify(a)}
