@@ -162,7 +162,7 @@ Tools(bond, policy=AGENT).write(document, draft, base)               # markup co
 
 **What goes:** the `Transcription` protocol, `record()`, `<document>.<producer>` naming (a host names documents as it likes; `transcriptions_of` already finds a source's transcriptions by what cites it), and the rule that a transcription never reaches Bond through a model, which the policy now covers for any writer.
 
-**Ids and manifests.** Dropping `producer` changes what a citation's id hashes, so new citations are hashed under a new tag (`bond.citation.v3`) and new manifests are format 2. Format-1 manifests stay readable and verify under `bond.citation.v2`, as `hosts.md` promises for every older format.
+**Ids and manifests.** Dropping `producer` changes what a citation's id hashes, so citations are hashed under a new tag (`bond.citation.v3`) and manifests are format 2. No one runs Bond on real data yet, so Bond reads only format 2: there is nothing to migrate.
 
 ### 7. Smaller changes that make hosts simpler
 
@@ -178,7 +178,7 @@ Each came up integrating Antelope, and each removes code every platform host wou
 
 ## What doesn't change
 
-- Ids and manifests, except that citations drop `producer` (section 6): existing manifests stay readable and verifiable.
+- Ids and manifests, except that citations drop `producer` (section 6).
 - Citation kinds (one added), locators, policies and every check.
 - What a host stores: bytes, and a manifest for each version written through Bond.
 - The agent tools' names and outcomes.
@@ -201,7 +201,7 @@ A write then costs a batch of point reads for the versions it cites, and a searc
 Each step leaves `main` working.
 
 1. **Derived cache and normalization caching**, shared across engines. No interface change.
-2. **One write path** (section 6): `description`, citations without `producer`, `bond.citation.v3` and manifest format 2, vendor mappings as functions. It changes ids, so it goes before hosts store manifests in earnest.
+2. **One write path** (section 6): `description`, citations without `producer`, `bond.citation.v3` and manifest format 2, vendor mappings as functions. It changes ids, so it goes before hosts store manifests. ([#22](https://github.com/Alpacolypse/bond/pull/22))
 3. **Units and `locate`**, with today's search rebuilt on them as the fallback retriever.
 4. **The capability protocols**, detected on today's resolver, with the fallbacks above.
 5. **The async, batched resolver**, with `bond.sync` for the folder host, the CLI and the MCP server. This is the breaking change to the resolver: hosts move to the new methods, and `documents()` becomes `Listing`.
