@@ -10,7 +10,7 @@ This design keeps everything Bond decides (ids, manifests, kinds, policies, the 
 
 1. **An async, batched resolver of point lookups.** Bond asks for exactly the versions it needs, by id, in batches, and never for all of them.
 2. **Corpus queries become capabilities.** Listing, retrieval, reverse lookups and history are protocols a host implements over indexes it already runs. Bond falls back to scanning when a host doesn't offer one, so small hosts change nothing.
-3. **Bond defines what gets indexed, and grounds what comes back.** `units` splits content into stable passages, each with its exact locator. Hosts index units. `ground` turns retrieval results into handles Bond has checked. Whatever retrieval returns is citable by construction.
+3. **Bond defines what gets indexed.** `units` splits content into stable passages, each with its exact locator. Hosts index units, so whatever their retrieval returns is already a span Bond can name and cite. Checking it stays where it is today: in the write that cites it.
 4. **Handles resolve without enumeration.**
 5. **Derived data is cached by content.** Parsed documents, normalized text and units depend only on a version's bytes, so any process (or a shared store) keeps them forever.
 
@@ -21,7 +21,7 @@ This design keeps everything Bond decides (ids, manifests, kinds, policies, the 
 | Check a write | the versions it cites | point reads, one at a time | one batch |
 | Support, trace, verify | the manifests along one chain | point reads, plus a scan of every record per query for reverse lookups | one batch per level of the chain |
 | Read, edit | one document | `documents()` for every document | `document(name)` |
-| Search | the whole scope | parse and scan every head | the host's `Retriever`, then `ground` |
+| Search | the whole scope | parse and scan every head | the host's `Retriever`, returning units |
 | List documents | the whole scope | `documents()` | `Listing`, paged and filtered |
 | Resolve a handle | ids by prefix | scan every id | `resolve_prefix`, or scan |
 | What cites a version, transcriptions of a PDF | a reverse index | scan every record | `CitedBy`, or scan |
@@ -61,7 +61,7 @@ Each is a protocol, detected on the resolver. Without one, Bond falls back as th
 | Capability | Methods | Without it |
 |---|---|---|
 | `Listing` | `async documents(prefix=None, after=None, limit=…) -> Page[Document]` | Bond can't list or search the workspace as a whole: tools that need it say so. Small hosts implement it as their whole list. |
-| `Retriever` | `async retrieve(query, scope, limit) -> list[Candidate]` | Bond scans the units of every document `Listing` gives (today's search). |
+| `Retriever` | `async retrieve(query, scope, limit) -> list[Retrieved]` | Bond scans the units of every document `Listing` gives (today's search). |
 | `CitedBy` | `async cited_by(ids) -> Mapping[str, list[VersionId]]`: the versions whose manifests cite each id | Bond scans the manifests of every document `Listing` gives. |
 | `History` | `async history(name) -> list[Content]` | A document's earlier versions are the `earlier` its `Document` gives, or none. |
 | `PrefixLookup` | `async resolve_prefix(prefix) -> list[str]` | Bond scans the ids `Listing` gives. |
@@ -70,9 +70,9 @@ Each is a protocol, detected on the resolver. Without one, Bond falls back as th
 - **Fallbacks keep small hosts unchanged.** The folder host implements `Listing` (its files) and nothing else, and behaves exactly as today.
 - **Scope is the host's.** `retrieve` takes the scope the caller may read (the workspace and the ones it links to). What the host leaves out can't be found or cited, as with `documents()` today.
 
-### 3. Units and grounding
+### 3. Units and retrieval
 
-Search is where a host's own index meets Bond's guarantee that every hit is a span Bond can check. Two functions join them.
+Search is where a host's own index meets Bond's handles. One function gives both sides the same passages, so what the host's index returns is already a span Bond can name.
 
 **`bond.units(content: bytes, format: Format) -> list[Unit]`**
 
@@ -80,30 +80,39 @@ Search is where a host's own index meets Bond's guarantee that every hit is a sp
 @dataclass(frozen=True)
 class Unit:
     locator: Locator      # exactly where it is in the version
-    text: str             # its text, as search should see it (normalized: Bond's quote normalization)
+    text: str             # its text, exactly as the version holds it at locator
     where: str            # a heading path, a JSON path, a page: for people and agents
 ```
 
 - A unit is a passage worth retrieving: a Markdown paragraph, list item or table cell; a JSON string leaf (with its scalars beside it); a CSV row; an SRG declaration; a transcription's block. They build on the claim units each format's parser already defines, so a unit is also something a citation can cover whole.
 - **Stable by contract.** The same bytes in the same format always give the same units, under a versioned algorithm (`units.v1`). A host indexes each sha256 once, ever: a policy shared by a thousand cases is indexed once.
-- **Holds no content of its own beyond the text.** A host indexes `(sha256, locator, text)` with whatever fields its retriever needs (embeddings, scope). The locator is positional, so the index key carries no document text.
+- **The key holds no content.** A host indexes `(sha256, locator)` with the unit's text and whatever else its retriever needs (embeddings, normalized or tokenized forms, scope). The locator is positional, so the key carries no document text.
 
-**`bond.ground(candidates, phrases=None) -> list[SearchHit]`**
+**What a retriever returns**
 
 ```python
 @dataclass(frozen=True)
-class Candidate:
-    id: str               # a version id, or a source's sha256
-    locator: Locator      # the unit's locator, as indexed
+class Retrieved:
+    id: str               # the version's id: a source's sha256, or the version id keep was handed
+    locator: Locator      # the unit's locator, as units gave it
+    text: str             # the unit's text, as units gave it
+    where: str            # as units gave it
     score: float | None = None
 ```
 
-- Bond fetches what the candidates name (one batch), checks each unit is still there with the text it had, and returns `SearchHit`s with handles, `where`, context and support status, as search does today.
-- With `phrases`, a hit is narrowed to the exact phrase inside its unit, so lexical retrieval returns the same precise handles as today's search. Without them (a semantic query), a hit is the whole unit, which is citable as a passage.
-- Candidates for content the host no longer has, or for units that changed, are dropped, never trusted.
-- Bond's own search becomes the fallback `Retriever`: scan the units of every listed document. The folder host keeps today's behaviour.
+**How search uses it**
 
-The agent tool `search` calls `retrieve`, then `ground`. It doesn't change shape.
+1. Bond's search tool calls `retrieve(query, scope, limit)`. The host searches its index however it likes (lexical, semantic or hybrid) and filters by scope, so search stays the host's access control.
+2. Each unit becomes a hit by formatting alone: its handle is the id's prefix and the locator, as today. No fetch is needed.
+3. **For an exact phrase, `bond.locate(retrieved, phrase) -> Locator | None` narrows the hit** to the phrase inside the unit, with the same matching today's search uses (forgiving case, whitespace and quote characters). It works on the unit's text and locator alone, so it reads nothing: the phrase's place in the text gives its place in the version. This is today's `search(within=…)`, and it gives lexical queries the same quote-sized handles as today.
+4. **A unit that doesn't hold the phrase stays a whole-unit hit**, marked as not narrowed. That is what semantic and hybrid retrieval usually return: a passage that answers the question in other words. It is citable as a passage (a paraphrase of it), or the agent searches within it for words to quote.
+5. **Support status is added for the top hits**, from the manifests of the versions they're in (one batch), so the agent can prefer evidence that rests on sources. A source's support is itself, so hits in sources need nothing fetched.
+
+**Why search doesn't verify what it returns.** Bond's guarantee is enforced when a document is written: the write check fetches every cited version by id and confirms each span exists and each quote matches it exactly. Content is addressed by its sha256, so a unit's text can't change under its key. What an index can get wrong is only content the host has since deleted, or a unit it indexed badly, and a citation of either is refused with a message saying so. Checking at search time would fetch what the write fetches anyway, for every hit, including the ones no one cites.
+
+**Without a retriever**, Bond's search computes the units of every document `Listing` gives (cached by sha256) and matches them in memory. That is today's search, rebuilt on units, and the folder host keeps it.
+
+The agent tool `search` doesn't change shape: its hits have the same handles, passages and `where` as today.
 
 ### 4. Handles without enumeration
 
@@ -152,18 +161,18 @@ Each came up integrating Antelope, and each removes code every platform host wou
 Antelope on its document platform, as an example:
 
 - `contents` and `read` answer from an artifact table that records each artifact's sha256 at upload, and from the artifact store. `manifests` answers from Bond's records, indexed by version id.
-- `Retriever` is the platform's search index (lexical and semantic) over units, filled when a document is parsed and transcribed, keyed by `(sha256, locator)` and filtered by scope.
+- `Retriever` is the platform's search index (lexical and semantic) over units, filled when a document is parsed and transcribed, keyed by `(sha256, locator)` and filtered by scope. It returns each unit's text and `where` with it, as `units` gave them.
 - `CitedBy` and `History` come from a projection the platform keeps of Bond's records.
 - `Listing` is paged over the stem's artifacts and the libraries it links to.
 
-A write then costs a batch of point reads for the versions it cites, and a search one index query plus a batch to ground the hits, however large the library.
+A write then costs a batch of point reads for the versions it cites, and a search one index query (plus a batch of manifests for the support of its top hits), however large the library.
 
 ## Rollout
 
 Each step leaves `main` working.
 
 1. **Derived cache and normalization caching**, shared across engines. No interface change.
-2. **Units and `ground`**, with today's search rebuilt on them as the fallback retriever. No interface change.
+2. **Units and `locate`**, with today's search rebuilt on them as the fallback retriever. No interface change.
 3. **The capability protocols**, detected on today's resolver, with the fallbacks above.
 4. **The async, batched resolver**, with `bond.sync` for the folder host, the CLI and the MCP server. This is the breaking change: hosts move to the new methods, and `documents()` becomes `Listing`.
 5. **The smaller changes** in section 6, each on its own.
@@ -173,7 +182,7 @@ Steps 1 and 2 help every host straight away; 3 and 4 are what a large host needs
 ## Open questions
 
 - **Units for long passages.** A paragraph can run to pages in some records. Should units have a maximum size, split at sentence boundaries, with the split part of `units.v1`?
-- **Semantic hits and citation.** A semantic hit is a whole unit. Is citing a whole unit as a paraphrase enough, or should `ground` also suggest the sentence that best matches the query?
+- **Semantic hits and citation.** A semantic hit is a whole unit. Is citing a whole unit as a paraphrase enough, or should search also suggest the sentence in it that best matches the query?
 - **Sync or async first.** Making the engine async touches every caller. Is a sync engine with batched reads, run in a worker thread by async hosts, enough for a first version?
 - **Where units live.** Should Bond offer a reference `Retriever` over a SQL full-text index (SQLite FTS, Postgres `tsvector`), for hosts with a database and no search engine?
 - **Scope in retrieval.** Is "the workspace and the ones it links to" enough, or do hosts need finer scope (a document type, a date range) passed through Bond's search tool?
