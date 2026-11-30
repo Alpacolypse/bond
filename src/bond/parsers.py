@@ -41,7 +41,7 @@ from .locators import (
     parse_pointer,
     range_of,
 )
-from .normalize import find_all, normalize
+from .normalize import Normalized, find_all, normalize
 
 WHOLE = VersionLocator()  # the whole version: where gaps are looked for unless a caller narrows it
 
@@ -151,8 +151,14 @@ def _snippet(text: str, start: int, end: int, pad: int = 40) -> str:
     return ("…" if a > 0 else "") + s + ("…" if b < len(text) else "")
 
 
-def _literal_matches(pattern: str, text: str) -> list[tuple[int, int]]:
-    return find_all(normalize(text), normalize(pattern).text)
+def _literal_matches(pattern: str, text: str, kept: dict[str, Normalized]) -> list[tuple[int, int]]:
+    """Where pattern occurs in text, forgiving what quote normalization folds. A document passes its own kept, so
+    each text it searches is normalized once while the document lives (and a parsed document is shared and kept,
+    see bond.derived)."""
+    normalized = kept.get(text)
+    if normalized is None:
+        normalized = kept[text] = normalize(text)
+    return find_all(normalized, normalize(pattern).text)
 
 
 _WORD = re.compile(r"\w")
@@ -227,6 +233,7 @@ class TextDoc:
     def __init__(self, text: str):
         self.content = text
         self.line_starts = [0] + [m.end() for m in _LINE_BREAK.finditer(text)]
+        self._normalized: dict[str, Normalized] = {}  # what search has normalized, by text
         self._units: list[TextLocator] = []
         self._headings: list[tuple[int, int, str]] = []
 
@@ -279,7 +286,7 @@ class TextDoc:
     def search(self, pattern: str) -> list[Match]:
         return [
             Match(TextLocator(s, e), _snippet(self.content, s, e), self._context(s))
-            for s, e in _literal_matches(pattern, self.content)
+            for s, e in _literal_matches(pattern, self.content, self._normalized)
         ]
 
     def where(self, locator: Locator) -> str:
@@ -561,6 +568,7 @@ class JsonDoc:
         """A JSON document: its text, and the value load_json read from it."""
         self.content = text
         self.value = value
+        self._normalized: dict[str, Normalized] = {}  # what search has normalized, by text
         # Every value in document order, containers before what they hold.
         self._nodes: list[_Node] = []
         stack: list[_Node] = [((), (), self.value)]
@@ -677,8 +685,8 @@ class JsonDoc:
             keys = KeysContext(self._by_path[path][1][:-1])
             if isinstance(v, str):
                 out += [Match(JsonLocator(path, (s, e)), _snippet(v, s, e), keys)
-                        for s, e in _literal_matches(pattern, v)]
-            elif _literal_matches(pattern, text := literal(v)) == [(0, len(text))]:
+                        for s, e in _literal_matches(pattern, v, self._normalized)]
+            elif _literal_matches(pattern, text := literal(v), self._normalized) == [(0, len(text))]:
                 # A number or boolean is indivisible: the phrase must be all of it, as the document writes it.
                 out.append(Match(JsonLocator(path), text, keys))
         return out
@@ -723,6 +731,7 @@ class CsvDoc:
         """A table: its text, the rows read_rows read from it, and its format's name for messages."""
         self.content = text
         self.rows = rows
+        self._normalized: dict[str, Normalized] = {}  # what search has normalized, by text
         self.name = name
         self.width = max((len(r) for r in self.rows), default=0)
 
@@ -791,7 +800,7 @@ class CsvDoc:
         out: list[Match] = []
         for r, c, value in self._cells():
             out += [Match(CsvLocator(r, c, (a, b)), _snippet(value, a, b), CellContext(r, c))
-                    for a, b in _literal_matches(pattern, value)]
+                    for a, b in _literal_matches(pattern, value, self._normalized)]
         return out
 
     def where(self, locator: Locator) -> str:
