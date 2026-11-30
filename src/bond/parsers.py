@@ -397,6 +397,9 @@ class MarkdownDoc(TextDoc):
 # is, and a declaration is what a citation covers.
 
 
+_WORD_RUN = re.compile(r"\w+")
+
+
 def _code_points(text: str) -> Callable[[int], int]:
     """The code point index of each UTF-16 offset in text: the parser counts UTF-16 units, as JavaScript does."""
     if all(ord(c) <= 0xFFFF for c in text):
@@ -427,8 +430,12 @@ def _srg_declarations(text: str) -> list[tuple[int, int, str]] | Malformed:
     declarations: list[tuple[int, int, str]] = []
     for definition in parsed.definitions:
         d = definition.root
-        name = " ".join(filter(None, [d.type.removesuffix("_definition"), getattr(d, "id", None)]))
-        declarations.append((at(d.loc.start.offset), at(d.loc.end.offset), name))
+        start = at(d.loc.start.offset)
+        # Named as the document names it: the keyword it starts with (as written, never the parser's type for it),
+        # then its id.
+        keyword = m.group() if (m := _WORD_RUN.match(text, start)) else ""
+        name = " ".join(filter(None, [keyword, getattr(d, "id", None)]))
+        declarations.append((start, at(d.loc.end.offset), name))
     return declarations
 
 

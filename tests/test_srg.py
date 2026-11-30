@@ -60,6 +60,11 @@ def test_a_match_says_which_declaration_it_is_in():
     [match] = doc.search("emergency condition")
     assert match.context.to_dict() == {"line": 8, "headings": ["predicate emergency"]}
     assert doc.where(match.locator) == "predicate emergency · line 8"
+    # Named as the document names them: a define is a define, though the parser calls it an aggregator.
+    [logic] = doc.search("atleast(1, emergency)")
+    assert doc.where(logic.locator) == "define qualifies · line 15"
+    [context] = doc.search("tenant's repair")
+    assert doc.where(context.locator) == "policy_context · line 3"
 
 
 def test_srg_that_does_not_parse_is_malformed_with_the_parsers_reason():
