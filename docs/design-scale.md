@@ -13,6 +13,7 @@ This design keeps everything Bond decides (ids, manifests, kinds, policies, the 
 3. **Bond defines what gets indexed.** `units` splits content into stable passages, each with its exact locator. Hosts index units, so whatever their retrieval returns is already a span Bond can name and cite. Checking it stays where it is today: in the write that cites it.
 4. **Handles resolve without enumeration.**
 5. **Derived data is cached by content.** Parsed documents, normalized text and units depend only on a version's bytes, so any process (or a shared store) keeps them forever.
+6. **One write path for every writer.** An agent's draft and a parser's output are written the same way, under a policy the host chooses for each writer. Who wrote what is the host's record, not Bond's: the `Transcription` protocol, `record()` and citations' `producer` go, and a `description` kind joins the kinds. This changes how citation ids are hashed, so it lands before hosts store manifests in earnest.
 
 ## What scales and what doesn't
 
@@ -74,7 +75,7 @@ Each is a protocol, detected on the resolver. Without one, Bond falls back as th
 
 Search is where a host's own index meets Bond's handles. One function gives both sides the same passages, so what the host's index returns is already a span Bond can name.
 
-**`bond.units(content: bytes, format: Format) -> list[Unit]`**
+**`bond.units(content: bytes, format: Format, citations=None) -> list[Unit]`**
 
 ```python
 @dataclass(frozen=True)
@@ -86,6 +87,7 @@ class Unit:
 
 - A unit is a passage worth retrieving: a Markdown paragraph, list item or table cell; a JSON string leaf (with its scalars beside it); a CSV row; an SRG declaration; a transcription's block. They build on the claim units each format's parser already defines, so a unit is also something a citation can cover whole.
 - **Stable by contract.** The same bytes in the same format always give the same units, under a versioned algorithm (`units.v1`). A host indexes each sha256 once, ever: a policy shared by a thousand cases is indexed once.
+- **A written version's units are what it claims from evidence.** Given a version's citations, `units(content, format, citations)` leaves out what only `unsourced` citations cover: a transcription's ids, layout numbers and repeated text, or a summary's labels. Search then finds the text a document is evidence for.
 - **The key holds no content.** A host indexes `(sha256, locator)` with the unit's text and whatever else its retriever needs (embeddings, normalized or tokenized forms, scope). The locator is positional, so the key carries no document text.
 
 **What a retriever returns**
@@ -136,12 +138,37 @@ class DerivedCache(Protocol):
 - A host may back it with Redis, a disk or its object store, so units and normalized text are computed once across its fleet.
 - Normalization is cached here, which removes the cost that dominates today's search.
 
-### 6. Smaller changes that make hosts simpler
+### 6. One write path for every writer
+
+An agent writing a summary and a parse pipeline writing its OCR output both produce a version with citations. Bond treats them the same.
+
+**What Bond checks, and what it doesn't.** Bond checks structure: every word is covered, every reference names a version and span that exist, a `quote` matches its source's text (a mechanical comparison after normalization), chains of support end at declared sources, and ids hash right. It never judges whether a claim is true. Every kind but `quote` is declared, not checked: a paraphrase isn't checked for faithfulness, nor a transcription against the page.
+
+**Kinds stay, and say what a support may be.** A kind is the relationship between a claim and what it rests on: `quote` (the same text), `paraphrase` (the same facts in other words), `transcription` (text read from a region of something with no text of its own, such as a PDF page), `classification` (a label for a region), `assessment` (a judgment of text), `description` (new: a description of a region, such as a figure summary), `unsourced`, `source`. "A transcription" is no longer a kind of document: it is any version whose citations are transcriptions.
+
+**A policy per write limits the kinds a writer may use.** This is structural, not semantic. Some kinds rest on regions Bond can't read, so a claim written as a `transcription` of page 3 reports itself supported down to the source whether or not page 3 says it. A host gives each of its writers the kinds it trusts that writer with: its agents quote, paraphrase, assess and mark unsourced; its parse pipeline transcribes, classifies, assesses and describes. Policies already do this (`Policy(kinds=...)`); they become the only mechanism.
+
+**One write, two ways to make its citations.**
+
+```python
+bond.write(document, content, citations, policy=PARSE, base=...)     # code computes the citations
+Tools(bond, policy=AGENT).write(document, draft, base)               # markup compiles to them
+```
+
+- Code that maps a producer's output to citations is a plain function: Bond keeps `reducto.citations(output, source)` and the PDF text layer as functions, and a host writes its own for its own formats (Antelope's `document_file_v2`).
+- The write checks, plans and keeps the same way whoever called it.
+
+**Authorship is the host's.** A version is written by one writer, and the host knows which: Antelope's events carry the tool call and the task. The host records it beside the manifest. Citations lose their `producer`: drafts stop naming one, and a citation's id stops depending on one.
+
+**What goes:** the `Transcription` protocol, `record()`, `<document>.<producer>` naming (a host names documents as it likes; `transcriptions_of` already finds a source's transcriptions by what cites it), and the rule that a transcription never reaches Bond through a model, which the policy now covers for any writer.
+
+**Ids and manifests.** Dropping `producer` changes what a citation's id hashes, so new citations are hashed under a new tag (`bond.citation.v3`) and new manifests are format 2. Format-1 manifests stay readable and verify under `bond.citation.v2`, as `hosts.md` promises for every older format.
+
+### 7. Smaller changes that make hosts simpler
 
 Each came up integrating Antelope, and each removes code every platform host would otherwise write:
 
 - **Host data on plans.** `Tools.write(…, host_data=…)` carries values (an artifact type, a tenant) through the plan to `keep`, instead of through state the host sets aside before calling Bond.
-- **A default producer.** `Tools(…, producer="antelope")` names the producer of the agent's assessments, so drafts don't repeat it.
 - **Constant values.** `Policy(constant=["/artifact_type"])`: values the host's schema dictates count as accounted for, without an unsourced wrapper.
 - **Drafts as JSON objects.** JSON drafts may be passed as parsed objects, as tool calls deliver them.
 - **Citations as pointers.** `details.citations_as_pointers(version)` gives each citation's claim and supports as JSON Pointers with spans, in code points or UTF-16 code units. Hosts that show citations in their own UI stop converting positional paths themselves.
@@ -151,8 +178,9 @@ Each came up integrating Antelope, and each removes code every platform host wou
 
 ## What doesn't change
 
-- Ids, manifests and their format, citation kinds, locators, policies and every check.
-- What a host stores: bytes, and a manifest for each version Bond wrote.
+- Ids and manifests, except that citations drop `producer` (section 6): existing manifests stay readable and verifiable.
+- Citation kinds (one added), locators, policies and every check.
+- What a host stores: bytes, and a manifest for each version written through Bond.
 - The agent tools' names and outcomes.
 - The folder host's behaviour, through the fallbacks.
 
@@ -164,6 +192,7 @@ Antelope on its document platform, as an example:
 - `Retriever` is the platform's search index (lexical and semantic) over units, filled when a document is parsed and transcribed, keyed by `(sha256, locator)` and filtered by scope. It returns each unit's text and `where` with it, as `units` gave them.
 - `CitedBy` and `History` come from a projection the platform keeps of Bond's records.
 - `Listing` is paged over the stem's artifacts and the libraries it links to.
+- Its parse pipeline writes each `document_file_v2` through Bond with a parse policy, citing each block's text as a `transcription` of its region of the uploaded PDF, which becomes the source. Its record of each write names the writer (the agent, the parse task).
 
 A write then costs a batch of point reads for the versions it cites, and a search one index query (plus a batch of manifests for the support of its top hits), however large the library.
 
@@ -172,12 +201,13 @@ A write then costs a batch of point reads for the versions it cites, and a searc
 Each step leaves `main` working.
 
 1. **Derived cache and normalization caching**, shared across engines. No interface change.
-2. **Units and `locate`**, with today's search rebuilt on them as the fallback retriever. No interface change.
-3. **The capability protocols**, detected on today's resolver, with the fallbacks above.
-4. **The async, batched resolver**, with `bond.sync` for the folder host, the CLI and the MCP server. This is the breaking change: hosts move to the new methods, and `documents()` becomes `Listing`.
-5. **The smaller changes** in section 6, each on its own.
+2. **One write path** (section 6): `description`, citations without `producer`, `bond.citation.v3` and manifest format 2, vendor mappings as functions. It changes ids, so it goes before hosts store manifests in earnest.
+3. **Units and `locate`**, with today's search rebuilt on them as the fallback retriever.
+4. **The capability protocols**, detected on today's resolver, with the fallbacks above.
+5. **The async, batched resolver**, with `bond.sync` for the folder host, the CLI and the MCP server. This is the breaking change to the resolver: hosts move to the new methods, and `documents()` becomes `Listing`.
+6. **The smaller changes** in section 7, each on its own.
 
-Steps 1 and 2 help every host straight away; 3 and 4 are what a large host needs.
+Steps 1 to 3 help every host straight away; 4 and 5 are what a large host needs.
 
 ## Open questions
 
@@ -185,4 +215,5 @@ Steps 1 and 2 help every host straight away; 3 and 4 are what a large host needs
 - **Semantic hits and citation.** A semantic hit is a whole unit. Is citing a whole unit as a paraphrase enough, or should search also suggest the sentence in it that best matches the query?
 - **Sync or async first.** Making the engine async touches every caller. Is a sync engine with batched reads, run in a worker thread by async hosts, enough for a first version?
 - **Where units live.** Should Bond offer a reference `Retriever` over a SQL full-text index (SQLite FTS, Postgres `tsvector`), for hosts with a database and no search engine?
+- **Default policies.** Should Bond name the two common ones (`AGENT`: quote, paraphrase, assessment, unsourced; `PARSE`: transcription, classification, assessment, description, unsourced), or leave every policy to the host?
 - **Scope in retrieval.** Is "the workspace and the ones it links to" enough, or do hosts need finer scope (a document type, a date range) passed through Bond's search tool?
