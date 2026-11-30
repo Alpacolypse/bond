@@ -327,11 +327,11 @@ def test_same_bytes_with_different_citations_is_another_version(bond, case):
         return [c.kind for c in bond.citations(v) if c.claim == citations[1].claim]
 
     assert kinds(first.version) == [CitationKind.QUOTE] and kinds(second.version) == [CitationKind.PARAPHRASE]
-    assert [h.version for h in bond.history("summary_case_001")] == [first.version, second.version]
+    assert bond.history("summary_case_001") == [first.version, second.version]
     # Writing the first version again is a revert: the same version, with the same citations, filed as the head.
     again = write_summary(bond, case, base=second.version)
     assert again.version == first.version
-    assert [h.version for h in bond.history("summary_case_001")] == [first.version, second.version, first.version]
+    assert bond.history("summary_case_001") == [second.version, first.version]
 
 
 def test_a_versions_citations_are_a_set(bond, case):
@@ -351,7 +351,7 @@ def test_ids_are_reproducible_and_names_are_not_part_of_them(bond, case, tmp_pat
         case["policy"]
     also = bond.ingest("also filed", bond.blob(case["policy"]), format=Format.MARKDOWN)
     assert also.version == case["policy"]
-    assert [d.name for d in details.filed_in(bond, case["policy"])] == ["policy_ip112", "also filed"]
+    assert [d.name for d in details.filed_in(bond, case["policy"])] == ["also filed", "policy_ip112"]
 
 
 def test_written_bytes_can_also_be_ingested_as_a_source(bond, case):

@@ -34,7 +34,6 @@ from .models import (
     Declarations,
     DocumentRef,
     Format,
-    HistoryEntry,
     Hit,
     Issue,
     IssueCode,
@@ -515,9 +514,10 @@ class Bond:
         """Every document, oldest first."""
         return self._source.documents()
 
-    def history(self, name: str) -> list[HistoryEntry]:
-        """A document's history, oldest first: the versions it pointed at, and the base each was written from."""
-        return self._source.history(self.document(name).id)
+    def history(self, name: str) -> list[VersionId]:
+        """The versions a document held, each once at its latest place, oldest first: its head is last. Its head alone
+        if the host keeps no earlier versions."""
+        return self.document(name).history()
 
     # --- citations / trace ---------------------------------------------------
 

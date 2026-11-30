@@ -27,7 +27,6 @@ from ..jsonvalue import JsonObject, JsonValue
 from ..locators import JsonLocator, Locator, LocatorError, VersionLocator, locator_from_dict
 from ..models import (
     CitationKind,
-    DocumentId,
     DocumentRef,
     Hit,
     Ref,
@@ -116,14 +115,11 @@ class Overview(TypedDict):
 
 
 class DocumentRow(TypedDict):
-    id: str
     name: str
     title: str | None
     head: str
-    created_at: str
     format: str
     version_count: int
-    updated_at: str
 
 
 class DocumentsPage(TypedDict):
@@ -247,7 +243,7 @@ class Summaries:
     def __init__(self, bond: Bond):
         self.bond = bond
         self._filed: dict[VersionId, list[DocumentRef]] = {}
-        self._lineage: dict[DocumentId, list[VersionId]] = {}
+        self._lineage: dict[tuple[str, str], list[VersionId]] = {}  # (workspace id, document name) -> its versions
 
     def home(self, v: VersionId) -> DocumentRef | None:
         return next(iter(self.filed(v)), None)
@@ -258,12 +254,12 @@ class Summaries:
         return self._filed[v]
 
     def lineage(self, doc: DocumentRef, of: VersionId) -> list[VersionId]:
-        """A document's versions, each once at its latest entry, oldest first: the head is last. The document is
+        """A document's versions, each once at its latest place, oldest first: the head is last. The document is
         one of the workspace that holds version of."""
-        if doc.id not in self._lineage:
-            entries = [e.version for e in details.history(details.held_by(self.bond, of), doc)]
-            self._lineage[doc.id] = list(reversed(dict.fromkeys(reversed(entries))))
-        return self._lineage[doc.id]
+        key = (details.held_by(self.bond, of).workspace.id, doc.name)
+        if key not in self._lineage:
+            self._lineage[key] = doc.history()
+        return self._lineage[key]
 
     def summary(self, version: Version) -> VersionSummary:
         home = self.home(version.id)
@@ -423,11 +419,9 @@ def documents(bond: Bond, q: str = "", offset: int = 0, limit: int = 50) -> Docu
     )
     page: list[DocumentRow] = []
     for d in matching[offset:offset + limit]:
-        history = details.history(bond, d)
         page.append({
-            "id": d.id, "name": d.name, "title": d.title, "head": d.head, "created_at": d.created_at,
-            "format": details.version(bond, d.head).format.value, "version_count": len({e.version for e in history}),
-            "updated_at": history[-1].at,
+            "name": d.name, "title": d.title, "head": d.head, "format": details.version(bond, d.head).format.value,
+            "version_count": len(d.history()),
         })
     return {"total": len(matching), "offset": offset, "documents": page}
 

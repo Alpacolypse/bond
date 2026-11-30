@@ -116,28 +116,29 @@ class Version:
                 "created_at": self.created_at}
 
 
-# A document's id: stable across renames, unlike its name.
-DocumentId = NewType("DocumentId", str)
-
-
 @dataclass(frozen=True)
 class DocumentRef:
-    """A document: a name with a history of versions, the last of which is its head.
+    """A document: a host's name for a version, its head, and the versions it held before.
 
-    Documents are filing, not provenance: citations point at versions, never at
-    documents, so renaming, retitling or advancing a document changes no provenance.
-    The name is how agents and code address a document; the title, if set, is how
-    people read it ("Fax OCR, case 001" for "fax_case_001.reducto").
+    Documents are filing, not provenance: citations point at versions, never at documents, so renaming, retitling
+    or advancing a document changes no provenance. The name is how agents and code address a document, unique in
+    its workspace; the title, if set, is how people read it ("Fax OCR, case 001" for "fax_case_001.reducto").
+    versions are the ones it held before its head, oldest first, or None if the host keeps no such record: then a
+    document holds only its head, and Bond can't say that a version no head holds was superseded.
     """
 
-    id: DocumentId
     name: str
     head: VersionId
-    created_at: str
     title: str | None = None
+    versions: tuple[VersionId, ...] | None = None
+
+    def history(self) -> list[VersionId]:
+        """Every version it held, each once at its latest place, oldest first: the head is last."""
+        held = [*(self.versions or ()), self.head]
+        return list(reversed(dict.fromkeys(reversed(held))))
 
     def to_dict(self) -> JsonObject:
-        return {"id": self.id, "name": self.name, "title": self.title, "head": self.head, "created_at": self.created_at}
+        return {"name": self.name, "title": self.title, "head": self.head}
 
 
 @dataclass(frozen=True)
@@ -154,19 +155,6 @@ class Workspace:
 
     def to_dict(self) -> JsonObject:
         return {"id": self.id, "name": self.name, "created_at": self.created_at}
-
-
-@dataclass(frozen=True)
-class HistoryEntry:
-    """One step of a document's history: from this entry on, the document pointed at version."""
-
-    seq: int  # from 1
-    version: VersionId
-    base: VersionId | None  # the head the writer started from; None for a document's first entry
-    at: str
-
-    def to_dict(self) -> JsonObject:
-        return {"seq": self.seq, "version": self.version, "base": self.base, "at": self.at}
 
 
 class SupportStatus(StrEnum):

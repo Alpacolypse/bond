@@ -376,8 +376,8 @@ def read(bond: Bond, document: str, citations: bool = False) -> Reading:
         if transcribing:
             where = f"; documents that transcribe it: {', '.join(map(repr, transcribing))}"
         else:
-            earlier = sorted({d for e in bond.history(document) if e.version != version.id
-                              for t in bond.transcriptions_of(e.version) for d in t.documents})
+            earlier = sorted({d for v in bond.history(document) if v != version.id
+                              for t in bond.transcriptions_of(v) for d in t.documents})
             where = "; no document transcribes its current version yet, so its text can't be read or cited: ask the "
             where += "person to have it transcribed"
             if earlier:

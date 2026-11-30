@@ -17,8 +17,8 @@ def test_the_example_builds_a_policies_workspace_and_a_workspace_per_case(tmp_pa
     for name in workspaces.CASES:
         case = local(tmp_path / "ws" / name, links=[policies])
         assert case.workspace.name == name
-        assert [d.name for d in case.documents()] == ["fax_case_001" if name == "case-001" else "fax_case_003",
-                                                      f"{workspaces.CASES[name][0]}.reducto", "determination"]
+        fax = workspaces.CASES[name][0]
+        assert [d.name for d in case.documents()] == ["determination", fax, f"{fax}.reducto"]
         determination = case.document("determination").head
         assert case.verify(determination) == []
         case.set_links([])

@@ -26,11 +26,20 @@ What Bond writes for a host is small. Sources need nothing from Bond: a version 
 | `record(version)` | a version and its citations, and when the host kept it: `from_manifest(manifest, created_at)` or, for a source, `source_record(bytes, format, created_at)` |
 | `blob(content_hash)` | a version's bytes, by sha256 |
 | `versions()` | every version in the workspace |
-| `documents()`, `document(name)` | the workspace's documents, each with its head (its current version) |
+| `documents()`, `document(name)` | the workspace's documents, as `DocumentRef`s |
 
-That is all Bond requires to read. What `versions` and `documents` leave out can't be found or cited, so they are the host's access control. Bond works out everything else from them, such as which citations rest on a version and the viewer's graph.
+That is all Bond requires to read. What `versions` and `documents` leave out can't be found or cited, so they are the host's access control. Bond works out everything else from them, such as which citations rest on a version and the viewer's graph, by reading every record once per query: fine for one case's documents.
 
-A host that keeps the versions each document held may also offer **`History`** (`history`, `holding`), and Bond uses it. Without it, a document holds only its head, and the one thing lost is the warning that cited evidence was superseded once no head holds it. Reverse lookups (what cites a version, the viewer's graph) Bond works out itself, by reading every record once per query: fine for one case's documents.
+A `DocumentRef` is the host's name for a version:
+
+| Field | Holds |
+|---|---|
+| `name` | how agents and code address it, unique in the workspace (`"policies/ip112.md"`) |
+| `head` | the Bond version id of its current content: the version `keep` filed, or for a source, `source_record(...).version.id` |
+| `title` | optional, for people to read it by |
+| `versions` | the versions it held before its head, oldest first; `None` if the host keeps no such record |
+
+Without `versions`, a document holds only its head, and the one thing lost is the warning that cited evidence was superseded once no head holds it.
 
 **Durability is the host's.** A version the resolver gives should stay readable by its id: citations point at versions, so a cited version that disappears leaves what rests on it unverifiable. Bond never keeps a copy to prevent that; it reports it (`verify` says `blob_missing`, a support check says `unknown`). Bond is never a second copy of the system of record. In practice:
 
@@ -106,7 +115,7 @@ case = Folder("./case-001").bond()          # the folder's files are its documen
 case-001/policies/ip112.md                  a source a person put there: Bond stores nothing for it until it is cited
 case-001/notes/summary.md                   an output an agent wrote: a plain file, for people
 case-001/.bond/workspace.json               the workspace's id
-case-001/.bond/documents/<sha256>.json      per document Bond filed or saw cited: its name, title and history
+case-001/.bond/documents/<sha256>.json      per document Bond filed or saw cited: its name, title and versions
 case-001/.bond/manifests/<version>.json     per version Bond filed or saw cited
 ```
 

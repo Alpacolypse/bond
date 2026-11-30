@@ -41,10 +41,8 @@ from .ids import hash_bytes
 from .manifest import Record, from_manifest, is_source, manifest, now, source_record, source_version
 from .models import (
     BondError,
-    DocumentId,
     DocumentRef,
     Format,
-    HistoryEntry,
     Issue,
     IssueCode,
     Ref,
@@ -61,16 +59,15 @@ LOCK_TIMEOUT = 10.0  # seconds keep waits for another writer's lock before givin
 
 @dataclass(frozen=True)
 class _Entry:
-    """What .bond keeps for a document: its title, and the versions it held, oldest first."""
+    """What .bond keeps for a document: its title, and the versions it held as Bond last saw it, oldest first."""
 
     name: str
-    created_at: str
     title: str | None
-    history: list[HistoryEntry]
+    versions: list[VersionId]
 
 
 class Folder:
-    """A folder of files as one workspace, read and written in place: a Resolver with History, and keep."""
+    """A folder of files as one workspace, read and written in place: a Resolver, and keep."""
 
     def __init__(self, root: str | os.PathLike[str], name: str | None = None):
         """The folder at root (it must exist), as the workspace called name (by default, the folder's name)."""
@@ -126,27 +123,10 @@ class Folder:
         return sorted(found.values(), key=lambda v: (v.created_at, v.id))
 
     def documents(self) -> list[DocumentRef]:
-        return sorted(self._documents().values(), key=lambda d: (d.created_at, d.name))
+        return sorted(self._documents().values(), key=lambda d: d.name)
 
     def document(self, name: str) -> DocumentRef | None:
         return self._documents().get(name)
-
-    # --- History ---
-
-    def history(self, document: DocumentId) -> list[HistoryEntry]:
-        doc = next((d for d in self.documents() if d.id == document), None)
-        return [] if doc is None else self._history(doc)
-
-    def holding(self, version: VersionId) -> list[DocumentRef]:
-        return [d for d in self.documents() if any(e.version == version for e in self._history(d))]
-
-    def _history(self, doc: DocumentRef) -> list[HistoryEntry]:
-        entry = self._entries().get(doc.name)
-        history = [] if entry is None else list(entry.history)
-        if not history or history[-1].version != doc.head:  # a person changed the file since Bond last saw it
-            base = history[-1].version if history else None
-            history.append(HistoryEntry(len(history) + 1, doc.head, base, doc.created_at))
-        return history
 
     # --- keep ---
 
@@ -176,13 +156,13 @@ class Folder:
                 _create(self.meta / "manifests" / f"{f.version}.json", body)
             advanced = doc is None or doc.head != f.version
             entry = self._entries().get(f.document)
-            history = [] if doc is None else self._history(doc)
+            versions = [] if doc is None else doc.history()
             if advanced:
-                history.append(HistoryEntry(len(history) + 1, f.version, f.base, now()))
+                versions.append(f.version)
             title = entry.title if entry else None
             if f.title is not None and (advanced or f.base == f.version or title is None):
                 title = f.title  # a plan kept again doesn't undo a title given since; one made to retitle does
-            self._save(_Entry(f.document, entry.created_at if entry else now(), title, history))
+            self._save(_Entry(f.document, title, versions))
             if _read(path) != data:
                 _write(path, data)
             return advanced
@@ -192,7 +172,7 @@ class Folder:
         more, so what rests on it is unverifiable until the next write to the document."""
         changed = []
         for name, entry in self._entries().items():
-            head = self.record(entry.history[-1].version)
+            head = self.record(entry.versions[-1])
             data = _read(self._file(name))
             if head is not None and self._is_written(head) and data is not None \
                     and hash_bytes(data) != head.version.content_hash:
@@ -210,18 +190,19 @@ class Folder:
             path = self._file(name)
             if not path.is_file():
                 continue  # a person removed it
-            head = entry.history[-1].version
+            head = entry.versions[-1]
             record = self.record(head)
             if record is None or not self._is_written(record):  # a source: its file is its head
                 current = self._source(path, None if record is None else record.version.format)
                 if current is None:
                     continue
                 head = current.version.id
-            docs[name] = DocumentRef(_doc_id(name), name, head, entry.created_at, entry.title)
+            earlier = entry.versions[:-1] if entry.versions[-1] == head else entry.versions
+            docs[name] = DocumentRef(name, head, entry.title, tuple(earlier))
         for path, record in self._sources():
             name = self._name(path)
             if name not in entries:
-                docs[name] = DocumentRef(_doc_id(name), name, record.version.id, record.version.created_at)
+                docs[name] = DocumentRef(name, record.version.id)
         return docs
 
     def _is_written(self, record: Record) -> bool:
@@ -232,16 +213,12 @@ class Folder:
         entries = {}
         for path in (self.meta / "documents").glob("*.json"):
             obj = json.loads(path.read_text(encoding="utf-8"))
-            history = [HistoryEntry(e["seq"], VersionId(e["version"]), e["base"] and VersionId(e["base"]), e["at"])
-                       for e in obj["history"]]
-            entries[obj["name"]] = _Entry(obj["name"], obj["created_at"], obj["title"], history)
+            entries[obj["name"]] = _Entry(obj["name"], obj["title"], [VersionId(v) for v in obj["versions"]])
         return entries
 
     def _save(self, entry: _Entry) -> None:
         _write(self.meta / "documents" / f"{hash_bytes(entry.name.encode())}.json", json.dumps({
-            "name": entry.name, "created_at": entry.created_at, "title": entry.title,
-            "history": [{"seq": e.seq, "version": e.version, "base": e.base, "at": e.at}
-                        for e in entry.history],
+            "name": entry.name, "title": entry.title, "versions": entry.versions,
         }).encode())
 
     def _sources(self) -> list[tuple[Path, Record]]:
@@ -249,7 +226,7 @@ class Folder:
         any other file whose suffix Bond reads that Bond didn't write."""
         filed: dict[str, Format | None] = {}
         for name, entry in self._entries().items():
-            r = self.record(entry.history[-1].version)
+            r = self.record(entry.versions[-1])
             filed[name] = None if r is not None and self._is_written(r) else (r.version.format if r else None)
         found = []
         for path in self._files():
@@ -292,9 +269,8 @@ class Folder:
         entries = self._entries()
         for doc in self.documents():
             entry = entries.get(doc.name)
-            if doc.head == version and (entry is None or entry.history[-1].version != version):
-                self._save(_Entry(doc.name, entry.created_at if entry else doc.created_at,
-                                  entry.title if entry else None, self._history(doc)))
+            if doc.head == version and (entry is None or entry.versions[-1] != version):
+                self._save(_Entry(doc.name, entry.title if entry else None, doc.history()))
 
     def _files(self) -> list[Path]:
         """Every file in the folder outside dot-directories, whatever its suffix."""
@@ -370,10 +346,6 @@ def _mtime(path: Path) -> str:
 
 def _is_id(value: str) -> bool:
     return len(value) == 64 and all(c in "0123456789abcdef" for c in value)
-
-
-def _doc_id(name: str) -> DocumentId:
-    return DocumentId("doc_" + hash_bytes(name.encode())[:32])
 
 
 def _read(path: Path) -> bytes | None:

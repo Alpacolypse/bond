@@ -15,7 +15,7 @@ from bond.folder import Folder
 from bond.host import filing_problem
 from bond.ids import dumps, hash_bytes, version_id
 from bond.manifest import NewVersion, Record, from_manifest, manifest, now, source_version
-from bond.models import DocumentId, DocumentRef, HistoryEntry, Issue, Version, Workspace
+from bond.models import DocumentRef, Issue, Version, Workspace
 from bond.parsers import JsonDoc, Malformed
 from bond.plans import FilingChange, WritePlan
 
@@ -50,7 +50,7 @@ class Versioned:
         self.manifests: dict[VersionId, bytes] = {}
         self.kept_at: dict[VersionId, str] = {}
         self.data: dict[str, bytes] = {}
-        self.docs: dict[str, tuple[DocumentRef, list[HistoryEntry]]] = {}
+        self.docs: dict[str, DocumentRef] = {}
 
     def bond(self, links: Links = ()) -> Bond:
         return Bond(self, self.workspace, keep=self.keep, links=links)
@@ -67,17 +67,10 @@ class Versioned:
                       key=lambda v: (v.created_at, v.id))
 
     def documents(self) -> list[DocumentRef]:
-        return [doc for doc, _ in self.docs.values()]
+        return list(self.docs.values())
 
     def document(self, name: str) -> DocumentRef | None:
-        found = self.docs.get(name)
-        return None if found is None else found[0]
-
-    def history(self, document: DocumentId) -> list[HistoryEntry]:
-        return next((list(h) for doc, h in self.docs.values() if doc.id == document), [])
-
-    def holding(self, version: VersionId) -> list[DocumentRef]:
-        return [doc for doc, h in self.docs.values() if any(e.version == version for e in h)]
+        return self.docs.get(name)
 
     def keep(self, plan: WritePlan) -> bool:
         f = plan.filing
@@ -88,15 +81,14 @@ class Versioned:
             self.data[plan.new.content_hash] = plan.new.data
             self.manifests.setdefault(plan.new.id, manifest(plan.new))
             self.kept_at.setdefault(plan.new.id, now())
-        history = [] if doc is None else self.docs[f.document][1]
-        advanced = doc is None or doc.head != f.version
-        if advanced:
-            history.append(HistoryEntry(len(history) + 1, f.version, f.base, now()))
+        if doc is not None and doc.head == f.version:
+            if f.title is not None:
+                self.docs[f.document] = DocumentRef(doc.name, doc.head, f.title, doc.versions)
+            return False
+        earlier = () if doc is None else (*(doc.versions or ()), doc.head)
         title = f.title if f.title is not None else (doc.title if doc else None)
-        made = DocumentRef(DocumentId("doc_" + hash_bytes(f.document.encode())[:32]), f.document, f.version,
-                           doc.created_at if doc else now(), title)
-        self.docs[f.document] = (made, history)
-        return advanced
+        self.docs[f.document] = DocumentRef(f.document, f.version, title, earlier)
+        return True
 
 
 @pytest.fixture

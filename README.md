@@ -86,7 +86,7 @@ Bond checks structure, not meaning. It validates that every reference points at 
 ## Concepts
 
 - **Version**: one exact file plus its citations, immutable and named by a hash of both. The only thing a citation can point at.
-- **Document**: a name, like a file path, with an append-only history of versions. Documents are filing, never provenance.
+- **Document**: a host's name, like a file path, for a version (its head), with the versions it held before if the host keeps them. Documents are filing, never provenance.
 - **Citation**: this span of a version rests on these spans of other versions, in this way (`quote`, `paraphrase`, `transcription`, …); or it declares a `source`; or it declares itself `unsourced`.
 - **Locator**: the address of a span in its version's format: a character range, a JSON value, a table cell, or a region of a PDF page.
 - **Workspace**: a world of documents, such as one case. Writes cite what is in it, or in the workspaces it links to (a shared policy library, say), where they are.

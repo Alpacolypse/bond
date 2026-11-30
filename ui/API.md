@@ -109,12 +109,12 @@ A page of documents, ordered by name, whose names or titles contain `q` (ignorin
 `limit` is 1 to 500.
 
 ```json
-{"total": 5001, "offset": 0, "documents": [{"id": "doc_…", "name": "cases/00042/summary", "title": "Summary, case 42" | null, "head": "<version>",
-  "format": "markdown", "created_at": "…", "updated_at": "…", "version_count": 1}]}
+{"total": 5001, "offset": 0, "documents": [{"name": "cases/00042/summary", "title": "Summary, case 42" | null,
+  "head": "<version>", "format": "markdown", "version_count": 1}]}
 ```
 
-`total` counts every match; `updated_at` is when the document last moved, and `version_count` how many distinct
-versions its history holds.
+`total` counts every match, and `version_count` how many distinct versions the document has held, as far as its
+host keeps them (1 if it keeps none).
 
 ### `GET /api/neighborhood?version=V&depth=2&limit=200`
 

@@ -8,7 +8,7 @@ read them, and hands Bond two things:
 - keep: how it keeps a WritePlan Bond accepted (its bytes, and its manifest, beside them in the host's store).
 
 Bond(resolver, workspace, keep=...) opens the engine on them. A host that keeps the versions each document held
-also offers History; without it, a document holds only its head. Everything else Bond works out itself.
+says so in each DocumentRef (versions); everything else Bond works out itself.
 """
 
 from __future__ import annotations
@@ -17,16 +17,14 @@ import threading
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Protocol, runtime_checkable
+from typing import Protocol
 
 from .manifest import Record
 from .models import (
     CitationCounts,
     CitationEdge,
     CitationKind,
-    DocumentId,
     DocumentRef,
-    HistoryEntry,
     Issue,
     IssueCode,
     StoredCitation,
@@ -66,25 +64,11 @@ class Resolver(Protocol):
         ...
 
     def documents(self) -> list[DocumentRef]:
-        """Every document, oldest first, each with its head."""
+        """Every document, each with its head, and the versions it held before if the host keeps them."""
         ...
 
     def document(self, name: str) -> DocumentRef | None:
         """The document with this name, or None."""
-        ...
-
-
-@runtime_checkable
-class History(Protocol):
-    """Optional: the versions each document held before its head. Without it, Bond can't tell that cited evidence
-    was superseded once no head holds it."""
-
-    def history(self, document: DocumentId) -> list[HistoryEntry]:
-        """A document's history, oldest first."""
-        ...
-
-    def holding(self, version: VersionId) -> list[DocumentRef]:
-        """The documents whose history holds version, oldest first, each with its head now."""
         ...
 
 
@@ -130,12 +114,11 @@ _WHOLE_VERSION = {"type": "version"}
 class Reads:
     """What Bond's engine reads: a host's Resolver, and what Bond works out from it.
 
-    Bond's own; hosts don't implement it. History goes to the host when it offers it; otherwise a document's
-    history is its head alone. Reverse lookups scan every record, read once per view()."""
+    Bond's own; hosts don't implement it. A document's history is what its DocumentRef says (its head alone if the
+    host keeps no versions). Reverse lookups scan every record, read once per view()."""
 
     def __init__(self, resolver: Resolver):
         self.resolver = resolver
-        self._history = resolver if isinstance(resolver, History) else None
         self._local = threading.local()  # each thread's snapshot of the records, inside view()
 
     def record(self, version: VersionId) -> Record | None:
@@ -153,16 +136,9 @@ class Reads:
     def document(self, name: str) -> DocumentRef | None:
         return self.resolver.document(name)
 
-    def history(self, document: DocumentId) -> list[HistoryEntry]:
-        if self._history is not None:
-            return self._history.history(document)
-        doc = next((d for d in self.documents() if d.id == document), None)
-        return [] if doc is None else [HistoryEntry(1, doc.head, None, doc.created_at)]
-
     def holding(self, version: VersionId) -> list[DocumentRef]:
-        if self._history is not None:
-            return self._history.holding(version)
-        return [d for d in self.documents() if d.head == version]
+        """The documents that hold version now or held it before, each with its head now."""
+        return [d for d in self.documents() if version == d.head or version in (d.versions or ())]
 
     @contextmanager
     def view(self) -> Generator[None]:

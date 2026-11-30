@@ -65,7 +65,7 @@ def test_transcribing_again_changes_nothing_and_a_new_pdf_advances_its_transcrip
     assert not transcribe(bond, "fax", TEXT_LAYER).advanced
     bond.ingest("fax", (FIXTURES / "fax_case_002.pdf").read_bytes(), format=Format.PDF, base=bond.document("fax").head)
     second = transcribe(bond, "fax", TEXT_LAYER)
-    assert second.advanced and [h.version for h in bond.history("fax.pypdf")] == [first.version, second.version]
+    assert second.advanced and bond.history("fax.pypdf") == [first.version, second.version]
 
 
 def test_a_scan_has_no_text_layer_and_nothing_is_written(bond: Bond):
@@ -144,7 +144,7 @@ def test_a_new_producer_is_one_transcription_in_any_output_format(bond: Bond):
         record(bond, "fax", Reader(), b"one\ntwo\nthree\n")
     with pytest.raises(TranscriptionError, match="acme-ocr doesn't read pdf \\(it reads csv\\)"):
         record(bond, "fax", Reader(reads=frozenset({Format.CSV})), b"x\n")
-    assert [h.version for h in bond.history("fax")] == [pdf]
+    assert bond.history("fax") == [pdf]
 
 
 def test_an_agent_reading_an_untranscribed_pdf_is_told_why_it_cant(bond: Bond):

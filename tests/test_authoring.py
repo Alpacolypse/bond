@@ -240,7 +240,7 @@ def test_an_edit_carries_untouched_citations_forward(bond, case):
     before, after = bond.citations(first), bond.citations(edited)
     assert [(c.kind, c.claim, c.supports) for c in after[:2]] == [(c.kind, c.claim, c.supports) for c in before[:2]]
     assert bond.text(Ref(edited, after[2].claim)) == new
-    assert bond.history("findings")[-1].base == first
+    assert bond.history("findings")[-2:] == [first, edited]
 
 
 def test_an_edit_matching_more_than_once_is_refused_with_every_match(bond, case):

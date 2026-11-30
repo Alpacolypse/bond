@@ -26,7 +26,7 @@ def test_reingest_is_the_same_version_wherever_it_is_filed(bond):
     c = bond.ingest("other name", str(FIXTURES / "policy_ip112.md"))
     assert a.version == b.version == c.version
     assert (a.advanced, b.advanced, c.advanced) == (True, False, True)
-    assert [d.name for d in details.filed_in(bond, a.version)] == ["policy", "other name"]
+    assert [d.name for d in details.filed_in(bond, a.version)] == ["other name", "policy"]
     assert len(bond.history("policy")) == 1
     assert len(details.versions(bond)) == 1
 
@@ -35,7 +35,7 @@ def test_ingesting_the_same_bytes_elsewhere_is_the_same_version(bond):
     first = bond.ingest("policy", FIXTURES / "policy_ip112.md")
     copy = bond.ingest("copy", FIXTURES / "policy_ip112.md")
     assert first.version == copy.version and bond.verify(first.version) == []
-    assert set(bond.history("policy")[0].to_dict()) == {"seq", "version", "base", "at"}  # nothing about the file's path
+    assert set(bond.document("policy").to_dict()) == {"name", "title", "head"}  # nothing about the file's path
 
 
 def test_format_inference(bond):
@@ -54,7 +54,7 @@ def test_reingest_new_bytes_needs_the_head_as_base(bond):
         bond.ingest("note", b"draft two")
     assert e.value.codes == [IssueCode.DOCUMENT_EXISTS]
     v2 = bond.ingest("note", b"draft two", base=v1.version)
-    assert [h.version for h in bond.history("note")] == [v1.version, v2.version]
+    assert bond.history("note") == [v1.version, v2.version]
     assert bond.document("note").head == v2.version
 
 

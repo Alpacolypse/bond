@@ -139,16 +139,13 @@ function documentItems(): DocumentItem[] {
   const names = [...new Set(versions.flatMap((v) => v.documents))].sort();
   return names.flatMap((name) => {
     const held = versions.filter((v) => v.documents.includes(name));
-    const [first, head] = [held[0], held.at(-1)];
-    if (!first || !head) return []; // every name comes from some version, so never
+    const head = held.at(-1);
+    if (!head) return []; // every name comes from some version, so never
     const item: DocumentItem = {
-      id: `doc_${name}`,
       name,
       title: held.find((v) => v.name === name)?.title ?? null,
       head: head.version,
       format: head.format,
-      created_at: first.created_at,
-      updated_at: head.created_at,
       version_count: held.length,
     };
     return [item];

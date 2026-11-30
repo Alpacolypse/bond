@@ -15,7 +15,6 @@ from .models import (
     CitationKind,
     DocumentRef,
     Format,
-    HistoryEntry,
     Ref,
     StoredCitation,
     Version,
@@ -124,11 +123,6 @@ def covering_kinds(citations: list[StoredCitation], locator: Locator) -> frozens
 
 
 # --- whole-workspace reads, for the viewer --------------------------------------------------------
-
-
-def history(bond: Bond, document: DocumentRef) -> list[HistoryEntry]:
-    """The history of a document of bond's workspace, by the document itself (its id), oldest first."""
-    return bond._source.history(document.id)
 
 
 def stored_citations(bond: Bond, version: VersionId) -> list[StoredCitation]:

@@ -15,7 +15,6 @@ from bond import Bond, BondError, Citation, CitationKind, Format, Ref, TextLocat
 from bond.authoring import Edit, ToolError, Tools
 from bond.details import citation_counts, citation_edges
 from bond.folder import Folder
-from bond.host import History
 from bond.importers.reducto import REDUCTO
 from bond.manifest import from_manifest, manifest
 from bond.models import IssueCode, SupportStatus
@@ -188,9 +187,9 @@ def test_two_writers_from_one_base_cant_both_win(tmp_path: Path):
         other.commit(two)
     assert refusal.value.codes == [IssueCode.STALE_BASE]
     assert bond.document(name).head == one.version and (tmp_path / name).read_text() == "Draft one"
-    [history] = [json.loads(e.read_text())["history"] for e in (tmp_path / ".bond" / "documents").glob("*.json")
-                 if json.loads(e.read_text())["name"] == name]
-    assert history[-1]["version"] == one.version and len(history) == 2
+    [versions] = [json.loads(e.read_text())["versions"] for e in (tmp_path / ".bond" / "documents").glob("*.json")
+                  if json.loads(e.read_text())["name"] == name]
+    assert versions == [base, one.version]
 
 
 def test_without_keep_the_engine_plans_but_stores_nothing(tmp_path: Path):
@@ -215,12 +214,8 @@ def test_a_source_a_person_edits_after_it_was_cited_is_superseded_evidence(tmp_p
     (tmp_path / "policies" / "ip112.md").write_bytes(POLICY + b"\nRevised.\n")
     policy = bond.document("policies/ip112.md")
     history = bond.history("policies/ip112.md")
-    assert len(history) == 2 and history[-1].version == policy.head
+    assert len(history) == 2 and history[-1] == policy.head and policy.versions == (history[0],)
     assert bond.trace(Ref(first, VersionLocator())).newer  # what first.md rests on has a newer version now
-
-
-def test_a_folder_keeps_history_and_bond_works_out_the_rest(tmp_path: Path):
-    assert isinstance(Folder(tmp_path), History)
 
 
 def test_a_manifest_depends_on_its_version_alone(tmp_path: Path):

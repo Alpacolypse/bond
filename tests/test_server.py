@@ -208,9 +208,8 @@ def test_documents_are_listed_by_name_filtered_and_paged(bond, client, docs):
     assert page["total"] == 4 and page["offset"] == 0
     assert [d["name"] for d in page["documents"]] == ["fax_case_001", "fax_case_001.reducto", "policy_ip112", "summary"]
     summary = page["documents"][-1]
-    assert summary["id"].startswith("doc_") and summary["head"] == docs["summary"]
+    assert set(summary) == {"name", "title", "head", "format", "version_count"} and summary["head"] == docs["summary"]
     assert (summary["format"], summary["version_count"]) == ("markdown", 1)
-    assert summary["updated_at"] == bond.history("summary")[-1].at
     fax = client.get("/api/documents?q=FAX").json()
     assert fax["total"] == 2 and all("fax" in d["name"] for d in fax["documents"])
     second = client.get("/api/documents?offset=1&limit=1").json()
