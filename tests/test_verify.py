@@ -220,8 +220,8 @@ def bond_citations(bond, version: VersionId) -> list[Citation]:
 
 
 def test_a_whole_record_swapped_under_another_key_is_caught(bond):
-    a = bond.ingest("a", b"First note.", format=Format.MARKDOWN).version
-    b = bond.ingest("b", b"Second note.", format=Format.MARKDOWN).version
+    a = bond.write_document("a", "First note.", [Citation(CitationKind.UNSOURCED, TextLocator(0, 11), [])]).version
+    b = bond.write_document("b", "Second note.", [Citation(CitationKind.UNSOURCED, TextLocator(0, 12), [])]).version
     host(bond).manifests[a] = host(bond).manifests[b]  # an intact manifest, misfiled
     with pytest.raises(BondError, match="corrupt"):
         bond.blob(a)

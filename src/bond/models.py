@@ -106,14 +106,29 @@ class Version:
     """
 
     id: VersionId
-    content_hash: str  # sha256 of its bytes; versions with the same bytes share one blob
+    content_hash: str  # sha256 of its bytes; versions with the same bytes share them
     format: Format
-    created_at: str
 
     def to_dict(self) -> JsonObject:
         # The viewer's JSON names a version's id "version", as everywhere else in ui/API.md.
-        return {"version": self.id, "content_hash": self.content_hash, "format": self.format.value,
-                "created_at": self.created_at}
+        return {"version": self.id, "content_hash": self.content_hash, "format": self.format.value}
+
+
+@dataclass(frozen=True)
+class Content:
+    """One state of a document's content, as its host knows it: the sha256 of its bytes, its format, and, for content
+    Bond wrote, the version id keep was handed for it.
+
+    Its id is that version id, or for a source (content no one wrote through Bond) its sha256: a host names its own
+    files by their hash, and only what Bond writes has a Bond id."""
+
+    sha256: str
+    format: Format
+    version: VersionId | None = None
+
+    @property
+    def id(self) -> VersionId:
+        return self.version if self.version is not None else VersionId(self.sha256)
 
 
 @dataclass(frozen=True)

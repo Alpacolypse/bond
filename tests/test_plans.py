@@ -18,6 +18,7 @@ from bond import (
     WriteError,
 )
 from bond.folder import Folder
+from bond.models import Content
 from bond.plans import WritePlan
 from bond.policies import ALLOW_GAPS
 from conftest import folder, local
@@ -29,7 +30,7 @@ WHOLE = [Citation(CitationKind.SOURCE, VersionLocator(), [])]
 def test_planning_stores_nothing_and_commit_writes(bond):
     plan = bond.plan_write("note", TEXT, WHOLE, format=Format.MARKDOWN)
     assert plan.version is not None
-    assert bond.documents() == [] and folder(bond).record(plan.version) is None
+    assert bond.documents() == [] and bond._source.record(plan.version) is None
     result = bond.commit(plan)
     assert result.advanced and result.version == plan.version and bond.document("note").head == plan.version
 
@@ -55,7 +56,7 @@ def test_a_plan_whose_document_moved_is_refused_and_files_nothing(bond):
     with pytest.raises(WriteError) as e:
         bond.commit(late)
     assert e.value.codes == [IssueCode.STALE_BASE]
-    assert late.version is not None and folder(bond).record(late.version) is None
+    assert late.version is not None and bond._source.record(late.version) is None
 
 
 def test_a_plan_commits_from_another_bond_of_its_workspace(bond):
@@ -83,7 +84,7 @@ def test_a_changed_plan_that_doesnt_hash_to_its_ids_is_refused(bond):
     with pytest.raises(BondError, match="doesn't hash to its id"):
         bond.commit(replace(plan, new=replace(plan.new, citations=paraphrased)))
     with pytest.raises(BondError, match="but holds"):
-        bond.commit(replace(plan, filing=replace(plan.filing, version=source)))
+        bond.commit(replace(plan, filing=replace(plan.filing, content=Content(source, Format.MARKDOWN))))
     assert [d.name for d in bond.documents()] == ["src"]
 
 
@@ -108,7 +109,7 @@ def test_a_plan_may_cite_a_linked_workspace(bond):
     bond.set_links([policies])
     quoted = [Citation(CitationKind.QUOTE, TextLocator(0, len(text)), [Ref(policy, TextLocator(0, len(text)))])]
     assert bond.commit(bond.plan_write("summary", text, quoted, format=Format.MARKDOWN)).advanced
-    assert folder(bond).record(policy) is None  # cited where it is, not copied
+    assert [d.name for d in bond.documents()] == ["summary"]  # cited where it is, not copied
 
 
 def test_committing_a_plan_again_keeps_a_title_given_since(bond):

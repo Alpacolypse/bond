@@ -31,7 +31,6 @@ type StoredVersion = {
   title: string | null;
   documents: string[];
   format: Format;
-  created_at: string;
   content: string | null;
   /** Each claim unit with its text, as bond computes it. */
   units: { locator: Locator; text: string | null }[];
@@ -65,7 +64,6 @@ function summary(v: StoredVersion): VersionSummary {
     title: v.title,
     documents: v.documents,
     format: v.format,
-    created_at: v.created_at,
     version_index: index,
     version_count: siblings.length,
     latest: index === siblings.length,
@@ -164,7 +162,7 @@ function documents(params: URLSearchParams): DocumentPage {
 
 function overview(): Overview {
   return {
-    workspace: { id: "ws_mock", name: "mock", created_at: versions[0]?.created_at ?? "" },
+    workspace: { id: "ws_mock", name: "mock", created_at: "" },
     version_count: versions.length,
     document_count: documentItems().length,
     unreachable_count: 0,

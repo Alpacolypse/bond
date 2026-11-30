@@ -22,18 +22,23 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .manifest import NewVersion
-from .models import Issue, VersionId
+from .models import Content, Issue, VersionId
 
 
 @dataclass(frozen=True)
 class FilingChange:
-    """Where a plan files a version: in document, from base (None to create it), with what its history entry
-    records."""
+    """Where a plan files a version: in document, from base (None to create it), with a title if given. content is
+    what the host files as the document's head: the sha256 and format of its bytes, and the version id if Bond
+    wrote it (a source is known by its sha256 alone)."""
 
     document: str
-    version: VersionId
+    content: Content
     base: VersionId | None
     title: str | None = None
+
+    @property
+    def version(self) -> VersionId:
+        return self.content.id
 
 
 @dataclass(frozen=True)

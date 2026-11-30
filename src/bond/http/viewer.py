@@ -55,7 +55,6 @@ class VersionSummary(TypedDict):
     title: str | None
     documents: list[str]
     format: str
-    created_at: str
     version_index: int
     version_count: int
     latest: bool
@@ -76,7 +75,6 @@ class GraphNode(TypedDict):
     title: str | None
     documents: list[str]
     format: str | None
-    created_at: str | None
     version_index: int
     version_count: int
     latest: bool
@@ -268,7 +266,7 @@ class Summaries:
         return {
             "version": version.id, "workspace": details.held_by(self.bond, version.id).workspace.name,
             "content_hash": version.content_hash, "format": version.format.value,
-            "created_at": version.created_at, "name": home.name if home else version.id[:12],
+            "name": home.name if home else version.id[:12],
             "title": home.title if home else None, "documents": [d.name for d in self.filed(version.id)],
             "version_index": i, "version_count": len(lineage), "latest": i == len(lineage),
         }
@@ -295,7 +293,7 @@ def unreachable_node(v: VersionId) -> GraphNode:
     """A GraphNode for a version no reachable workspace holds: only its id is known here."""
     return {
         "version": v, "workspace": None, "content_hash": None, "name": v[:12], "title": None, "documents": [],
-        "format": None, "created_at": None, "version_index": 1, "version_count": 1, "latest": True,
+        "format": None, "version_index": 1, "version_count": 1, "latest": True,
         "citation_count": 0, "self_citation_count": 0, "is_source": False, "unreachable": True,
     }
 

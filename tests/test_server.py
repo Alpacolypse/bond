@@ -39,7 +39,7 @@ def test_versions(bond, client, docs):
     assert vs[0] == {
         "version": docs["pdf"], "workspace": "case", "content_hash": pdf.content_hash, "name": "fax_case_001",
         "title": None,
-        "documents": ["fax_case_001"], "format": "pdf", "created_at": pdf.created_at, "version_index": 1,
+        "documents": ["fax_case_001"], "format": "pdf", "version_index": 1,
         "version_count": 1, "latest": True,
     }
 

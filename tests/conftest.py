@@ -12,10 +12,10 @@ from bond import Bond, Citation, Format, VersionId, WriteError
 from bond.api import Links
 from bond.authoring import Outcome, Refused, Written
 from bond.folder import Folder
-from bond.host import filing_problem
+from bond.host import Document, filing_problem
 from bond.ids import dumps, hash_bytes, version_id
-from bond.manifest import NewVersion, Record, from_manifest, manifest, now, source_version
-from bond.models import DocumentRef, Issue, Version, Workspace
+from bond.manifest import NewVersion, now
+from bond.models import Issue, Workspace
 from bond.parsers import JsonDoc, Malformed
 from bond.plans import FilingChange, WritePlan
 
@@ -47,47 +47,38 @@ class Versioned:
 
     def __init__(self, name: str = "case"):
         self.workspace = Workspace("ws_" + hash_bytes(name.encode())[:32], name, now())
+        self.data: dict[str, bytes] = {}  # bytes by their sha256
         self.manifests: dict[VersionId, bytes] = {}
-        self.kept_at: dict[VersionId, str] = {}
-        self.data: dict[str, bytes] = {}
-        self.docs: dict[str, DocumentRef] = {}
+        self.docs: dict[str, Document] = {}
 
     def bond(self, links: Links = ()) -> Bond:
         return Bond(self, self.workspace, keep=self.keep, links=links)
 
-    def record(self, version: VersionId) -> Record | None:
-        found = self.manifests.get(version)
-        return None if found is None else from_manifest(found, self.kept_at[version], version)
-
-    def blob(self, content_hash: str) -> bytes | None:
-        return self.data.get(content_hash)
-
-    def versions(self) -> list[Version]:
-        return sorted((from_manifest(m, self.kept_at[v]).version for v, m in self.manifests.items()),
-                      key=lambda v: (v.created_at, v.id))
-
-    def documents(self) -> list[DocumentRef]:
+    def documents(self) -> list[Document]:
         return list(self.docs.values())
 
-    def document(self, name: str) -> DocumentRef | None:
-        return self.docs.get(name)
+    def read(self, sha256: str) -> bytes | None:
+        return self.data.get(sha256)
+
+    def manifest(self, version: VersionId) -> bytes | None:
+        return self.manifests.get(version)
 
     def keep(self, plan: WritePlan) -> bool:
         f = plan.filing
-        doc = self.document(f.document)
-        if conflict := filing_problem(doc, f.document, f.base, f.version):
+        doc = self.docs.get(f.document)
+        if conflict := filing_problem(doc.head.id if doc else None, f.document, f.base, f.version):
             raise WriteError([conflict.issue()])
         if plan.new is not None:
             self.data[plan.new.content_hash] = plan.new.data
-            self.manifests.setdefault(plan.new.id, manifest(plan.new))
-            self.kept_at.setdefault(plan.new.id, now())
-        if doc is not None and doc.head == f.version:
+            if (body := plan.new.manifest) is not None:
+                self.manifests.setdefault(plan.new.id, body)
+        if doc is not None and doc.head.id == f.version:
             if f.title is not None:
-                self.docs[f.document] = DocumentRef(doc.name, doc.head, f.title, doc.versions)
+                self.docs[f.document] = Document(doc.name, doc.head, f.title, doc.earlier)
             return False
-        earlier = () if doc is None else (*(doc.versions or ()), doc.head)
+        earlier = () if doc is None else (*(doc.earlier or ()), doc.head)
         title = f.title if f.title is not None else (doc.title if doc else None)
-        self.docs[f.document] = DocumentRef(f.document, f.version, title, earlier)
+        self.docs[f.document] = Document(f.document, f.content, title, earlier)
         return True
 
 
@@ -104,11 +95,9 @@ def case(bond: Bond) -> dict[str, VersionId]:
 
 
 def manifest_path(bond: Bond, version: VersionId) -> Path:
-    """Where a version's manifest is in its folder; written first for a source Bond keeps none for yet."""
+    """Where the manifest of a version Bond wrote is in its folder."""
     path = folder(bond).meta / "manifests" / f"{version}.json"
-    if not path.is_file():
-        v = bond._version(version)
-        path.write_bytes(manifest(source_version(bond.blob(version), v.format)))
+    assert path.is_file(), f"{version[:12]}… has no manifest: a source has none"
     return path
 
 
@@ -133,7 +122,7 @@ def store_unchecked(bond: Bond, content: str, citations: list[Citation], documen
     new = NewVersion(version, hash_bytes(data), Format.MARKDOWN, data, citations)
     host = bond._source.resolver
     assert isinstance(host, Folder | Versioned)
-    host.keep(WritePlan(bond.workspace.id, new, FilingChange(document, version, None)))
+    host.keep(WritePlan(bond.workspace.id, new, FilingChange(document, new.content, None)))
     return version
 
 

@@ -101,7 +101,7 @@ Bond is a **core**, two **APIs** over it, and **deployments** that decide where 
 - **`bond.mcp`** is the API for agents: authoring tools over MCP, plus an in-chat view of the document. **`bond.http`** is the read-only JSON API behind the viewer.
 - **`bond.local`** is one deployment: one person's computer, with workspaces in a Bond home and the person granting access. Another deployment implements the `Workspaces` protocol over its own stores and access control and leaves `bond.local` out.
 
-Bond isn't the system of record. A **host** keeps the documents and decides who may read them, and gives Bond a resolver (five methods: a workspace's documents, read by version) and `keep` (where accepted writes go). Sources need nothing from Bond. For what Bond writes, the host keeps the bytes and a small [manifest](docs/hosts.md#the-manifest) beside them, from which anyone can recompute every id. `bond.folder` is the host Bond ships: a plain folder of files, with Bond's manifests beside them in `.bond/`.
+Bond isn't the system of record. A **host** keeps the documents and decides who may read them, and gives Bond a resolver (three lookups: a workspace's documents, bytes by their sha256, and manifests) and `keep` (where accepted writes go). Sources need nothing from Bond: they are known by the sha256 of their bytes. For what Bond writes, the host keeps the bytes and a small [manifest](docs/hosts.md#the-manifest) beside them, from which anyone can recompute every id. `bond.folder` is the host Bond ships: a plain folder of files, with Bond's manifests beside them in `.bond/`.
 
 ## Documentation
 

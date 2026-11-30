@@ -15,6 +15,7 @@ from bond import Bond, BondError, Citation, CitationKind, Format, Ref, TextLocat
 from bond.authoring import Edit, ToolError, Tools
 from bond.details import citation_counts, citation_edges
 from bond.folder import Folder
+from bond.ids import hash_bytes
 from bond.importers.reducto import REDUCTO
 from bond.manifest import from_manifest, manifest
 from bond.models import IssueCode, SupportStatus
@@ -36,7 +37,7 @@ def scenario(bond: Bond, policy_name: str = "policy", fax_name: str = "fax") -> 
     record(bond, fax_name, REDUCTO, PARSE)
     policy, fax = bond.document(policy_name).head, bond.document(fax_name).head
 
-    hits = tools.search("written notice to the landlord")
+    hits = tools.search("written notice to the landlord", document=policy_name)
     draft = (f'# <bond:cite kind="unsourced">Summary</bond:cite>\n\n'
              f'<bond:cite kind="quote" from="{hits[0].handle}">{hits[0].text}</bond:cite>\n')
     first = written(tools.write("summary.md", draft))
@@ -109,8 +110,11 @@ def test_a_source_needs_nothing_from_bond_until_it_is_cited(tmp_path: Path):
     assert list((tmp_path / ".bond" / "manifests").iterdir()) == []
     cite_policy(bond)
     policy = bond.document("policies/ip112.md").head
-    assert (tmp_path / ".bond" / "manifests" / f"{policy}.json").is_file()  # noted when cited: its manifest only
-    assert sorted(p.name for p in (tmp_path / ".bond").iterdir()) == ["documents", "manifests", "workspace.json"]
+    assert policy == hash_bytes(POLICY)  # a source is its sha256: Bond needs no manifest for it
+    [kept] = list((tmp_path / ".bond" / "manifests").iterdir())  # the summary's alone
+    assert kept.stem == bond.document("notes/summary.md").head
+    noted = [json.loads(p.read_text())["name"] for p in (tmp_path / ".bond" / "documents").iterdir()]
+    assert sorted(noted) == ["notes/summary.md", "policies/ip112.md"]  # the cited source is noted, so edits show
 
 
 def test_a_source_changed_or_removed_after_it_was_cited_is_reported_never_trusted(tmp_path: Path):
@@ -122,8 +126,8 @@ def test_a_source_changed_or_removed_after_it_was_cited_is_reported_never_truste
     fresh = Folder(tmp_path).bond()  # Bond keeps no copy: the version the summary cites is gone with the edit
     assert fresh.search("8 weeks of written notice")  # the folder's file is the document now
     assert {(i.code, i.version) for i in fresh.verify(summary)} == {(IssueCode.BLOB_MISSING, policy)}
-    source.unlink()
-    assert {(i.code, i.version) for i in Folder(tmp_path).bond().verify(summary)} == {(IssueCode.BLOB_MISSING, policy)}
+    source.unlink()  # gone from the folder, so from the workspace: what cited it can't be checked here
+    assert {(i.code, i.version) for i in Folder(tmp_path).bond().verify(summary)} == {(IssueCode.UNREACHABLE, policy)}
 
 
 def test_an_output_never_passes_for_a_source(tmp_path: Path):
@@ -187,9 +191,9 @@ def test_two_writers_from_one_base_cant_both_win(tmp_path: Path):
         other.commit(two)
     assert refusal.value.codes == [IssueCode.STALE_BASE]
     assert bond.document(name).head == one.version and (tmp_path / name).read_text() == "Draft one"
-    [versions] = [json.loads(e.read_text())["versions"] for e in (tmp_path / ".bond" / "documents").glob("*.json")
-                  if json.loads(e.read_text())["name"] == name]
-    assert versions == [base, one.version]
+    [held] = [json.loads(e.read_text())["held"] for e in (tmp_path / ".bond" / "documents").glob("*.json")
+              if json.loads(e.read_text())["name"] == name]
+    assert [c["version"] for c in held] == [base, one.version]
 
 
 def test_without_keep_the_engine_plans_but_stores_nothing(tmp_path: Path):
@@ -225,4 +229,4 @@ def test_a_manifest_depends_on_its_version_alone(tmp_path: Path):
     assert manifest(plan.new) == manifest(plan.new)  # keeping one version twice gives the same bytes
     assert json.loads(manifest(plan.new))["bond_manifest"] == 1 and "created_at" not in json.loads(manifest(plan.new))
     with pytest.raises(BondError, match="format 2"):
-        from_manifest(manifest(plan.new).replace(b'"bond_manifest":1', b'"bond_manifest":2'), "2026-11-29")
+        from_manifest(manifest(plan.new).replace(b'"bond_manifest":1', b'"bond_manifest":2'))

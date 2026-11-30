@@ -4,11 +4,13 @@ Bond is an engine: it checks writes, searches, traces and verifies. It isn't the
 document platform, a case system, an object store, a folder: bond.folder) holds the documents and decides who may
 read them, and hands Bond two things:
 
-- a Resolver: the versions and documents of one workspace, as the caller may read them (five methods);
+- a Resolver: three lookups over one workspace, as the caller may read it: its documents (each a name and the
+  sha256 and format of its content), bytes by their sha256, and the manifest of a version Bond wrote;
 - keep: how it keeps a WritePlan Bond accepted (its bytes, and its manifest, beside them in the host's store).
 
-Bond(resolver, workspace, keep=...) opens the engine on them. A host that keeps the versions each document held
-says so in each DocumentRef (versions); everything else Bond works out itself.
+A host never computes a Bond id. Content people put there (a source) is known by its sha256; content Bond wrote
+carries the version id keep was handed for it. Bond(resolver, workspace, keep=...) opens the engine on them, and
+Bond works out everything else: versions, records, history, and what cites what.
 """
 
 from __future__ import annotations
@@ -19,11 +21,12 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Protocol
 
-from .manifest import Record
+from .manifest import Record, from_manifest, source_record
 from .models import (
     CitationCounts,
     CitationEdge,
     CitationKind,
+    Content,
     DocumentRef,
     Issue,
     IssueCode,
@@ -44,31 +47,32 @@ caller's Resolver shows what was kept (read your writes). Keeping a plan again i
 writes later (an event log) meets this with an overlay of its unapplied writes; docs/hosts.md says how."""
 
 
+@dataclass(frozen=True)
+class Document:
+    """A document as its host reports it: its name (unique in the workspace), its content now, its title if it has
+    one, and the content it held before, oldest first, if the host keeps a record of that (None if not: then Bond
+    can't say that content no document holds now was superseded)."""
+
+    name: str
+    head: Content
+    title: str | None = None
+    earlier: tuple[Content, ...] | None = None
+
+
 class Resolver(Protocol):
-    """A workspace's versions and documents, as the caller may read them: all Bond requires of a host to read.
+    """One workspace, as the caller may read it: all Bond requires of a host to read. What documents() leaves out
+    can't be found or cited: that is the host's access control."""
 
-    What versions and documents leave out can't be found or cited: that is the host's access control. A version
-    must stay readable by its id once something cites it."""
-
-    def record(self, version: VersionId) -> Record | None:
-        """The version under this id and its citations (from its manifest, or for a source, source_record), or
-        None if the workspace doesn't hold it."""
+    def documents(self) -> list[Document]:
+        """Every document."""
         ...
 
-    def blob(self, content_hash: str) -> bytes | None:
-        """A version's bytes, by their sha256; None if they are missing."""
+    def read(self, sha256: str) -> bytes | None:
+        """Bytes by their sha256, or None if the host no longer has them. Bond checks them against it."""
         ...
 
-    def versions(self) -> list[Version]:
-        """Every version the workspace holds, oldest first."""
-        ...
-
-    def documents(self) -> list[DocumentRef]:
-        """Every document, each with its head, and the versions it held before if the host keeps them."""
-        ...
-
-    def document(self, name: str) -> DocumentRef | None:
-        """The document with this name, or None."""
+    def manifest(self, version: VersionId) -> bytes | None:
+        """The manifest keep stored for a version Bond wrote, or None (a source has none)."""
         ...
 
 
@@ -85,25 +89,26 @@ class Conflict:
         return Issue(self.code, self.message, hint=self.hint)
 
 
-def filing_problem(doc: DocumentRef | None, document: str, base: VersionId | None, v: VersionId) -> Conflict | None:
-    """Why v can't be filed in document (currently doc, None if there is none) from base; None if it can.
+def filing_problem(head: VersionId | None, document: str, base: VersionId | None, v: VersionId) -> Conflict | None:
+    """Why v can't be filed in document (whose head is head, None if there is no such document) from base; None if
+    it can.
 
     Filing v where it already is the head is a no-op, whatever the base, so a retried write succeeds. Otherwise a
     new document needs no base, and an existing one needs its current head as base: a writer who started from an
     older head would overwrite someone else's version."""
-    if doc is None:
+    if head is None:
         if base is None:
             return None
         return Conflict(IssueCode.UNKNOWN_DOCUMENT, f"no document is named {document!r}, but a base was given",
                         "leave base out to create the document")
-    if doc.head == v:
+    if head == v:
         return None
     if base is None:
-        return Conflict(IssueCode.DOCUMENT_EXISTS, f"document {document!r} already exists (head {doc.head[:12]}…)",
+        return Conflict(IssueCode.DOCUMENT_EXISTS, f"document {document!r} already exists (head {head[:12]}…)",
                         "pass its head as base to write its next version, or choose a new name")
-    if base != doc.head:
+    if base != head:
         return Conflict(IssueCode.STALE_BASE, f"document {document!r} has moved past base {base[:12]}… to "
-                        f"{doc.head[:12]}…", "read its head, reconcile your changes with it, and write again with "
+                        f"{head[:12]}…", "read its head, reconcile your changes with it, and write again with "
                         "it as base")
     return None
 
@@ -112,52 +117,67 @@ _WHOLE_VERSION = {"type": "version"}
 
 
 class Reads:
-    """What Bond's engine reads: a host's Resolver, and what Bond works out from it.
+    """What Bond's engine reads: a host's Resolver, and everything Bond works out from it.
 
-    Bond's own; hosts don't implement it. A document's history is what its DocumentRef says (its head alone if the
-    host keeps no versions). Reverse lookups scan every record, read once per view()."""
+    Bond's own; hosts don't implement it. A document's id for its content is the version id keep handed for it, or
+    a source's sha256; a version's record is its manifest, or for a source, follows from its sha256 and format.
+    Inside view(), the host's documents and the records are read once (per thread)."""
 
     def __init__(self, resolver: Resolver):
         self.resolver = resolver
-        self._local = threading.local()  # each thread's snapshot of the records, inside view()
+        self._local = threading.local()  # each thread's snapshot, inside view()
 
-    def record(self, version: VersionId) -> Record | None:
-        return self.resolver.record(version)
+    @contextmanager
+    def view(self) -> Generator[None]:
+        """A scope in which the host's documents and the records are read once."""
+        if getattr(self._local, "snapshot", None) is not None:  # nested: the outer view's snapshot stands
+            yield
+            return
+        self._local.snapshot = _Snapshot(self.resolver.documents())
+        self._local.records = None
+        try:
+            yield
+        finally:
+            self._local.snapshot = None
+            self._local.records = None
 
-    def blob(self, content_hash: str) -> bytes | None:
-        return self.resolver.blob(content_hash)
-
-    def versions(self) -> list[Version]:
-        return self.resolver.versions()
+    def _snapshot(self) -> _Snapshot:
+        snapshot = getattr(self._local, "snapshot", None)
+        return snapshot if snapshot is not None else _Snapshot(self.resolver.documents())
 
     def documents(self) -> list[DocumentRef]:
-        return self.resolver.documents()
+        return list(self._snapshot().refs.values())
 
     def document(self, name: str) -> DocumentRef | None:
-        return self.resolver.document(name)
+        return self._snapshot().refs.get(name)
+
+    def record(self, version: VersionId) -> Record | None:
+        data = self.resolver.manifest(version)
+        if data is not None:
+            return from_manifest(data, version)
+        source = self._snapshot().sources.get(version)
+        return None if source is None else source_record(source)
+
+    def blob(self, content_hash: str) -> bytes | None:
+        return self.resolver.read(content_hash)
+
+    def versions(self) -> list[Version]:
+        """Every version a document holds or held, as far as the host keeps a record of them."""
+        return [r.version for v in self._snapshot().held if (r := self.record(v)) is not None]
 
     def holding(self, version: VersionId) -> list[DocumentRef]:
         """The documents that hold version now or held it before, each with its head now."""
         return [d for d in self.documents() if version == d.head or version in (d.versions or ())]
 
-    @contextmanager
-    def view(self) -> Generator[None]:
-        """A scope in which reverse lookups read the records once."""
-        if getattr(self._local, "records", None) is not None:  # nested: the outer view's snapshot stands
-            yield
-            return
-        self._local.records = self._read_records()
-        try:
-            yield
-        finally:
-            self._local.records = None
-
     def _read_records(self) -> list[Record]:
-        return [r for v in self.versions() if (r := self.record(v.id)) is not None]
+        return [r for v in self._snapshot().held if (r := self.record(v)) is not None]
 
     def _records(self) -> list[Record]:
-        records = getattr(self._local, "records", None)
-        return records if records is not None else self._read_records()
+        if getattr(self._local, "snapshot", None) is None:
+            return self._read_records()
+        if self._local.records is None:
+            self._local.records = self._read_records()
+        return self._local.records
 
     def supported_by(self, version: VersionId) -> list[StoredCitation]:
         """Citations, from any version held here, with at least one support in version."""
@@ -195,3 +215,22 @@ class Reads:
                     if s.version != r.version.id:
                         found.setdefault((r.version.id, s.version, c.kind), set()).add(c.id)
         return [CitationEdge(a, b, kind, len(ids)) for (a, b, kind), ids in found.items()]
+
+
+class _Snapshot:
+    """The host's documents at one moment, as Bond reads them: by name, every version held, and the sources' content
+    by id."""
+
+    def __init__(self, documents: list[Document]):
+        self.refs: dict[str, DocumentRef] = {}
+        self.sources: dict[VersionId, Content] = {}
+        held: dict[VersionId, None] = {}
+        for d in documents:
+            states = [*(d.earlier or ()), d.head]
+            for c in states:
+                held.setdefault(c.id)
+                if c.version is None:
+                    self.sources.setdefault(c.id, c)
+            versions = None if d.earlier is None else tuple(c.id for c in d.earlier)
+            self.refs[d.name] = DocumentRef(d.name, d.head.id, d.title, versions)
+        self.held = list(held)

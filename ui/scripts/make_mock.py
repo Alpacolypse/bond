@@ -107,7 +107,6 @@ def main() -> int:
             versions.append({
                 "version": version.id, "content_hash": version.content_hash, "name": summary["name"],
                 "title": summary["title"], "documents": summary["documents"], "format": version.format.value,
-                "created_at": version.created_at,
                 "content": None if version.format is Format.PDF else bond.text(Ref(version.id, VersionLocator())),
                 # Each unit with its text as the server computes it, so the mock needn't parse every format.
                 "units": [{"locator": viewer.shown(bond, u), "text": bond.text(u)} for u in details.claim_units(bond, version.id)],

@@ -30,6 +30,7 @@ from .models import (
     BondError,
     Citation,
     CitationKind,
+    Content,
     CorruptVersion,
     Declarations,
     DocumentRef,
@@ -196,7 +197,7 @@ class Bond:
         whole = [Citation(CitationKind.SOURCE, VersionLocator(), [])]
         version = version_id(hash_bytes(data), fmt, whole)
         if self._record(version) is not None:  # stored already: only filing it is left, so skip parsing it again
-            return self._plan_filing(None, FilingChange(document, version, base, title))
+            return self._plan_filing(None, FilingChange(document, Content(hash_bytes(data), fmt), base, title))
         return self._plan_written(data, fmt, document, whole, base, STRICT, title)
 
     # --- reading versions -----------------------------------------------------
@@ -371,7 +372,7 @@ class Bond:
     ) -> list[Issue]:
         issues = _label_issues(document, title) + self._check(content, format, citations, policy, frozenset())
         version = version_id(hash_bytes(content), format, list(citations))
-        if conflict := filing_problem(self._source.document(document), document, base, version):
+        if conflict := filing_problem(self._head(document), document, base, version):
             issues.append(conflict.issue())
         return issues
 
@@ -384,13 +385,17 @@ class Bond:
         content_hash = hash_bytes(content)
         version = version_id(content_hash, format, list(citations))
         new = NewVersion(version, content_hash, format, content, list(citations))
-        return WritePlan(self.workspace.id, new, FilingChange(document, version, base, title),
+        return WritePlan(self.workspace.id, new, FilingChange(document, new.content, base, title),
                          tuple(self._superseded(citations)), _SEAL)
+
+    def _head(self, document: str) -> VersionId | None:
+        doc = self._source.document(document)
+        return None if doc is None else doc.head
 
     def _plan_filing(self, new: NewVersion | None, filing: FilingChange) -> WritePlan:
         """A plan that files a version stored already, checked for its label and filing."""
         issues = _label_issues(filing.document, filing.title)
-        conflict = filing_problem(self._source.document(filing.document), filing.document, filing.base, filing.version)
+        conflict = filing_problem(self._head(filing.document), filing.document, filing.base, filing.version)
         if conflict:
             issues.append(conflict.issue())
         if issues:
@@ -507,7 +512,12 @@ class Bond:
         if not title.strip():
             raise ValueError("a document's title must be a non-empty string")
         head = self.document(name).head
-        self.commit(self._plan_filing(None, FilingChange(name, head, head, title)))
+        record = self._record(head)
+        if record is None:
+            raise UnknownVersion(head)
+        content = Content(record.version.content_hash, record.version.format,
+                          None if record.version.id == record.version.content_hash else head)
+        self.commit(self._plan_filing(None, FilingChange(name, content, head, title)))
         return self.document(name)
 
     def documents(self) -> list[DocumentRef]:

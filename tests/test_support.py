@@ -36,6 +36,12 @@ def source(bond, text="source"):
     return Ref(bond.ingest(text, text.encode()).version, TextLocator(0, len(text)))
 
 
+def declared_source(bond, text: str) -> Ref:
+    """A version Bond wrote whose one citation declares its text a source: unlike a source a host holds (known by its
+    sha256 alone), it has a manifest that rests_on can rewrite."""
+    return Ref(write(bond, text, text, [Citation(K.SOURCE, TextLocator(0, len(text)), [])]), TextLocator(0, len(text)))
+
+
 def rests_on(bond: Bond, citing: Ref, *cited: Ref) -> None:
     """Rewrite the records of citing's version, whose one citation is a source, so that it is a paraphrase resting on
     cited: what no write can store, since a version's id commits to what it rests on, but another code path writing
@@ -230,7 +236,7 @@ def test_pdf_coverage_is_geometric_and_never_vacuously_supported(bond):
 
 
 def test_cycle_does_not_loop_or_pass_and_invalid_ancestor_is_diagnosed(bond):
-    base = source(bond)
+    base = declared_source(bond, "source")
     top = derived(bond, "top", [base])
     rests_on(bond, base, top)  # base now rests on top, which rests on base
     r = bond.check_support(top)
@@ -287,7 +293,7 @@ def test_a_chain_deeper_than_the_stack_can_be_written(bond):
 
 
 def test_unknown_propagates_through_a_cycle_without_hiding_other_regions(bond):
-    a, b = source(bond, "a"), source(bond, "b")
+    a, b = declared_source(bond, "a"), declared_source(bond, "b")
     missing = Ref(VersionId("f" * 64), TextLocator(0, 1))
     rests_on(bond, a, b)
     rests_on(bond, b, a, missing)

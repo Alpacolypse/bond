@@ -73,7 +73,7 @@ A version is its bytes, format and citations together: the same bytes with diffe
 
 ## Identity and verify
 
-A citation's id is the sha256 of the canonical JSON of its kind, claim, supports (as a set) and producer. A version's id is the sha256 of the canonical JSON of its bytes' hash, its format and the sorted ids of its citations, so neither depends on the order citations are listed in, and a version's citations can never change. Supports into the version itself are hashed as `"self"` and stored under the new id.
+A source (a version whose only citation declares it a source throughout) is identified by the sha256 of its bytes, which its host already knows it by. A citation's id is the sha256 of the canonical JSON of its kind, claim, supports (as a set) and producer. Any other version's id, one Bond wrote, is the sha256 of the canonical JSON of its bytes' hash, its format and the sorted ids of its citations, so neither depends on the order citations are listed in, and a version's citations can never change. Supports into the version itself are hashed as `"self"` and stored under the new id.
 
 An id hashes the ids it cites, so ids form a Merkle DAG: one expected id (recorded with an artifact, say) anchors identity checks throughout its available provenance chain. `verify` recomputes the blob hashes and ids from a version down, and runs the write checks again on each version as it was written, under the policy supplied to verification now. Hashes show nothing changed since it was stored; the checks show it met the rules, whatever code path stored it. The historical writing policy is not stored. Document names, histories and timestamps are filing, not provenance, and aren't covered: the same evidence hashes the same wherever it is filed.
 
@@ -117,7 +117,7 @@ Bond reserves `SupportStatus` for its documented structural check. Application j
 
 What everything relies on, and what any change has to keep:
 
-1. Versions are immutable and identified by a hash of their bytes, format and citations, with cited versions by id. A version's citations are set once, when it is written.
+1. Versions are immutable. A source is identified by the hash of its bytes; any other version by a hash of its bytes, format and citations, with cited versions by id. A version's citations are set once, when it is written.
 2. A version's id is global: computed from its content and citations alone, never from where it is stored, so the same version has the same id in every workspace.
 3. One canonical locator per format, always travelling with its version. Text offsets are code points over unmodified UTF-8; JSON values are addressed by position, never by key.
 4. A host keeps bytes, manifests and filing; Bond stores nothing, and computes all structure on demand with parsers.

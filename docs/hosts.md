@@ -4,7 +4,7 @@ Bond is an engine. It checks writes, searches, traces and verifies. It doesn't n
 
 | The host gives | What it is | Required |
 |---|---|---|
-| a `Resolver` | one workspace's versions and documents, as the caller may read them | yes |
+| a `Resolver` | one workspace's documents, as the caller may read them: three lookups | yes |
 | `keep` | how the host keeps a write Bond accepted: its bytes and its [manifest](#the-manifest) | to write |
 
 ```python
@@ -15,33 +15,32 @@ bond = Bond(resolver, workspace, keep=keep)                       # the engine o
 
 Everything else, from `search` and `trace` to the agent tools and the viewer, works the same on every host. The protocols are in `bond.host`, and the [folder host](#the-folder-host) is the one Bond ships.
 
-What Bond writes for a host is small. Sources need nothing from Bond: a version whose only citation declares it a source is named by its bytes and format alone, so a host keeps just the bytes. Bond creates data only for documents it produced (agents' outputs and transcriptions): each one's bytes and its manifest. That manifest is the one piece of data no system of record had before, and it lives in the host's store, beside the output.
+A host never computes a Bond id. Content people put in the system of record (a **source**) is known by the sha256 of its bytes, which a host already has or computes on upload. Content Bond wrote (agents' outputs, transcriptions) has a Bond id, which `keep` hands the host along with the bytes and a manifest to store. That manifest is the one piece of data no system of record had before, and it lives in the host's store, beside the output.
 
 ## The Resolver
 
-`bond.host.Resolver` is five methods:
+`bond.host.Resolver` is three lookups:
 
 | Method | Gives |
 |---|---|
-| `record(version)` | a version and its citations, and when the host kept it: `from_manifest(manifest, created_at)` or, for a source, `source_record(bytes, format, created_at)` |
-| `blob(content_hash)` | a version's bytes, by sha256 |
-| `versions()` | every version in the workspace |
-| `documents()`, `document(name)` | the workspace's documents, as `DocumentRef`s |
+| `documents()` | every document, as a `Document` (below) |
+| `read(sha256)` | bytes by their sha256, or `None` if the host no longer has them |
+| `manifest(version)` | the manifest `keep` stored for a version Bond wrote, or `None` (a source has none) |
 
-That is all Bond requires to read. What `versions` and `documents` leave out can't be found or cited, so they are the host's access control. Bond works out everything else from them, such as which citations rest on a version and the viewer's graph, by reading every record once per query: fine for one case's documents.
+That is all Bond requires to read. What `documents` leaves out can't be found or cited, so it is the host's access control. Bond works out everything else: each version's id and record, histories, which citations rest on a version, the viewer's graph. Bond checks every byte it reads against its sha256, so a host that returns the wrong bytes is caught, never trusted.
 
-A `DocumentRef` is the host's name for a version:
+A `Document` is the host's name for its content:
 
 | Field | Holds |
 |---|---|
 | `name` | how agents and code address it, unique in the workspace (`"policies/ip112.md"`) |
-| `head` | the Bond version id of its current content: the version `keep` filed, or for a source, `source_record(...).version.id` |
+| `head` | its content now, as `Content(sha256, format, version=None)` |
 | `title` | optional, for people to read it by |
-| `versions` | the versions it held before its head, oldest first; `None` if the host keeps no such record |
+| `earlier` | the content it held before, oldest first; `None` if the host keeps no such record |
 
-Without `versions`, a document holds only its head, and the one thing lost is the warning that cited evidence was superseded once no head holds it.
+`Content` is what the host already knows: the sha256 of the bytes, their format (`markdown`, `json`, `csv`, `tsv`, `pdf`), and for content Bond wrote, the version id `keep` handed it (`plan.filing.content` is exactly this, ready to file). A source's id is its sha256; content Bond wrote is known by its version id. Without `earlier`, a document holds only its head, and the one thing lost is the warning that cited evidence was superseded once no document holds it.
 
-**Durability is the host's.** A version the resolver gives should stay readable by its id: citations point at versions, so a cited version that disappears leaves what rests on it unverifiable. Bond never keeps a copy to prevent that; it reports it (`verify` says `blob_missing`, a support check says `unknown`). Bond is never a second copy of the system of record. In practice:
+**Durability is the host's.** Cited content should stay readable: citations point at versions, so content that disappears leaves what rests on it unverifiable. Bond never keeps a copy to prevent that; it reports it (`verify` says `blob_missing`, a support check says `unknown`). Bond is never a second copy of the system of record. In practice:
 
 - **A host that keeps versions** (S3 versioning, git, a document store's revisions) stays verifiable: every version anything cites can be read.
 - **A plain folder** ([the folder host](#the-folder-host)) keeps current documents verifiable; what cites an edited or deleted one becomes unverifiable.
@@ -49,9 +48,9 @@ Without `versions`, a document holds only its head, and the one thing lost is th
 
 ## keep
 
-`keep(plan)` stores `plan.new`, if there is one (its `data`, and `manifest(plan.new)`), files `plan.filing` (its `version` becomes the document's head, from `base`) and returns whether the document advanced. It is the one seam between Bond and a host's storage, and its rule is short:
+`keep(plan)` stores `plan.new`, if there is one: its `data` (by `plan.new.content_hash`) and its `manifest` (by `plan.new.id`; `None` for a source, which needs none). It files `plan.filing`: `plan.filing.content` becomes the document's head, from `plan.filing.base`, with `plan.filing.title` if given. It returns whether the document advanced. It is the one seam between Bond and a host's storage, and its rule is short:
 
-- **Compare-and-set on the head, as the host knows it.** `keep` files the version only if the document's head is `plan.filing.base`; otherwise it raises `WriteError` with `stale_base` (`bond.host.filing_problem` says exactly when). "As the host knows it" includes writes the host has accepted but not yet applied.
+- **Compare-and-set on the head, as the host knows it.** `keep` files the content only if the id of the document's head (`head.version`, or for a source its sha256) is `plan.filing.base`; otherwise it raises `WriteError` with `stale_base` (`bond.host.filing_problem` says exactly when). "As the host knows it" includes writes the host has accepted but not yet applied.
 - **Read your writes.** Once `keep` returns, the same caller's resolver shows what was kept.
 - Keeping a plan twice is harmless.
 
@@ -65,7 +64,7 @@ Transcribers are the host's: a deployment runs a producer (Reducto, OCR) and rec
 
 ## The manifest
 
-A manifest is a version's record without its content: canonical JSON (sorted keys, no spaces, UTF-8), as `bond.host.manifest` writes it and `bond.host.from_manifest` reads it.
+A manifest is a version's record without its content: canonical JSON (sorted keys, no spaces, UTF-8), as `bond.manifest` writes and reads it (`NewVersion.manifest` is the bytes to store).
 
 ```json
 {"bond_manifest":1,"citations":[{"claim":{"end":49,"start":0,"type":"text"},"id":"5c0f…","kind":"quote",
@@ -81,16 +80,29 @@ A manifest is a version's record without its content: canonical JSON (sorted key
 | `format` | `markdown`, `json`, `csv`, `tsv` or `pdf` |
 | `citations` | each citation once, in id order: its `id`, `kind`, `claim` (a [locator](concepts.md#locators) in this version), `producer` (a registered producer's id, or null) and `supports`, as `[version, locator]` pairs |
 
-A support inside the version itself names the version's own id. A manifest depends on its version alone: keeping one version twice gives the same bytes, so a step re-run by a host gives the same content-addressed reference. When a version was kept is the host's to say (`from_manifest(data, created_at)`), and so is anything else a host wants to record beside it.
+A support inside the version itself names the version's own id; a support in a source names its sha256. A manifest depends on its version alone: keeping one version twice gives the same bytes, so a step re-run by a host gives the same content-addressed reference. When a version was kept, and anything else a host wants to record beside it, is the host's.
 
-**Ids.** Anyone can recompute both kinds of id from a manifest and the bytes, with no Bond state:
+**Recomputing ids.** Anyone can recompute every id from the manifests and the bytes, with no Bond state:
 
+- A source's id is the sha256 of its bytes.
 - A citation's id is the sha256 of `"bond.citation.v2\n"` followed by the canonical JSON of `{"claim", "kind", "producer", "supports"}`. In `supports`, the version's own id is replaced by `"self"`, and the pairs are sorted by their canonical JSON.
-- A version's id is the sha256 of `"bond.version.v2\n"` followed by the canonical JSON of `{"citations": sorted citation ids, "content": content_hash, "format": format}`.
+- A version Bond wrote has the id sha256 of `"bond.version.v2\n"` followed by the canonical JSON of `{"citations": sorted citation ids, "content": content_hash, "format": format}`. (A version whose only citation declares it a source throughout is a source: its id is its sha256.)
 
 Supports name other versions by id, so ids form a Merkle DAG: an output's id commits to everything beneath it. `verify` recomputes all of it from what the resolver returns and runs the write checks again. A manifest copied, edited or moved to the wrong key is caught, not trusted.
 
-A manifest holds no content: hashes, enums, positional locators and producer ids, never text from a document (`tests/test_private_data_stays_out_of_records.py` checks this against adversarial documents). A host can keep it beside the output, as object metadata, a sidecar file or a database row, or embed it in an export envelope.
+A manifest holds no content: hashes, enums, positional locators and producer ids, never text from a document (`tests/test_private_data_stays_out_of_records.py` checks this against adversarial documents). A host keeps it beside the output as a sidecar file, an object or a database row, or embeds it in an export envelope. Object metadata is usually too small: S3 caps user metadata near 2 KB, and a summary with dozens of citations has a manifest of tens of KB.
+
+## Ids
+
+A host never has to use Bond's ids as its own keys, or compute one.
+
+- **Sources are their sha256.** Most platforms compute a checksum on upload (S3's SHA-256 checksum, Drive's `sha256Checksum`); otherwise the host hashes the bytes once, when they arrive. It is plain sha256 of the raw bytes, nothing Bond-specific. git's own object ids are SHA-1 over a header and the content, so a git-backed host computes a sha256 too.
+- **Bond ids are values the host stores, not keys it must adopt.** Where a store assigns its own ids (SharePoint and Drive items, auto-increment rows, UUIDs), the host keeps the Bond id as an attribute (a column, a custom property, a sidecar's name) and looks manifests up by it. Every store can do that with an indexed field or a small side table.
+- **Ids are deterministic.** Writing the same version again gives the same id, so `keep` treats "already there" as success, not a duplicate-key error. The same version filed under two names is one id: the host stores its manifest once, or twice identically.
+- **Ids carry no time or order.** A host that wants time-sortable keys (ULIDs, timestamps) adds its own; Bond's ids are for identity only.
+- **The id is known only once Bond has planned the write.** A host whose workflow allocates its own id first attaches the Bond id when `keep` runs.
+- **The hashing is versioned.** Bond ids are tagged (`bond.version.v2`); a new scheme would be a new tag, read beside the old, so no stored id ever changes meaning.
+- **A hash of a tiny private document can be guessed.** If a source is a lone name or date, someone with its hash could find it by hashing candidates. That holds for any content hash; whole documents are rarely that short.
 
 **Changing the manifest.** Hosts keep manifests for as long as they keep documents, so the format changes only in these ways:
 
