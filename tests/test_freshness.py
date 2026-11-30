@@ -119,12 +119,12 @@ def test_reading_a_pdf_whose_transcriptions_are_of_an_earlier_version_says_so(bo
 
 
 def test_a_transcription_cites_the_version_its_producer_read_though_the_source_moved_meanwhile(bond):
-    from bond.importers import text_layer, write_next
+    from bond.importers import text_layer
 
     v1 = bond.ingest("fax", (FIXTURES / "fax_case_001.pdf").read_bytes(), format=Format.PDF).version
     output, cited = text_layer.transcribe(bond.blob(v1), v1)  # the producer reads v1
     bond.ingest("fax", (FIXTURES / "fax_case_002.pdf").read_bytes(), format=Format.PDF, base=v1)  # meanwhile
-    t = write_next(bond, "fax.pypdf", output, Format.JSON, cited).version
+    t = bond.write_document("fax.pypdf", output, cited, format=Format.JSON).version
     assert {s.version for c in bond.citations(t) for s in c.supports} == {v1}
     assert [x.version for x in bond.transcriptions_of(v1)] == [t]
 

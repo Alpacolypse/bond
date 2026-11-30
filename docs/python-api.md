@@ -136,20 +136,19 @@ A transcription is written like any other document: with `write_document`, under
 | `reducto` | `reducto.citations(parse, version)` | no: write the parse Reducto returned | Reducto's JSON parse: each block's `content` is a transcription of the block's box, `type` a classification of it, and `confidence` an assessment resting on the content |
 
 ```python
-from bond.importers import reducto, text_layer, write_next
+from bond.importers import reducto, text_layer
 
 pdf = bond.document("fax.pdf").head
-output, cited = text_layer.transcribe(bond.blob(pdf), pdf)                            # Bond reads the text layer
-write_next(bond, "fax.pdf.pypdf", output, Format.JSON, cited)
-write_next(bond, "fax.pdf.reducto", parse, Format.JSON, reducto.citations(parse, pdf))  # a parse Reducto returned
+output, cited = text_layer.transcribe(bond.blob(pdf), pdf)                          # Bond reads the text layer
+bond.write_document("fax.pdf.pypdf", output, cited, format=Format.JSON)
+bond.write_document("fax.pdf.reducto", parse, reducto.citations(parse, pdf), format=Format.JSON)  # Reducto's parse
 ```
 
 | Function | Does |
 |---|---|
-| `write_next(bond, document, output, format, citations)` | Write a producer's output as `document`'s next version, creating it if there is none: the same output for the same source changes nothing, and a new run or a new version of the source advances it. |
-| `reducto.import_reducto(bond, pdf, parse, name)` | Ingest a PDF as `name` and write its Reducto parse as `name.reducto`, for a PDF not added yet. |
+| `reducto.import_reducto(bond, pdf, parse, name)` | Ingest a PDF as `name` and write its Reducto parse as `name.reducto`, for a PDF not added yet; importing again writes the next version of either document whose content changed. |
 
-A function raises `OutputError` for output it can't read as its producer's, before anything is written; the write checks that every region cited exists in the source. A new producer is a new function, in the host or here: nothing needs registering. The citations name the version the producer read, so a transcription that finishes just as its source moves on is evidence of the older version, and says so.
+A function raises `OutputError` for output it can't read as its producer's, before anything is written; the write checks that every region cited exists in the source. Writing a transcription's next version is like writing any document's: pass the head you read as `base`, and a write from an older one is refused (`stale_base`). A new producer is a new function, in the host or here: nothing needs registering. The citations name the version the producer read, so a transcription that finishes just as its source moves on is evidence of the older version, and says so.
 
 What a transcription transcribes is read from its citations, never from its name: `bond.transcriptions_of(version)` lists the versions with `transcription` citations into it, each with the documents it is filed in and those it is the head of now (`current`). Reading a PDF whose current version has no transcription names those of its earlier versions, and that they may not match it.
 

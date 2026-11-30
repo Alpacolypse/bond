@@ -158,8 +158,10 @@ def json_doc(text: str) -> JsonDoc:
 def transcribe(bond: Bond, document: str) -> WriteResult:
     """Read the PDF document holds with pypdf, and write its text as `<document>.pypdf`: what a host does with a
     producer's output, here the one Bond runs."""
-    from bond.importers import text_layer, write_next
+    from bond.importers import text_layer
 
     pdf = bond.document(document).head
     output, cited = text_layer.transcribe(bond.blob(pdf), pdf)
-    return write_next(bond, f"{document}.pypdf", output, Format.JSON, cited)
+    name = f"{document}.pypdf"
+    existing = bond.find(name)  # this helper is the only writer of its transcriptions
+    return bond.write_document(name, output, cited, format=Format.JSON, base=existing.head if existing else None)

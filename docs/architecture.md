@@ -36,7 +36,7 @@ src/bond/
   workspaces.py   the Workspaces protocol: what a deployment offers an API, and Fixed
   sources.py      adding files to a workspace as sources (bond add, the app view)
   importers/      producers' outputs, cited: a function per producer from its output to citations of the source it
-                  read (a PDF's text layer, run by Bond with pypdf; Reducto's parse), and write_next
+                  read (a PDF's text layer, run by Bond with pypdf; Reducto's parse)
   authoring/      read and write as text with inline citations: codecs, markup, handles and the tools
   mcp/            the API for agents: the authoring tools over MCP (server), and the document in the chat
                   (view: the app view, show, adding sources), over any Workspaces

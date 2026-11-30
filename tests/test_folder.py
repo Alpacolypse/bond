@@ -16,7 +16,7 @@ from bond.authoring import Edit, ToolError, Tools
 from bond.details import citation_counts, citation_edges
 from bond.folder import Folder
 from bond.ids import hash_bytes
-from bond.importers import reducto, write_next
+from bond.importers import reducto
 from bond.manifest import from_manifest, manifest
 from bond.models import IssueCode, SupportStatus
 from conftest import FIXTURES, local, refused, written
@@ -33,7 +33,7 @@ def scenario(bond: Bond, policy_name: str = "policy", fax_name: str = "fax") -> 
     tools = Tools(bond)
     bond.ingest(policy_name, POLICY)
     pdf = bond.ingest(fax_name, FAX, format=Format.PDF).version
-    write_next(bond, f"{fax_name}.reducto", PARSE, Format.JSON, reducto.citations(PARSE, pdf))
+    bond.write_document(f"{fax_name}.reducto", PARSE, reducto.citations(PARSE, pdf), format=Format.JSON)
     policy, fax = bond.document(policy_name).head, bond.document(fax_name).head
 
     hits = tools.search("written notice to the landlord", document=policy_name)

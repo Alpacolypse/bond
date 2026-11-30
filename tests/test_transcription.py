@@ -2,7 +2,7 @@
 part was read.
 
 A producer's output is written with bond.write_document and the citations its function gives: the same write an
-agent's draft goes through. Bond runs only the PDF's own text layer (pypdf); another producer's output, Reducto's
+agent's draft goes through, with the base the writer read. Bond runs only the PDF's own text layer (pypdf); another producer's output, Reducto's
 say, is written as it was returned. What a writer may claim is its policy's to say: an agent can't write a
 transcription, since a claim resting on a region of a page is declared, never checked.
 """
@@ -28,7 +28,7 @@ from bond import (
     WriteError,
 )
 from bond.authoring import Tools
-from bond.importers import OutputError, reducto, text_layer, write_next
+from bond.importers import OutputError, reducto, text_layer
 from bond.importers.reducto import import_reducto
 from bond.models import SupportStatus, VersionId
 from conftest import FIXTURES, local, refused, transcribe, written
@@ -94,13 +94,13 @@ def test_output_that_isnt_the_producers_is_refused_and_nothing_is_written(bond: 
         reducto.citations(b"[]", pdf)
     nine = json.dumps({"transcriber": "pypdf", "pages": [{"page": 9, "text": "x"}]}).encode()
     with pytest.raises(WriteError, match="page 8 does not exist"):  # the PDF has 2: the write's own checks
-        write_next(bond, "fax.pypdf", nine, Format.JSON, text_layer.citations(nine, pdf))
+        bond.write_document("fax.pypdf", nine, text_layer.citations(nine, pdf), format=Format.JSON)
     assert [d.name for d in bond.documents()] == ["fax"]
 
 
 def test_a_vendors_output_is_written_as_returned_and_is_the_same_however_it_came_in(bond: Bond, tmp_path):
     pdf = bond.ingest("fax_case_001", FAX, format=Format.PDF).version
-    written_here = write_next(bond, "fax_case_001.reducto", PARSE, Format.JSON, reducto.citations(PARSE, pdf))
+    written_here = bond.write_document("fax_case_001.reducto", PARSE, reducto.citations(PARSE, pdf), format=Format.JSON)
     assert bond.blob(written_here.version) == PARSE  # byte-for-byte
     imported = import_reducto(local(tmp_path / "other"), FAX, PARSE, "fax_case_001")
     assert imported.parse.version == written_here.version  # the same version, written here or imported
@@ -120,13 +120,13 @@ def lines(text: str, pdf: VersionId) -> list[Citation]:
 def test_any_producer_is_a_function_from_its_output_to_citations(bond: Bond):
     pdf = bond.ingest("fax", FAX, format=Format.PDF).version
     text = "Cover sheet, to the intake unit.\nIntake note: ceiling leak.\n"
-    result = write_next(bond, "fax.acme", text.encode(), Format.MARKDOWN, lines(text, pdf))
+    result = bond.write_document("fax.acme", text.encode(), lines(text, pdf), format=Format.MARKDOWN)
     assert bond.verify(result.version) == []  # nothing to register: Bond knows no producer by name
     [hit] = Tools(bond).search("ceiling leak", document="fax.acme")
     assert hit.support is SupportStatus.SUPPORTED and hit.where.startswith("page 2")
     three = "one\ntwo\nthree\n"
     with pytest.raises(WriteError, match="page 2 does not exist"):  # the PDF has 2 pages, from 0
-        write_next(bond, "fax.acme", three.encode(), Format.MARKDOWN, lines(three, pdf))
+        bond.write_document("fax.acme", three.encode(), lines(three, pdf), format=Format.MARKDOWN, base=result.version)
     assert bond.history("fax.acme") == [result.version]
 
 

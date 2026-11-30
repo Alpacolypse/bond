@@ -1,8 +1,8 @@
 """Reducto's parse of a PDF, cited as its transcription (bond.importers).
 
 Bond doesn't call Reducto: whoever runs it (a deployment, an ingestion pipeline) records its parse with
-bond.importers.write_next(bond, name, parse, Format.JSON, citations(parse, pdf)), or import_reducto(...) for a
-PDF not added yet. The
+bond.write_document(name, parse, citations(parse, pdf), format=Format.JSON, base=...), or import_reducto(...)
+for a PDF not added yet. The
 parse is stored unchanged and cited without converting any vendor value:
 
 - a block's content is a TRANSCRIPTION of its region on the page;
@@ -30,7 +30,7 @@ from ..jsonvalue import JsonValue
 from ..locators import JsonLocator, PdfLocator
 from ..models import Citation, CitationKind, Format, Ref, SelfRef, VersionId, WriteResult
 from ..parsers import JsonDoc, Malformed
-from . import OutputError, write_next
+from . import OutputError
 
 NAME = "reducto"  # import_reducto writes a parse as "<document>.reducto"
 
@@ -66,8 +66,10 @@ def import_reducto(bond: Bond, pdf: bytes, parse: bytes, name: str) -> ImportRes
     if isinstance(cited_before, Malformed):
         raise OutputError(f"not a Reducto parse: {cited_before.reason}")
     pdf_result = bond.ingest(name, pdf, format=Format.PDF, base=_head(bond, name))
-    return ImportResult(pdf_result, write_next(bond, f"{name}.{NAME}", parse, Format.JSON,
-                                               citations(parse, pdf_result.version)))
+    parse_name = f"{name}.{NAME}"
+    parse_result = bond.write_document(parse_name, parse, citations(parse, pdf_result.version), format=Format.JSON,
+                                       base=_head(bond, parse_name))
+    return ImportResult(pdf_result, parse_result)
 
 
 def _head(bond: Bond, name: str) -> VersionId | None:

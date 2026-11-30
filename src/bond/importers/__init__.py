@@ -14,20 +14,11 @@ read a PDF's own text layer, which needs nothing but the PDF.
 
 from __future__ import annotations
 
-from ..api import Bond
-from ..models import BondError, Citation, Format, WriteResult
+from ..models import BondError
 
 
 class OutputError(BondError):
     """A producer's output can't be read or cited as that producer's; nothing was written."""
 
 
-def write_next(bond: Bond, document: str, output: bytes, format: Format, citations: list[Citation]) -> WriteResult:
-    """Write a producer's output as document's next version (creating it if there is none): the same output for the
-    same source changes nothing, and a new run or a new version of the source advances it."""
-    existing = bond.find(document)
-    return bond.write_document(document, output, citations, format=format,
-                               base=existing.head if existing else None)
-
-
-__all__ = ["OutputError", "write_next"]
+__all__ = ["OutputError"]

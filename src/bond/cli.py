@@ -196,7 +196,7 @@ def run_add(args: argparse.Namespace) -> int:
 
 def run_transcribe(args: argparse.Namespace) -> int:
     """bond transcribe: a PDF's text, read here from its own text layer, or written from a Reducto parse of it."""
-    from .importers import reducto, text_layer, write_next
+    from .importers import reducto, text_layer
 
     try:
         if args.producer not in (None, text_layer.PRODUCER, reducto.NAME):
@@ -228,7 +228,9 @@ def run_transcribe(args: argparse.Namespace) -> int:
             producer = text_layer.PRODUCER
             output, cited = text_layer.transcribe(source, version)
         name = f"{args.document}.{producer}"
-        result = write_next(bond, name, output, Format.JSON, cited)
+        existing = bond.find(name)  # bond transcribe is the only writer of its output documents
+        result = bond.write_document(name, output, cited, format=Format.JSON,
+                                     base=existing.head if existing else None)
         print(f"transcribed {args.document!r} as {name!r}" if result.advanced else
               f"{name!r} already is this transcription; nothing written")
         return 0
