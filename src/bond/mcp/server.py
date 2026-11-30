@@ -86,7 +86,8 @@ claim on it, as from="#id" rests on another tag given id="id". Tags nest but nev
 - Every word needs a tag, headings and list items included; punctuation and Markdown syntax don't.
 
 JSON drafts wrap a value cited whole: {"$bond": {"cite": {"kind": "quote", "from": "HANDLE"}}, "value": ...}; \
-part of a string is tagged as above, with single-quoted attributes. CSV and TSV drafts are the table, with \
+part of a string is tagged as above, with single-quoted attributes. A JSON number or boolean is found and \
+cited only whole: search for all of it, as the document writes it (7.20, true). CSV and TSV drafts are the table, with \
 tags in its cells: a wrapping tag cites part of a cell, a self-closing tag cites its cell, or with on='row' \
 or on='column' its row or column.
 

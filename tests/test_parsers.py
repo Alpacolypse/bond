@@ -3,7 +3,7 @@ import pytest
 from bond import Format, JsonLocator, Locator, PdfLocator, TextLocator, VersionLocator
 from bond.formats import FORMATS, from_suffix, parse, sniff, spec
 from bond.locators import LocatorError
-from bond.parsers import MAX_JSON_DEPTH, JsonDoc, LineContext, Malformed, MarkdownDoc, ParsedDoc, load_json
+from bond.parsers import MAX_JSON_DEPTH, JsonDoc, KeysContext, LineContext, Malformed, MarkdownDoc, ParsedDoc, load_json
 from conftest import FIXTURES, json_doc
 
 
@@ -148,6 +148,33 @@ def test_json_locators_are_positions_and_translate_to_and_from_pointers():
 def test_json_search_ignores_escapes():
     [m] = json_doc('{"q": "say \\"hi\\" now"}').search('"hi"')
     assert m.locator == JsonLocator((0,), (4, 8))
+
+
+def test_json_search_finds_whole_numbers_and_booleans():
+    doc = json_doc('{"a1c": 7.20, "n": 12, "diabetic": true, "on": false, "x": null, "note": "A1c 7.2"}')
+
+    def found(phrase: str) -> list[Locator]:
+        return [m.locator for m in doc.search(phrase)]
+
+    assert found("7.20") == [JsonLocator((0,))]  # the number whole, as the file writes it
+    assert doc.text(JsonLocator((0,))) == "7.20"
+    assert found("7.2") == [JsonLocator((5,), (4, 7))]  # only in the string: the same number written otherwise
+    assert found("12") == [JsonLocator((1,))] and found("12.0") == []
+    assert found("TRUE") == [JsonLocator((2,))] and found("false") == [JsonLocator((3,))]
+    assert all(isinstance(at, JsonLocator) and at.span for p in ["7", "1", "1 2"] for at in found(p))  # indivisible
+    assert found("null") == []  # null is nothing to cite
+    [m] = doc.search("true")
+    assert (m.snippet, m.context) == ("true", KeysContext(()))
+
+
+def test_json_numbers_keep_how_they_were_written():
+    from bond.authoring.jsonmarkup import canonical
+
+    written = '{"a": 7.20, "b": 1e3, "c": -0, "d": [1.50]}'
+    doc = json_doc(written)
+    assert [doc.text(JsonLocator((i,))) for i in range(3)] == ["7.20", "1e3", "-0"]
+    assert doc.value == {"a": 7.2, "b": 1000.0, "c": 0, "d": [1.5]}  # the same numbers
+    assert canonical(doc.value) == '{\n  "a": 7.20,\n  "b": 1e3,\n  "c": -0,\n  "d": [\n    1.50\n  ]\n}\n'
 
 
 def test_pdf_page_validation():

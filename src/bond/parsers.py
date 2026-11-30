@@ -24,7 +24,7 @@ from typing import Protocol
 
 from markdown_it import MarkdownIt
 
-from .jsonvalue import JsonObject, JsonValue
+from .jsonvalue import Float, Int, JsonObject, JsonValue, literal
 from .locators import (
     RANGED,
     CsvLocator,
@@ -493,9 +493,12 @@ def _reject_constant(name: str) -> None:
 
 
 def load_json(text: str) -> JsonValue | Malformed:
-    """Strict JSON: no key twice in one object, no NaN or Infinity, and nested at most MAX_JSON_DEPTH deep."""
+    """Strict JSON: no key twice in one object, no NaN or Infinity, and nested at most MAX_JSON_DEPTH deep.
+
+    Numbers keep how they were written (jsonvalue.Float, Int)."""
     try:
-        value: JsonValue = json.loads(text, object_pairs_hook=_no_duplicate_keys, parse_constant=_reject_constant)
+        value: JsonValue = json.loads(text, object_pairs_hook=_no_duplicate_keys, parse_constant=_reject_constant,
+                                      parse_float=Float, parse_int=Int)
     except json.JSONDecodeError as e:
         return Malformed(f"{e.msg} at line {e.lineno}, column {e.colno}")
     except _Rejected as e:
@@ -619,7 +622,7 @@ class JsonDoc:
             return v if locator.span is None else v[locator.span[0] : locator.span[1]]
         if v is MISSING or v is None or isinstance(v, (dict, list)):
             return None
-        return json.dumps(v)
+        return literal(v)
 
     def claims(self) -> list[Locator]:
         return [JsonLocator(path) for path, v in self._leaves() if v is not None and v != ""]
@@ -669,11 +672,17 @@ class JsonDoc:
     def search(self, pattern: str) -> list[Match]:
         out: list[Match] = []
         for path, v in self._leaves():
-            if not isinstance(v, str):
+            if v is None:
                 continue
             keys = KeysContext(self._by_path[path][1][:-1])
-            out += [Match(JsonLocator(path, (s, e)), _snippet(v, s, e), keys) for s, e in _literal_matches(pattern, v)]
+            if isinstance(v, str):
+                out += [Match(JsonLocator(path, (s, e)), _snippet(v, s, e), keys)
+                        for s, e in _literal_matches(pattern, v)]
+            elif _literal_matches(pattern, text := literal(v)) == [(0, len(text))]:
+                # A number or boolean is indivisible: the phrase must be all of it, as the document writes it.
+                out.append(Match(JsonLocator(path), text, keys))
         return out
+
 
 
 # --- CSV ---------------------------------------------------------------------

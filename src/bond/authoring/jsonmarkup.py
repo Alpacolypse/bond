@@ -22,7 +22,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Mapping, Sequence
 
-from ..jsonvalue import JsonObject, JsonValue
+from ..jsonvalue import JsonObject, JsonValue, literal
 from ..locators import JsonLocator, Locator, Span, format_pointer
 from ..models import Citation, CitationKind, Ref
 from ..parsers import Malformed, load_json
@@ -44,8 +44,20 @@ Site = tuple[Path, Span | None]  # a value, or a span of a string value
 
 
 def canonical(value: JsonValue) -> str:
-    """The one layout JSON content is stored in: two-space indent, non-ASCII as is, a trailing newline."""
-    return json.dumps(value, indent=2, ensure_ascii=False) + "\n"
+    """The one layout JSON content is stored in: json.dumps's with a two-space indent, non-ASCII as is and a
+    trailing newline, but each number as it was written (see jsonvalue.literal), so 7.20 stays 7.20."""
+
+    def lay(v: JsonValue, indent: str) -> str:
+        inner = indent + "  "
+        if isinstance(v, Mapping):
+            items = [f"{inner}{json.dumps(k, ensure_ascii=False)}: {lay(c, inner)}" for k, c in v.items()]
+            return "{\n" + ",\n".join(items) + f"\n{indent}}}" if items else "{}"
+        if isinstance(v, Sequence) and not isinstance(v, str):
+            items = [inner + lay(c, inner) for c in v]
+            return "[\n" + ",\n".join(items) + f"\n{indent}]" if items else "[]"
+        return literal(v)
+
+    return lay(value, "") + "\n"
 
 
 def _where(path: Path) -> str:
