@@ -12,6 +12,7 @@ from bond import (
     details,
 )
 from case_001 import SUMMARY, build_citations, claim_locator
+from conftest import folder
 
 
 @pytest.fixture
@@ -76,6 +77,6 @@ def test_cited_by_transcribed_text_finds_its_assessment(bond, case):
 
 
 def test_a_small_parsed_cache_still_reads_every_version(bond, case, summary):
-    reader = Bond(bond.store, bond.blobs, bond.workspace.name, parsed_cache_size=1)  # shares the store and blobs
+    reader = Bond(folder(bond), bond.workspace, parsed_cache_size=1)  # the same folder, a one-version cache
     for v in (case["pdf"], case["fax"], summary, case["fax"]):
         assert details.claim_units(reader, v) == details.claim_units(bond, v)

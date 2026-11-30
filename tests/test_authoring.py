@@ -23,7 +23,7 @@ from bond.authoring import AGENT_POLICY, Checked, Edit, Shortfall, ToolError, To
 from bond.authoring.markup import Unrenderable, parse, render
 from bond.authoring.tools import TRACE_TEXT
 from bond.models import Citation, SupportReason
-from conftest import refused, written
+from conftest import local, refused, written
 
 FIRST = "Water leaking through the bathroom ceiling for 8 weeks."
 SECOND = "No significant damage to other rooms."
@@ -240,7 +240,7 @@ def test_an_edit_carries_untouched_citations_forward(bond, case):
     before, after = bond.citations(first), bond.citations(edited)
     assert [(c.kind, c.claim, c.supports) for c in after[:2]] == [(c.kind, c.claim, c.supports) for c in before[:2]]
     assert bond.text(Ref(edited, after[2].claim)) == new
-    assert bond.history("findings")[-1].base == first
+    assert bond.history("findings")[-2:] == [first, edited]
 
 
 def test_an_edit_matching_more_than_once_is_refused_with_every_match(bond, case):
@@ -361,15 +361,15 @@ def test_only_formats_with_a_codec_can_be_written_and_a_document_keeps_its_forma
 
 @pytest.mark.parametrize("case_id", ["001", "003"])
 def test_every_seeded_markdown_document_round_trips(tmp_path, case_id):
-    with Bond.local(tmp_path / "store") as bond:
-        seed.seed(bond, case_id)
-        tools = Tools(bond, ALLOW_GAPS)  # the round trip is under test, not the agent policy
-        markdown = [d for d in bond.documents() if details.version(bond, d.head).format is Format.MARKDOWN]
-        assert len(markdown) >= 3
-        for doc in markdown:
-            reading = tools.read(doc.name, citations=True)
-            out = written(tools.write(doc.name, reading.text, reading.base))
-            assert (head(bond, doc.name), out.advanced) == (doc.head, False), doc.name
+    bond = local(tmp_path / "store")
+    seed.seed(bond, case_id)
+    tools = Tools(bond, ALLOW_GAPS)  # the round trip is under test, not the agent policy
+    markdown = [d for d in bond.documents() if details.version(bond, d.head).format is Format.MARKDOWN]
+    assert len(markdown) >= 3
+    for doc in markdown:
+        reading = tools.read(doc.name, citations=True)
+        out = written(tools.write(doc.name, reading.text, reading.base))
+        assert (head(bond, doc.name), out.advanced) == (doc.head, False), doc.name
 
 
 # --- markup and handles ---------------------------------------------------------------------

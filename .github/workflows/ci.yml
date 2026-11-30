@@ -12,18 +12,6 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: bond
-          POSTGRES_PASSWORD: bond
-          POSTGRES_DB: bond
-        ports: ["5432:5432"]
-        options: --health-cmd "pg_isready -U bond" --health-interval 2s --health-timeout 5s --health-retries 15
-    env:
-      # The whole suite runs against Postgres as well as SQLite (tests/conftest.py).
-      BOND_TEST_POSTGRES: postgresql://bond:bond@localhost:5432/bond
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -66,8 +54,8 @@ jobs:
           curl -fsS http://localhost:8123/ | grep -q '<div id="root">'
           kill %1
 
-  # The suite on Windows, where Claude Desktop runs Bond's extension: local stores, the Bond home, the CLI and the
-  # MCP server (SQLite only; the UI isn't built here, so tests that need it skip).
+  # The suite on Windows, where Claude Desktop runs Bond's extension: folders, the Bond home, the CLI and the MCP
+  # server (the UI isn't built here, so tests that need it skip).
   windows:
     runs-on: windows-latest
     steps:

@@ -28,6 +28,7 @@ from ..models import (
     BondError,
     Citation,
     CitationKind,
+    CorruptVersion,
     Format,
     Issue,
     IssueCode,
@@ -363,6 +364,12 @@ def read(bond: Bond, document: str, citations: bool = False) -> Reading:
     that transcribe it instead.
     """
     version = details.version(bond, _head(bond, document))
+    try:
+        bond.blob(version.id)
+    except CorruptVersion:
+        raise ToolError(f"{document!r} can't be read: the version Bond checked was changed or removed where the "
+                        "workspace keeps its files. Ask the person about it, or write the whole document again with "
+                        f"base={_prefix(version.id)!r}") from None
     if not spec(version.format).has_text:
         # Documents whose head transcribes this version: one that held such a transcription once may hold one of
         # another version of the source now.
@@ -370,8 +377,8 @@ def read(bond: Bond, document: str, citations: bool = False) -> Reading:
         if transcribing:
             where = f"; documents that transcribe it: {', '.join(map(repr, transcribing))}"
         else:
-            earlier = sorted({d for e in bond.history(document) if e.version != version.id
-                              for t in bond.transcriptions_of(e.version) for d in t.documents})
+            earlier = sorted({d for v in bond.history(document) if v != version.id
+                              for t in bond.transcriptions_of(v) for d in t.documents})
             where = "; no document transcribes its current version yet, so its text can't be read or cited: ask the "
             where += "person to have it transcribed"
             if earlier:
@@ -499,7 +506,11 @@ def edit(
     started = _whole_version(bond, base)
     if isinstance(started, Problem):
         return Refused([started.message])
-    text = _render(bond, document, started)
+    try:
+        text = _render(bond, document, started)
+    except CorruptVersion:
+        return Refused([f"{document!r} can't be edited: the version Bond checked was changed or removed where the "
+                        f"workspace keeps its files. Write the whole document again with base={base!r}"])
     if isinstance(text, Problem):
         return Refused([text.message])
     problems: list[str] = []

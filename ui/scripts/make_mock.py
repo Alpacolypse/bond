@@ -28,6 +28,7 @@ from bond import (  # noqa: E402
     VersionLocator,
     details,
 )
+from bond.folder import Folder  # noqa: E402
 from bond.http import viewer  # noqa: E402
 from case_001 import (  # noqa: E402
     EXPENSE_CITATIONS,
@@ -68,7 +69,8 @@ def reviewed_citations(bond: Bond, docs: dict[str, VersionId]) -> list[Citation]
 
 
 def main() -> int:
-    with tempfile.TemporaryDirectory() as root, Bond.local(root) as bond:
+    with tempfile.TemporaryDirectory() as root:
+        bond = Folder(root).bond()
         docs = ingest(bond)
         expenses = ingest_expenses(bond)  # a CSV, for the table view; the summary's request rests on it too
         bond.write_document(
@@ -105,7 +107,6 @@ def main() -> int:
             versions.append({
                 "version": version.id, "content_hash": version.content_hash, "name": summary["name"],
                 "title": summary["title"], "documents": summary["documents"], "format": version.format.value,
-                "created_at": version.created_at,
                 "content": None if version.format is Format.PDF else bond.text(Ref(version.id, VersionLocator())),
                 # Each unit with its text as the server computes it, so the mock needn't parse every format.
                 "units": [{"locator": viewer.shown(bond, u), "text": bond.text(u)} for u in details.claim_units(bond, version.id)],

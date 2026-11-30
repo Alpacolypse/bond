@@ -180,9 +180,8 @@ def test_a_person_adds_sources_from_the_view(bond):
 def workspace(home: Home, name: str, text: str | None = None) -> None:
     if not home.exists(name):
         home.create(name)
-    with home.open(name) as bond:
-        if text is not None:
-            bond.ingest("notes.md", text.encode(), format=Format.MARKDOWN)
+    if text is not None:
+        home.open(name).ingest("notes.md", text.encode(), format=Format.MARKDOWN)
 
 
 def test_in_grant_mode_a_person_grants_from_the_picker_and_the_agent_works_there_at_once(tmp_path):
@@ -205,10 +204,7 @@ def test_in_grant_mode_a_person_grants_from_the_picker_and_the_agent_works_there
         revoked = await error(client, "documents", workspace="smith")
         return names, before, refused, listed, picker, after, revoked
 
-    try:
-        names, before, refused, listed, picker, after, revoked = serve(grants, steps, grants=grants)
-    finally:
-        grants.close()
+    names, before, refused, listed, picker, after, revoked = serve(grants, steps, grants=grants)
     assert GRANTING | {"workspaces"} <= names
     assert before == {"workspaces": []} and "isn't a workspace you can work in" in refused
     assert listed == [{"document": "notes.md", "format": "markdown"}]
@@ -223,11 +219,8 @@ def test_grants_belong_to_a_configuration_and_outlast_its_processes(tmp_path):
     workspace(home, "smith")
     home.grant("desktop", "smith")
     again, other = GrantedWorkspaces(home, "desktop"), GrantedWorkspaces(home, "claude-code")
-    try:
-        assert again.names() == ["smith"] and other.names() == []  # a new process for desktop; another configuration
-        assert again.open("smith").workspace.name == "smith"
-    finally:
-        again.close(), other.close()
+    assert again.names() == ["smith"] and other.names() == []  # a new process for desktop; another configuration
+    assert again.open("smith").workspace.name == "smith"
     assert Home(home.root).grantees("smith") == ["desktop"]
     assert home.revoke("desktop", "smith") and not home.revoke("desktop", "smith")
     assert (tmp_path / "home" / DECISIONS).is_file()  # in the home, beside the workspaces
@@ -274,11 +267,7 @@ def test_a_model_that_sees_the_app_only_tools_still_cant_act_as_the_person(tmp_p
         refusals.append(await error(client, "grant_workspace", name="smith", granted=False, person="guess"))
         return refusals
 
-    try:
-        refusals = serve(grants, steps, grants=grants)
-    finally:
-        grants.close()
+    refusals = serve(grants, steps, grants=grants)
     assert all("only the person using Bond's view can do this" in r for r in refusals), refusals
     assert grants.names() == ["smith"] and home.names() == ["smith"]  # granted by the view only; nothing created
-    with home.open("smith") as smith:
-        assert smith.documents() == []
+    assert home.open("smith").documents() == []

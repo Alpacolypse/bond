@@ -25,7 +25,7 @@ from bond import (
 from bond.authoring import ToolError, Tools
 from bond.locators import CsvLocator
 from bond.models import SupportReason as R
-from conftest import FIXTURES, rewrite_record, store_unchecked
+from conftest import FIXTURES, local, rewrite_record, store_unchecked
 
 
 def write(bond, name, text, citations):
@@ -34,6 +34,12 @@ def write(bond, name, text, citations):
 
 def source(bond, text="source"):
     return Ref(bond.ingest(text, text.encode()).version, TextLocator(0, len(text)))
+
+
+def declared_source(bond, text: str) -> Ref:
+    """A version Bond wrote whose one citation declares its text a source: unlike a source a host holds (known by its
+    sha256 alone), it has a manifest that rests_on can rewrite."""
+    return Ref(write(bond, text, text, [Citation(K.SOURCE, TextLocator(0, len(text)), [])]), TextLocator(0, len(text)))
 
 
 def rests_on(bond: Bond, citing: Ref, *cited: Ref) -> None:
@@ -97,27 +103,27 @@ def test_source_does_not_hide_overlapping_unsourced_or_broken_declarations(bond)
 
 
 def test_budget_unknown_keeps_established_regions_and_unreachable_is_not_unsupported(bond, tmp_path):
-    with Bond.local(tmp_path / "external") as external:
-        s = source(external)
-        bond.set_links([external])
-        v = write(bond, "mixed", "known missing bad", [
-            Citation(K.SOURCE, TextLocator(0, 5), []),
-            Citation(K.PARAPHRASE, TextLocator(6, 13), [s]),
-            Citation(K.UNSOURCED, TextLocator(14, 17), []),
-        ])
-        bond.set_links([])  # the link is removed: what rests on external can't be followed
-        ref = Ref(v, VersionLocator())
-        r = bond.check_support(ref)
+    external = local(tmp_path / "external")
+    s = source(external)
+    bond.set_links([external])
+    v = write(bond, "mixed", "known missing bad", [
+        Citation(K.SOURCE, TextLocator(0, 5), []),
+        Citation(K.PARAPHRASE, TextLocator(6, 13), [s]),
+        Citation(K.UNSOURCED, TextLocator(14, 17), []),
+    ])
+    bond.set_links([])  # the link is removed: what rests on external can't be followed
+    ref = Ref(v, VersionLocator())
+    r = bond.check_support(ref)
+    assert r.status is S.UNKNOWN
+    assert [part.status for part in r.regions] == [S.SUPPORTED, S.UNKNOWN, S.UNSUPPORTED]
+    assert R.UNREACHABLE in {i.reason for i in r.issues}
+    bond.set_links([external])
+    assert bond.check_support(ref).status is S.PARTIALLY_SUPPORTED
+    for kwargs, reason in [({"limit": 1}, R.LIMIT), ({"max_depth": 0}, R.DEPTH_LIMIT)]:
+        r = bond.check_support(ref, **kwargs)
         assert r.status is S.UNKNOWN
-        assert [part.status for part in r.regions] == [S.SUPPORTED, S.UNKNOWN, S.UNSUPPORTED]
-        assert R.UNREACHABLE in {i.reason for i in r.issues}
-        bond.set_links([external])
-        assert bond.check_support(ref).status is S.PARTIALLY_SUPPORTED
-        for kwargs, reason in [({"limit": 1}, R.LIMIT), ({"max_depth": 0}, R.DEPTH_LIMIT)]:
-            r = bond.check_support(ref, **kwargs)
-            assert r.status is S.UNKNOWN
-            assert reason in {i.reason for i in r.issues}
-        assert bond.check_support(ref, limit=2, max_depth=2).status is S.PARTIALLY_SUPPORTED
+        assert reason in {i.reason for i in r.issues}
+    assert bond.check_support(ref, limit=2, max_depth=2).status is S.PARTIALLY_SUPPORTED
 
 
 def test_shared_ancestry_uses_one_budget_slot_and_one_inspection(bond):
@@ -230,7 +236,7 @@ def test_pdf_coverage_is_geometric_and_never_vacuously_supported(bond):
 
 
 def test_cycle_does_not_loop_or_pass_and_invalid_ancestor_is_diagnosed(bond):
-    base = source(bond)
+    base = declared_source(bond, "source")
     top = derived(bond, "top", [base])
     rests_on(bond, base, top)  # base now rests on top, which rests on base
     r = bond.check_support(top)
@@ -287,7 +293,7 @@ def test_a_chain_deeper_than_the_stack_can_be_written(bond):
 
 
 def test_unknown_propagates_through_a_cycle_without_hiding_other_regions(bond):
-    a, b = source(bond, "a"), source(bond, "b")
+    a, b = declared_source(bond, "a"), declared_source(bond, "b")
     missing = Ref(VersionId("f" * 64), TextLocator(0, 1))
     rests_on(bond, a, b)
     rests_on(bond, b, a, missing)
@@ -303,26 +309,27 @@ def test_support_is_recomputed_from_workspace_evidence_without_persisting_assess
         return (versions, documents, [bond.citations(v.id) for v in versions],
                 [bond.history(d.name) for d in documents])
 
-    with (Bond.local(tmp_path / "external") as external, Bond.local(tmp_path / "library") as library,
-          Bond.local(tmp_path / "other") as other):
-        base = source(external)
-        library.set_links([external])
-        top = derived(library, "top", [base])
-        library.set_links([])  # the library no longer links to what top rests on
-        bond.set_links([library])
-        other.set_links([library])
-        before = snapshot()
-        unknown = bond.check_support(top)
-        assert unknown.status is S.UNKNOWN
-        assert snapshot() == before
-        assert set(unknown.to_dict()) == {"ref", "status", "regions", "issues"}
-        assert set(unknown.issues[0].to_dict()) == {"ref", "reason", "path"}
+    external = local(tmp_path / "external")
+    library = local(tmp_path / "library")
+    other = local(tmp_path / "other")
+    base = source(external)
+    library.set_links([external])
+    top = derived(library, "top", [base])
+    library.set_links([])  # the library no longer links to what top rests on
+    bond.set_links([library])
+    other.set_links([library])
+    before = snapshot()
+    unknown = bond.check_support(top)
+    assert unknown.status is S.UNKNOWN
+    assert snapshot() == before
+    assert set(unknown.to_dict()) == {"ref", "status", "regions", "issues"}
+    assert set(unknown.issues[0].to_dict()) == {"ref", "reason", "path"}
 
-        bond.set_links([library, external])  # bond can read what top rests on directly
-        after_import = snapshot()
-        supported = bond.check_support(top)
-        assert supported.ref == unknown.ref and supported.status is S.SUPPORTED
-        assert snapshot() == after_import
-        assert unknown.status is S.UNKNOWN  # an earlier result remains a snapshot, not mutable version metadata
-        assert other.check_support(top).status is S.UNKNOWN  # same version, different available dependencies
-        assert bond.check_support(top, limit=1).status is S.UNKNOWN  # query budgets also affect the result
+    bond.set_links([library, external])  # bond can read what top rests on directly
+    after_import = snapshot()
+    supported = bond.check_support(top)
+    assert supported.ref == unknown.ref and supported.status is S.SUPPORTED
+    assert snapshot() == after_import
+    assert unknown.status is S.UNKNOWN  # an earlier result remains a snapshot, not mutable version metadata
+    assert other.check_support(top).status is S.UNKNOWN  # same version, different available dependencies
+    assert bond.check_support(top, limit=1).status is S.UNKNOWN  # query budgets also affect the result

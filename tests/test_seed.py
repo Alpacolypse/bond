@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from collections import Counter
-from contextlib import ExitStack
 
 import pytest
 import seed
@@ -20,12 +19,10 @@ def root(tmp_path_factory: pytest.TempPathFactory):
 
 @pytest.fixture(scope="module")
 def seeded(root):
-    with ExitStack() as stack:
-        home = stack.enter_context(Home(root))
-        policies = stack.enter_context(home.open("policies"))
-        cases = {name: stack.enter_context(home.open(name, links=[policies]))
-                 for name in seed.STORES if name != "policies"}
-        yield {**cases, "policies": policies}
+    home = Home(root)
+    policies = home.open("policies")
+    cases = {name: home.open(name, links=[policies]) for name in seed.DEMO_WORKSPACES if name != "policies"}
+    return {**cases, "policies": policies}
 
 
 def case_data(seeded, case="001"):
@@ -153,7 +150,7 @@ def test_cli_refuses_to_clobber(tmp_path, capsys):
 
 
 def test_clients_are_isolated_and_only_the_policy_is_shared(seeded, root):
-    a, b, policies = (seeded[name] for name in seed.STORES)
+    a, b, policies = (seeded[name] for name in seed.DEMO_WORKSPACES)
     assert a.search("Jordan Avery") and not a.search("Samuel Okafor")
     assert b.search("Samuel Okafor") and not b.search("Jordan Avery")
     assert [Home(root).links(c) for c in ("case-001", "case-003")] == [["policies"], ["policies"]]

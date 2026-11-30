@@ -38,7 +38,6 @@ export type VersionSummary = {
   /** Every document whose history holds the version. */
   documents: string[];
   format: Format;
-  created_at: string;
   version_index: number;
   version_count: number;
   latest: boolean;
@@ -66,12 +65,11 @@ export type Citation = {
   producer: string | null;
 };
 
-export type GraphNode = Omit<VersionSummary, "workspace" | "format" | "content_hash" | "created_at"> & {
+export type GraphNode = Omit<VersionSummary, "workspace" | "format" | "content_hash"> & {
   /** null only for an unreachable version, of which only the id is known here. */
   workspace: string | null;
   format: Format | null;
   content_hash: string | null;
-  created_at: string | null;
   citation_count: number;
   self_citation_count: number;
   is_source: boolean;
@@ -102,17 +100,14 @@ export type Overview = {
 };
 
 export type DocumentItem = {
-  id: string;
+  /** Its name: how agents and code address it, unique in its workspace. */
   name: string;
   /** Its title for people, if it has one. */
   title: string | null;
   /** The version the document points at now. */
   head: string;
   format: Format;
-  created_at: string;
-  /** When the document last moved. */
-  updated_at: string;
-  /** How many distinct versions its history holds. */
+  /** How many distinct versions it has held, as far as its host keeps them. */
   version_count: number;
 };
 

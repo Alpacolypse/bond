@@ -17,7 +17,7 @@ from bond import (
 )
 from bond.importers.reducto import import_reducto
 from bond.models import StoredCitation, SupportStatus
-from case_001 import CITATIONS, SUMMARY, build_citations, claim_locator, leaves
+from case_001 import CITATIONS, SUMMARY, build_citations, claim_locator, ingest, leaves
 from conftest import FIXTURES
 
 
@@ -228,14 +228,15 @@ def test_ocr_output_is_stored_byte_for_byte(bond, case):
     assert again.parse.version == case["fax"]
 
 
-def test_reimporting_new_ocr_output_advances_it_and_keeps_the_old_one(bond, case):
+def test_reimporting_new_ocr_output_advances_it_and_keeps_the_old_one(versioned):
+    bond, case = versioned, ingest(versioned)
     ocr = json.loads((FIXTURES / "fax_case_001.reducto.json").read_text(encoding="utf-8"))
     ocr["job_id"] = "synthetic-0002"
     pdf = (FIXTURES / "fax_case_001.pdf").read_bytes()
     other = import_reducto(bond, pdf, json.dumps(ocr, indent=2, ensure_ascii=False).encode(), "fax_case_001")
     assert other.pdf.version == case["pdf"] and not other.pdf.advanced
     assert other.parse.version != case["fax"] and other.parse.advanced
-    assert [h.version for h in bond.history("fax_case_001.reducto")] == [case["fax"], other.parse.version]
+    assert bond.history("fax_case_001.reducto") == [case["fax"], other.parse.version]
     # Search reads current versions; the old OCR output is still there, searchable within it, and traceable.
     assert len(supported(bond, "Active drip")) == 1
     assert len(supported(bond, "Active drip", within=Ref(case["fax"], VersionLocator()))) == 1

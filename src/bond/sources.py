@@ -1,8 +1,8 @@
 """Adding files to a workspace as sources: what `bond add`, the app view and `bond view` share.
 
-Adding is a person's act, never an agent's: no authoring tool calls this. Each file is copied in, so the
-original can change or go without changing Bond; where it was on disk isn't kept (a path can name a person). Every file is
-checked before any is added (Bond reads its format, names don't collide, a taken name is only reused when
+Adding is a person's act, never an agent's: no authoring tool calls this. Each file is copied into the
+workspace, so the original can change or go without changing Bond; where it was on disk isn't kept (a path can name a
+person). Every file is checked before any is added (Bond reads its format, names don't collide, a taken name is only reused when
 asked), so a refusal adds none of them.
 """
 

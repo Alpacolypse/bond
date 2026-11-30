@@ -11,7 +11,7 @@ from bond.authoring.handles import Handle, format_handle, parse_handle
 from bond.authoring.markup import Unrenderable
 from bond.authoring.tablemarkup import canonical, compile, render
 from bond.locators import CsvLocator
-from conftest import refused, written
+from conftest import local, refused, written
 
 
 def head(bond: Bond, document: str) -> VersionId:
@@ -184,16 +184,16 @@ def test_citations_move_with_the_cells_they_sit_in(bond, claims):
 
 
 def test_every_seeded_table_written_with_citations_round_trips(tmp_path):
-    with Bond.local(tmp_path / "store") as bond:
-        seed.seed(bond)
-        tools = Tools(bond, ALLOW_GAPS)
-        tables = [d for d in bond.documents() if details.version(bond, d.head).format in (Format.CSV, Format.TSV)
-                  and not any(c.claim == VersionLocator() for c in bond.citations(d.head))]  # not sources
-        assert [d.name for d in tables] == ["expense_rollup_case_001"]
-        for doc in tables:
-            reading = tools.read(doc.name, citations=True)
-            out = written(tools.write(doc.name, reading.text, reading.base))
-            assert (head(bond, doc.name), out.advanced) == (doc.head, False), doc.name
+    bond = local(tmp_path / "store")
+    seed.seed(bond)
+    tools = Tools(bond, ALLOW_GAPS)
+    tables = [d for d in bond.documents() if details.version(bond, d.head).format in (Format.CSV, Format.TSV)
+              and not any(c.claim == VersionLocator() for c in bond.citations(d.head))]  # not sources
+    assert [d.name for d in tables] == ["expense_rollup_case_001"]
+    for doc in tables:
+        reading = tools.read(doc.name, citations=True)
+        out = written(tools.write(doc.name, reading.text, reading.base))
+        assert (head(bond, doc.name), out.advanced) == (doc.head, False), doc.name
 
 
 def test_a_tsv_is_written_the_same_way(bond, claims):

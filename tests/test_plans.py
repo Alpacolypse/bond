@@ -7,7 +7,6 @@ from dataclasses import replace
 import pytest
 
 from bond import (
-    Bond,
     BondError,
     Citation,
     CitationKind,
@@ -18,8 +17,11 @@ from bond import (
     VersionLocator,
     WriteError,
 )
+from bond.folder import Folder
+from bond.models import Content
 from bond.plans import WritePlan
 from bond.policies import ALLOW_GAPS
+from conftest import folder, local
 
 TEXT = "A note."
 WHOLE = [Citation(CitationKind.SOURCE, VersionLocator(), [])]
@@ -28,7 +30,7 @@ WHOLE = [Citation(CitationKind.SOURCE, VersionLocator(), [])]
 def test_planning_stores_nothing_and_commit_writes(bond):
     plan = bond.plan_write("note", TEXT, WHOLE, format=Format.MARKDOWN)
     assert plan.version is not None
-    assert bond.documents() == [] and bond._records.version(plan.version) is None
+    assert bond.documents() == [] and bond._source.record(plan.version) is None
     result = bond.commit(plan)
     assert result.advanced and result.version == plan.version and bond.document("note").head == plan.version
 
@@ -54,12 +56,12 @@ def test_a_plan_whose_document_moved_is_refused_and_files_nothing(bond):
     with pytest.raises(WriteError) as e:
         bond.commit(late)
     assert e.value.codes == [IssueCode.STALE_BASE]
-    assert late.version is not None and bond._records.version(late.version) is None
+    assert late.version is not None and bond._source.record(late.version) is None
 
 
 def test_a_plan_commits_from_another_bond_of_its_workspace(bond):
     plan = bond.plan_write("note", TEXT, WHOLE, format=Format.MARKDOWN, title="A note")
-    other = Bond(bond.store, bond.blobs, bond.workspace.name)
+    other = Folder(folder(bond).root).bond()  # another engine on the same folder
     assert other.commit(plan).advanced
     assert bond.document("note").head == plan.version and bond.document("note").title == "A note"
 
@@ -82,13 +84,13 @@ def test_a_changed_plan_that_doesnt_hash_to_its_ids_is_refused(bond):
     with pytest.raises(BondError, match="doesn't hash to its id"):
         bond.commit(replace(plan, new=replace(plan.new, citations=paraphrased)))
     with pytest.raises(BondError, match="but holds"):
-        bond.commit(replace(plan, filing=replace(plan.filing, version=source)))
+        bond.commit(replace(plan, filing=replace(plan.filing, content=Content(source, Format.MARKDOWN))))
     assert [d.name for d in bond.documents()] == ["src"]
 
 
 def test_a_plan_commits_only_in_its_workspace(bond):
     plan = bond.plan_write("note", TEXT, WHOLE, format=Format.MARKDOWN)
-    elsewhere = Bond(bond.store, bond.blobs, "elsewhere")
+    elsewhere = local(folder(bond).root.parent / "elsewhere")
     with pytest.raises(ValueError, match="another workspace"):
         elsewhere.commit(plan)
 
@@ -101,13 +103,13 @@ def test_ingesting_what_is_stored_plans_only_its_filing(bond):
 
 
 def test_a_plan_may_cite_a_linked_workspace(bond):
-    policies = Bond(bond.store, bond.blobs, "policies")
+    policies = local(folder(bond).root.parent / "policies")
     text = b"Six weeks of written notice."
     policy = policies.ingest("policy", text, format=Format.MARKDOWN).version
     bond.set_links([policies])
     quoted = [Citation(CitationKind.QUOTE, TextLocator(0, len(text)), [Ref(policy, TextLocator(0, len(text)))])]
     assert bond.commit(bond.plan_write("summary", text, quoted, format=Format.MARKDOWN)).advanced
-    assert bond._records.version(policy) is None  # cited where it is, not copied
+    assert [d.name for d in bond.documents()] == ["summary"]  # cited where it is, not copied
 
 
 def test_committing_a_plan_again_keeps_a_title_given_since(bond):

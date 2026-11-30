@@ -1,76 +1,91 @@
 from __future__ import annotations
 
 import json
-import os
-import uuid
-from collections.abc import Callable, Generator
-from contextlib import contextmanager
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
-from psycopg_pool import ConnectionPool
 
 import case_001
 from bond import Bond, Citation, Format, VersionId, WriteError
+from bond.api import Links
 from bond.authoring import Outcome, Refused, Written
+from bond.folder import Folder
+from bond.host import Document, filing_problem
 from bond.ids import dumps, hash_bytes, version_id
-from bond.models import Issue
+from bond.manifest import NewVersion, now
+from bond.models import Issue, Workspace
 from bond.parsers import JsonDoc, Malformed
-from bond.storage import NewVersion
-from bond.storage.index import MemoryIndex
-from bond.storage.local import LocalBlobs
-from bond.storage.sql import SqlStore
-from bond.storage.sqlite import SQLiteStore
-from bond.storage.store import Key, MemoryStore, Store, key_path
+from bond.plans import FilingChange, WritePlan
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "fixtures"
 
-# A Postgres DSN to also run the Bond suite and the store contract against, e.g.
-# BOND_TEST_POSTGRES=postgresql://bond@localhost:55432/bond. Each test gets its own schema.
-POSTGRES = os.environ.get("BOND_TEST_POSTGRES")
-STORES = ["sqlite", "memory",
-          pytest.param("postgres", marks=pytest.mark.skipif(not POSTGRES, reason="BOND_TEST_POSTGRES unset"))]
+
+def local(root: Path, links: Links = ()) -> Bond:
+    """A workspace on the folder at root, made if missing."""
+    root.mkdir(parents=True, exist_ok=True)
+    return Folder(root).bond(links)
 
 
-@contextmanager
-def postgres_pool() -> Generator[ConnectionPool]:
-    """A connection pool whose connections use a new, empty schema, dropped afterwards."""
-    import psycopg
-    from psycopg import sql
-
-    assert POSTGRES
-    schema = "bond_test_" + uuid.uuid4().hex[:12]
-    with psycopg.connect(POSTGRES, autocommit=True) as admin:
-        admin.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
-        try:
-            with ConnectionPool(POSTGRES, kwargs={"options": f"-c search_path={schema}"}, min_size=1, max_size=8,
-                                open=True) as pool:
-                yield pool
-        finally:
-            admin.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
+def folder(bond: Bond) -> Folder:
+    """The folder a workspace is, for tests that reach behind the engine."""
+    resolver = bond._source.resolver
+    assert isinstance(resolver, Folder)
+    return resolver
 
 
-@contextmanager
-def store_of(kind: str, tmp_path: Path) -> Generator[Store]:
-    """A new, empty store of a kind, closed after."""
-    if kind == "memory":
-        yield MemoryStore()
-    elif kind == "sqlite":
-        with SQLiteStore(tmp_path / "bond.db") as store:
-            yield store
-    else:
-        from bond.storage.postgres import PostgresStore
-
-        with postgres_pool() as pool:
-            yield PostgresStore(pool)
+@pytest.fixture
+def bond(tmp_path: Path) -> Bond:
+    return local(tmp_path / "case")
 
 
-@pytest.fixture(params=STORES)
-def bond(request: pytest.FixtureRequest, tmp_path: Path):
-    with store_of(request.param, tmp_path / "store") as store, Bond(store, LocalBlobs(tmp_path / "store" / "blobs")) as b:
-        yield b
+class Versioned:
+    """A system of record that keeps every version of every document, as S3 versioning, git or a document platform's
+    revisions do, in memory: for testing what Bond does with superseded versions, which a plain folder doesn't keep."""
+
+    def __init__(self, name: str = "case"):
+        self.workspace = Workspace("ws_" + hash_bytes(name.encode())[:32], name, now())
+        self.data: dict[str, bytes] = {}  # bytes by their sha256
+        self.manifests: dict[VersionId, bytes] = {}
+        self.docs: dict[str, Document] = {}
+
+    def bond(self, links: Links = ()) -> Bond:
+        return Bond(self, self.workspace, keep=self.keep, links=links)
+
+    def documents(self) -> list[Document]:
+        return list(self.docs.values())
+
+    def read(self, sha256: str) -> bytes | None:
+        return self.data.get(sha256)
+
+    def manifest(self, version: VersionId) -> bytes | None:
+        return self.manifests.get(version)
+
+    def keep(self, plan: WritePlan) -> bool:
+        f = plan.filing
+        doc = self.docs.get(f.document)
+        if conflict := filing_problem(doc.head.id if doc else None, f.document, f.base, f.version):
+            raise WriteError([conflict.issue()])
+        if plan.new is not None:
+            self.data[plan.new.content_hash] = plan.new.data
+            if (body := plan.new.manifest) is not None:
+                self.manifests.setdefault(plan.new.id, body)
+        if doc is not None and doc.head.id == f.version:
+            if f.title is not None:
+                self.docs[f.document] = Document(doc.name, doc.head, f.title, doc.earlier)
+            return False
+        earlier = () if doc is None else (*(doc.earlier or ()), doc.head)
+        title = f.title if f.title is not None else (doc.title if doc else None)
+        self.docs[f.document] = Document(f.document, f.content, title, earlier)
+        return True
+
+
+@pytest.fixture
+def versioned() -> Bond:
+    """A workspace on a system of record that keeps every version (Versioned)."""
+    return Versioned().bond()
 
 
 @pytest.fixture
@@ -79,35 +94,35 @@ def case(bond: Bond) -> dict[str, VersionId]:
     return case_001.ingest(bond)
 
 
-def overwrite(store: Store, key: Key, value: bytes) -> None:
-    """Replace a key's value behind Bond's back, as a corrupted store or another code path might: no Store can."""
-    if isinstance(store, MemoryStore):
-        store._values[key_path(key)] = (key, value)
-    elif isinstance(store, SqlStore):
-        with store._read() as ex:
-            assert ex.run("UPDATE bond_keys SET value = ? WHERE key = ?", (value, key_path(key))) == 1
-    else:
-        pytest.skip(f"can't overwrite keys in {type(store).__name__}")
+def manifest_path(bond: Bond, version: VersionId) -> Path:
+    """Where the manifest of a version Bond wrote is in its folder."""
+    path = folder(bond).meta / "manifests" / f"{version}.json"
+    assert path.is_file(), f"{version[:12]}… has no manifest: a source has none"
+    return path
 
 
 def rewrite_record(bond: Bond, version: VersionId, change: Callable[[dict[str, Any]], None]) -> None:
-    """Change a version's stored record (its JSON, as bond.storage.records writes it) behind Bond's back."""
-    key = (bond.workspace.id, "records", version)
-    data = bond.store.get(key)
-    assert data is not None, version
-    record = json.loads(data)
+    """Change a version's manifest (its JSON, as bond.manifest writes it) behind Bond's back, on either host."""
+    host = bond._source.resolver
+    if isinstance(host, Versioned):
+        record = json.loads(host.manifests[version])
+        change(record)
+        host.manifests[version] = dumps(record).encode()
+        return
+    path = manifest_path(bond, version)
+    record = json.loads(path.read_bytes())
     change(record)
-    overwrite(bond.store, key, dumps(record).encode())
-    bond._index = MemoryIndex(bond._records, bond._filing)  # read what was rewritten
+    path.write_bytes(dumps(record).encode())
 
 
 def store_unchecked(bond: Bond, content: str, citations: list[Citation], document: str) -> VersionId:
-    """Store a version the way another code path might: with a valid id, but none of Bond's checks."""
+    """Keep a version the way another code path might: with a valid id, but none of Bond's checks."""
     data = content.encode()
     version = version_id(hash_bytes(data), Format.MARKDOWN, citations)
-    bond.blobs.put(hash_bytes(data), data)
     new = NewVersion(version, hash_bytes(data), Format.MARKDOWN, data, citations)
-    bond._filing.file(version, document, None, before=lambda: bond._records.put(new))
+    host = bond._source.resolver
+    assert isinstance(host, Folder | Versioned)
+    host.keep(WritePlan(bond.workspace.id, new, FilingChange(document, new.content, None)))
     return version
 
 

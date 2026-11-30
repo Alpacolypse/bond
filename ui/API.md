@@ -86,12 +86,12 @@ malformed or invalid in its version (including a citation id the version doesn't
 `GET /api/workspaces` returns `[{"id": str, "name": str, "created_at": str}]` for the workspaces the host offers
 (a `bond.workspaces.Workspaces`, read on every request), in default-first order: `name` is the name each is offered
 under, `id` Bond's own id for it. Every data route below accepts `?workspace=<name>`; without it the first offered
-is used, preserving single-store clients. A name that isn't offered returns 404.
+is used, preserving single-workspace clients. A name that isn't offered returns 404.
 The selection is per request, including blob requests; there is no shared mutable current workspace.
 
-`bond view` offers every workspace in the Bond home (`--home` moves it), or each `--workspace` given (repeatable:
-a name in the home, or a directory); with Postgres, each `--name`.
-The viewer has no authentication: offering several stores makes all of them readable to its callers.
+`bond view` offers every workspace in the Bond home (`--home` moves it), or each `--workspace` given (repeatable: a
+name in the home). The viewer has no authentication: offering several workspaces makes all of them readable to its
+callers.
 
 ## Routes
 
@@ -109,12 +109,12 @@ A page of documents, ordered by name, whose names or titles contain `q` (ignorin
 `limit` is 1 to 500.
 
 ```json
-{"total": 5001, "offset": 0, "documents": [{"id": "doc_…", "name": "cases/00042/summary", "title": "Summary, case 42" | null, "head": "<version>",
-  "format": "markdown", "created_at": "…", "updated_at": "…", "version_count": 1}]}
+{"total": 5001, "offset": 0, "documents": [{"name": "cases/00042/summary", "title": "Summary, case 42" | null,
+  "head": "<version>", "format": "markdown", "version_count": 1}]}
 ```
 
-`total` counts every match; `updated_at` is when the document last moved, and `version_count` how many distinct
-versions its history holds.
+`total` counts every match, and `version_count` how many distinct versions the document has held, as far as its
+host keeps them (1 if it keeps none).
 
 ### `GET /api/neighborhood?version=V&depth=2&limit=200`
 

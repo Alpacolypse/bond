@@ -92,7 +92,7 @@ bond mcp --grants desktop                                          # the workspa
 
 - `--workspace` repeats. A name opens a workspace in the Bond home, which must exist, linked to the workspaces it links to there, as they are at each call (see [Running Bond locally](local.md)).
 - `--link` links every workspace served to another as well.
-- The command serves local workspaces. A deployment on its own stores (Postgres, S3) builds the server in Python: see [Building a server in Python](#building-a-server-in-python).
+- The command serves the home's workspaces. A deployment on its own system of record builds the server in Python: see [Building a server in Python](#building-a-server-in-python).
 - `--grants NAME` serves the workspaces a person granted that configuration; see [Grants](local.md#grants).
 
 The server keeps no current workspace, since it may restart or serve several chats, so every tool takes the workspace as its first argument:

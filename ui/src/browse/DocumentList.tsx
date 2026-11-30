@@ -49,7 +49,7 @@ export function DocumentList({
       </div>
       <ul className="doclist-items">
         {docs.map((d) => (
-          <li key={d.id}>
+          <li key={d.name}>
             <button
               type="button"
               className={d.head === selected ? "on" : undefined}

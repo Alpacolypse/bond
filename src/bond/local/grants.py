@@ -9,7 +9,6 @@ the agent works there. Grants live in the home (bond.local.home), so they outlas
 from __future__ import annotations
 
 import threading
-from contextlib import ExitStack
 from dataclasses import dataclass
 
 from mcp.server.mcpserver import MCPServer
@@ -54,15 +53,13 @@ class GrantedWorkspaces:
     """The workspaces granted to one configuration, read from the home on each call (bond.workspaces.Workspaces).
 
     This is what the server serves in grant mode: a grant made after the server started is served from the next
-    call, and a revoked one is refused from the next call. Each workspace is opened on first use and kept open until
-    close, and reads the workspaces it links to from the home as they are at each call, so a link made or removed
+    call, and a revoked one is refused from the next call. Each workspace is opened on first use, and reads the workspaces it links to from the home as they are at each call, so a link made or removed
     while the server runs counts from then on; a workspace deleted from the home is simply no longer offered.
     """
 
     def __init__(self, home: Home, config: str):
         self.home = home
         self.config = check_config(config)
-        self._stack = ExitStack()
         self._open: dict[str, Bond] = {}
         self._lock = threading.Lock()
 
@@ -80,11 +77,8 @@ class GrantedWorkspaces:
     def _bond(self, name: str) -> Bond:
         with self._lock:
             if name not in self._open:
-                self._open[name] = self._stack.enter_context(self.home.open(name, links=lambda: self._links(name)))
+                self._open[name] = self.home.open(name, links=lambda: self._links(name))
             return self._open[name]
-
-    def close(self) -> None:
-        self._stack.close()
 
 
 def create_server(grants: GrantedWorkspaces | Served, *, view: str | None) -> MCPServer:

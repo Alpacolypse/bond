@@ -3,9 +3,11 @@
 A `Bond` is one workspace. See [Concepts](concepts.md) for what versions, citations and locators are.
 
 ```python
-from bond import Bond, Citation, CitationKind, Ref, TextLocator, VersionLocator
+from bond import Citation, CitationKind, Ref, TextLocator, VersionLocator
+from bond.folder import Folder
 
-bond = Bond.local("./cases/case-001")  # a workspace; or Bond(store, blobs, name) on your database and bucket: see storage.md
+bond = Folder("./cases/case-001").bond()  # a folder of files, as a workspace; any other host: Bond(resolver, workspace,
+                                          # keep=...), see hosts.md
 
 policy = bond.ingest("policy", "policy.md", title="Policy IP-112")   # a source throughout, filed as "policy"
 [hit] = bond.search("at least 6 weeks of written notice")     # discovery and citing in one
@@ -48,9 +50,9 @@ Bond tells you when there is newer evidence, and never decides for you. A citati
 
 | Function | Does |
 |---|---|
-| `document(name)`, `find(name)`, `documents()` | A document (`id`, `name`, `head`, `title`), or all of them. `document` raises `UnknownDocument` for a name that isn't filed; `find` returns `None` instead, to ask whether there is one. |
-| `retitle(name, title)` | Give a document a title for people to read it by (`None` for none). A title changes no version or provenance; the latest wins. |
-| `history(name)` | The versions a document pointed at, oldest first, each with the `base` it was written from. A revert is a new entry. |
+| `document(name)`, `find(name)`, `documents()` | A document (`name`, `head`, `title`, `versions`), or all of them, by name. `document` raises `UnknownDocument` for a name that isn't filed; `find` returns `None` instead, to ask whether there is one. |
+| `retitle(name, title)` | Give a document a title for people to read it by. A title changes no version or provenance: the head is filed again, with the title, through the host's `keep`; the latest wins. |
+| `history(name)` | The versions a document held, each once at its latest place, oldest first: its head is last. Its head alone if the host keeps no earlier versions. |
 
 A write files its version in a document by name, which must not be blank (`invalid_name`, as for a blank title). Leave `base` out to create the document; to write its next version, pass its head as `base`.
 
@@ -65,8 +67,8 @@ A write files its version in a document by name, which must not be blank (`inval
 Everything above happens inside one workspace: a write stores and files in it, and search finds its documents. A workspace can also link to others, as its deployment decides: its citations can then rest on their versions where they are, with nothing copied. A case links to a shared policy library and quotes it:
 
 ```python
-policies = Bond.local("./policies")                        # shared: the office's intake policies
-case = Bond.local("./cases/case-001", links=[policies])    # one case; its name is its directory's
+policies = Folder("./policies").bond()                     # shared: the office's intake policies
+case = Folder("./cases/case-001").bond(links=[policies])   # one case; its name is its folder's
 
 [hit] = policies.search("at least 6 weeks", documents=["policy/IP-112"])
 case.write_document("note", "at least 6 weeks", [Citation(CitationKind.QUOTE, TextLocator(0, 16), [hit.ref])])
@@ -75,7 +77,7 @@ case.trace(Ref(case.document("note").head, VersionLocator()))   # from the case 
 
 | Function | Does |
 |---|---|
-| `Bond(..., links=...)`, `Bond.local(..., links=...)`, `set_links(links)` | The workspaces this one links to: a list of opened workspaces, or a function giving them, asked on every read, for a deployment whose links change while it runs. |
+| `Bond(..., links=...)`, `Folder(...).bond(links)`, `set_links(links)` | The workspaces this one links to: a list of opened workspaces, or a function giving them, asked on every read, for a deployment whose links change while it runs. |
 | `links()` | The workspaces this one links to directly, as its deployment says now. |
 | `reachable()` | Every workspace this one can read: those it links to, those they link to, and so on, each once. A link that loops back is followed no further. |
 | `workspace` | This workspace's `id` and `name`. |
@@ -100,7 +102,7 @@ result = bond.commit(plan)                       # stores it and files it; stale
 | Method | What it does |
 |---|---|
 | `plan_write(...)`, `plan_ingest(...)` | Take what `write_document` and `ingest` take, and return a `WritePlan` (`bond.plans`): the version to store (none if it is stored already), where to file it, and any `warnings`. Checked against the workspace and its links as they are, or `WriteError` with every issue; nothing is stored. Those two methods are `commit` of these. |
-| `commit(plan)` | Store a plan's version (blob, then record) and file it (its history entry, then its title). Refused with `stale_base` if the document moved since the plan was made, having filed nothing. Committing again is harmless. |
+| `commit(plan)` | Hand a plan to the host's `keep`, which stores its version and files it. Refused with `stale_base` if the document moved since the plan was made, having filed nothing. Committing again is harmless. A `Bond` opened without `keep` refuses: its host keeps plans its own way ([hosts.md](hosts.md#keep)). |
 
 To check a write without doing it, plan it and don't commit: `plan_write` raises `WriteError` with every issue the write would have, filing included, and stores nothing. That is how the agent tools' `dry_run` works.
 

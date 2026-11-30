@@ -1,8 +1,8 @@
-"""Records hold no content: the records Bond stores for versions and their citations are hashes, enums, numbers,
-positional locators and registered producer ids, whatever the documents say, and no key holds any text at all.
-See docs/storage.md, "What Bond stores".
+"""Manifests hold no content: what Bond keeps for versions and their citations is hashes, enums, numbers, positional
+locators and registered producer ids, whatever the documents say, and no file Bond names holds any text at all.
+See docs/hosts.md, "The manifest".
 
-Document names, titles and origins are filing, and may hold anything a person types; they live in other keys' values.
+Document names and titles are filing, and may hold anything a person types; a folder keeps them in .bond/documents.
 """
 
 from __future__ import annotations
@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping
-from datetime import datetime
 from typing import Any
 
 import pytest
@@ -21,13 +20,10 @@ from bond.authoring import AGENT_POLICY, Tools
 from bond.importers.text_layer import TEXT_LAYER
 from bond.jsonvalue import JsonValue
 from bond.locators import locator_from_dict
-from bond.storage.store import Key
 from bond.transcription import transcribe
-from conftest import refused, written
+from conftest import folder, refused, written
 
 HASH = re.compile(r"[0-9a-f]{64}")
-WORKSPACE_ID = re.compile(r"ws_[0-9a-f]{32}")  # Bond's id for a workspace, never its name
-DOCUMENT_ID = re.compile(r"doc_[0-9a-f]{32}")
 PRODUCERS = {"pypdf", "reducto"}  # the producers this workspace's transcriptions name
 
 # Words from the documents that must never reach a record. Each has a letter outside 0-9a-f, so no hash can hold
@@ -109,33 +105,27 @@ def test_words_offered_as_tag_attributes_are_refused(store):
         )
 
 
-def keyed(bond: Bond) -> dict[Key, Any]:
-    """Every key in the store, with its value as JSON."""
-    store = bond.store
-    found = {}
-    for key in store.list(()):
-        data = store.get(key)
-        assert data is not None
-        found[key] = json.loads(data)
-    return found
+def kept(bond: Bond, part: str) -> list[Any]:
+    """Every file Bond keeps in one part of the folder's .bond (manifests, documents), as JSON."""
+    return [json.loads(p.read_bytes()) for p in sorted((folder(bond).meta / part).iterdir())]
 
 
-def test_no_key_holds_text_from_any_document_or_name(store):
-    # Keys reach logs that values don't, so even names, which are filing, are hashed in them.
-    for key in keyed(store):
-        for e in key:
-            assert isinstance(e, int) or e in {"workspaces", "records", "names", "entries", "titles"} or any(
-                p.fullmatch(e) for p in (HASH, WORKSPACE_ID, DOCUMENT_ID)), key
+def test_no_file_bond_names_holds_text_from_any_document_or_name(store):
+    # File names reach logs and listings that contents don't, so even names, which are filing, are hashed in them.
+    for path in folder(store).meta.rglob("*"):
+        if path.is_file() and path.name != "workspace.json":
+            assert HASH.fullmatch(path.name.removesuffix(".json")), path
+
 
 
 def test_every_record_value_is_a_hash_an_enum_a_number_or_a_registered_id(store):
     kinds, formats = {k.value for k in CitationKind}, {f.value for f in Format}
-    records = [value for key, value in keyed(store).items() if key[1:2] == ("records",)]
+    records = kept(store, "manifests")
     assert records
     for r in records:
-        assert set(r) == {"id", "content_hash", "format", "created_at", "citations"}, "a field this check doesn't cover"
+        assert set(r) == {"bond_manifest", "id", "content_hash", "format", "citations"}, "a field this check doesn't cover"
+        assert r["bond_manifest"] == 1
         assert HASH.fullmatch(r["id"]) and HASH.fullmatch(r["content_hash"]) and r["format"] in formats
-        datetime.fromisoformat(r["created_at"])
         for c in r["citations"]:
             assert set(c) == {"id", "kind", "claim", "producer", "supports"}, "a field this check doesn't cover"
             assert HASH.fullmatch(c["id"]) and c["kind"] in kinds
@@ -149,7 +139,7 @@ def test_every_record_value_is_a_hash_an_enum_a_number_or_a_registered_id(store)
 
 
 def test_the_words_are_in_the_store_so_their_absence_from_records_means_something(store):
-    filing = " ".join(json.dumps(v, ensure_ascii=False) for k, v in keyed(store).items() if k[1:2] != ("records",))
+    filing = " ".join(json.dumps(v, ensure_ascii=False) for v in kept(store, "documents"))
     assert "Zelphine Quarrow" in filing and "CL-QX7731" in filing  # document names and a title are filing
     # And the content itself is the agent's to read, through the version.
     [summary] = [d for d in store.documents() if d.name == "summaries/CL-QX7731.json"]

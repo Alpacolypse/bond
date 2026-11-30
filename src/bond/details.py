@@ -9,9 +9,18 @@ from __future__ import annotations
 
 from .api import Bond
 from .locators import JsonLocator, Locator, Span, overlaps
-from .models import CitationKind, DocumentRef, Format, HistoryEntry, Ref, StoredCitation, Version, VersionId
+from .models import (
+    CitationCounts,
+    CitationEdge,
+    CitationKind,
+    DocumentRef,
+    Format,
+    Ref,
+    StoredCitation,
+    Version,
+    VersionId,
+)
 from .parsers import JsonDoc
-from .storage import CitationCounts, CitationEdge
 
 
 def version(bond: Bond, version: VersionId) -> Version:
@@ -22,7 +31,7 @@ def version(bond: Bond, version: VersionId) -> Version:
 
 def versions(bond: Bond) -> list[Version]:
     """Every version stored in the workspace itself, oldest first."""
-    return bond._index.versions()
+    return bond._source.versions()
 
 
 def owner(bond: Bond, version: VersionId) -> Bond | None:
@@ -39,7 +48,7 @@ def held_by(bond: Bond, version: VersionId) -> Bond:
 def filed_in(bond: Bond, version: VersionId) -> list[DocumentRef]:
     """The documents whose history holds a version, oldest first, in the workspace it is read from (see owner).
     Compare each one's head to see if it's current."""
-    return bond._held(version)._index.holding(version)
+    return bond._held(version)._source.holding(version)
 
 
 def locator_problem(bond: Bond, ref: Ref) -> str | None:
@@ -116,35 +125,30 @@ def covering_kinds(citations: list[StoredCitation], locator: Locator) -> frozens
 # --- whole-workspace reads, for the viewer --------------------------------------------------------
 
 
-def history(bond: Bond, document: DocumentRef) -> list[HistoryEntry]:
-    """The history of a document of bond's workspace, by the document itself (its id), oldest first."""
-    return bond._filing.history(document.id)
-
-
 def stored_citations(bond: Bond, version: VersionId) -> list[StoredCitation]:
     """The citations a version was written with, wherever bond reads it from, in id order and without reading its
     bytes; none if it is unreachable. Bond.citations gives them in reading order."""
     owner = bond._owner(version)
-    return [] if owner is None else owner._records.citations(version)
+    return [] if owner is None else owner._citations_here(version)
 
 
 def citing(bond: Bond, version: VersionId) -> list[StoredCitation]:
     """Citations in bond's workspace with at least one support in version, whatever span it is."""
-    return bond._index.supported_by(version)
+    return bond._source.supported_by(version)
 
 
 def cited_elsewhere(bond: Bond) -> list[VersionId]:
     """Versions citations in bond's workspace rest on that aren't stored in it: in workspaces it links to, or
     unreachable (see owner)."""
-    return bond._index.outside()
+    return bond._source.outside()
 
 
 def citation_counts(bond: Bond) -> dict[VersionId, CitationCounts]:
     """Per version of bond's workspace with citations: how many, how many rest on itself, and whether a
     whole-version SOURCE covers it."""
-    return bond._index.counts()
+    return bond._source.counts()
 
 
 def citation_edges(bond: Bond) -> list[CitationEdge]:
     """Supports between distinct versions, counted by citing version, cited version and kind."""
-    return bond._index.edges()
+    return bond._source.edges()

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import KW_ONLY, dataclass, field
 from enum import Enum, StrEnum
-from typing import NewType
+from typing import NamedTuple, NewType
 
 from .jsonvalue import JsonObject
 from .locators import Locator
@@ -106,38 +106,54 @@ class Version:
     """
 
     id: VersionId
-    content_hash: str  # sha256 of its bytes; versions with the same bytes share one blob
+    content_hash: str  # sha256 of its bytes; versions with the same bytes share them
     format: Format
-    created_at: str
 
     def to_dict(self) -> JsonObject:
         # The viewer's JSON names a version's id "version", as everywhere else in ui/API.md.
-        return {"version": self.id, "content_hash": self.content_hash, "format": self.format.value,
-                "created_at": self.created_at}
+        return {"version": self.id, "content_hash": self.content_hash, "format": self.format.value}
 
 
-# A document's id: stable across renames, unlike its name.
-DocumentId = NewType("DocumentId", str)
+@dataclass(frozen=True)
+class Content:
+    """One state of a document's content, as its host knows it: the sha256 of its bytes, its format, and, for content
+    Bond wrote, the version id keep was handed for it.
+
+    Its id is that version id, or for a source (content no one wrote through Bond) its sha256: a host names its own
+    files by their hash, and only what Bond writes has a Bond id."""
+
+    sha256: str
+    format: Format
+    version: VersionId | None = None
+
+    @property
+    def id(self) -> VersionId:
+        return self.version if self.version is not None else VersionId(self.sha256)
 
 
 @dataclass(frozen=True)
 class DocumentRef:
-    """A document: a name with a history of versions, the last of which is its head.
+    """A document: a host's name for a version, its head, and the versions it held before.
 
-    Documents are filing, not provenance: citations point at versions, never at
-    documents, so renaming, retitling or advancing a document changes no provenance.
-    The name is how agents and code address a document; the title, if set, is how
-    people read it ("Fax OCR, case 001" for "fax_case_001.reducto").
+    Documents are filing, not provenance: citations point at versions, never at documents, so renaming, retitling
+    or advancing a document changes no provenance. The name is how agents and code address a document, unique in
+    its workspace; the title, if set, is how people read it ("Fax OCR, case 001" for "fax_case_001.reducto").
+    versions are the ones it held before its head, oldest first, or None if the host keeps no such record: then a
+    document holds only its head, and Bond can't say that a version no head holds was superseded.
     """
 
-    id: DocumentId
     name: str
     head: VersionId
-    created_at: str
     title: str | None = None
+    versions: tuple[VersionId, ...] | None = None
+
+    def history(self) -> list[VersionId]:
+        """Every version it held, each once at its latest place, oldest first: the head is last."""
+        held = [*(self.versions or ()), self.head]
+        return list(reversed(dict.fromkeys(reversed(held))))
 
     def to_dict(self) -> JsonObject:
-        return {"id": self.id, "name": self.name, "title": self.title, "head": self.head, "created_at": self.created_at}
+        return {"name": self.name, "title": self.title, "head": self.head}
 
 
 @dataclass(frozen=True)
@@ -154,19 +170,6 @@ class Workspace:
 
     def to_dict(self) -> JsonObject:
         return {"id": self.id, "name": self.name, "created_at": self.created_at}
-
-
-@dataclass(frozen=True)
-class HistoryEntry:
-    """One step of a document's history: from this entry on, the document pointed at version."""
-
-    seq: int  # from 1
-    version: VersionId
-    base: VersionId | None  # the head the writer started from; None for a document's first entry
-    at: str
-
-    def to_dict(self) -> JsonObject:
-        return {"seq": self.seq, "version": self.version, "base": self.base, "at": self.at}
 
 
 class SupportStatus(StrEnum):
@@ -410,3 +413,22 @@ class WriteError(BondError):
     @property
     def codes(self) -> list[IssueCode]:
         return [e.code for e in self.errors]
+
+
+@dataclass(frozen=True)
+class CitationCounts:
+    """Per version, for the viewer: how many citations, how many rest on the version itself, and whether a
+    whole-version SOURCE covers it."""
+
+    citations: int
+    self_supported: int
+    whole_source: bool
+
+
+class CitationEdge(NamedTuple):
+    """Citations of one kind from one version resting on another. For the viewer."""
+
+    citing: VersionId
+    cited: VersionId
+    kind: CitationKind
+    citations: int

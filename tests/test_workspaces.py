@@ -6,7 +6,6 @@ nothing copied; a removed link leaves what rests on it unreachable, never broken
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -26,19 +25,15 @@ from bond import (
     details,
 )
 from bond.authoring import Grounds, ToolError, Tools
-from bond.storage.local import LocalBlobs
-from conftest import FIXTURES, STORES, rewrite_record, store_of, written
+from conftest import FIXTURES, local, rewrite_record, written
 
 CRITERION = "A needed repair still not made after at least 6 weeks of written notice to the landlord."
 
 
-@pytest.fixture(params=STORES)
-def spaces(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[tuple[Bond, Bond, Bond]]:
-    """policies, case-001 and case-002: three workspaces in one database, each with blobs of its own."""
-    names = ("policies", "case-001", "case-002")
-    with store_of(request.param, tmp_path) as store:
-        bonds = [Bond(store, LocalBlobs(tmp_path / name / "blobs"), name) for name in names]
-        yield bonds[0], bonds[1], bonds[2]
+@pytest.fixture
+def spaces(tmp_path: Path) -> tuple[Bond, Bond, Bond]:
+    """policies, case-001 and case-002: three workspaces, each a folder of its own."""
+    return local(tmp_path / "policies"), local(tmp_path / "case-001"), local(tmp_path / "case-002")
 
 
 @pytest.fixture
@@ -66,7 +61,7 @@ def criteria_summary(bond: Bond):
 
 def test_each_workspace_sees_only_its_own_documents(spaces, policies):
     _, case, other = spaces
-    assert [d.name for d in policies.documents()] == ["policy/IP-112", "criteria/IP-112"]
+    assert [d.name for d in policies.documents()] == ["criteria/IP-112", "policy/IP-112"]
     assert case.documents() == [] == other.documents() and case.search("written notice") == []
     assert case.workspace.name == "case-001" and case.workspace.id != policies.workspace.id
     assert case.links() == [] and case.reachable() == []
@@ -158,7 +153,7 @@ def test_an_agent_reads_searches_and_cites_what_its_workspace_links_to(spaces, p
     _, case, other = spaces
     case.set_links([policies])
     tools = Tools(case)
-    assert [d.document for d in tools.documents(workspace="policies")] == ["policy/IP-112", "criteria/IP-112"]
+    assert [d.document for d in tools.documents(workspace="policies")] == ["criteria/IP-112", "policy/IP-112"]
     assert tools.documents() == []
     assert tools.read("criteria/IP-112", workspace="policies").workspace == "policies"
     hits = tools.search("at least 6 weeks of written notice")

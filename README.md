@@ -2,7 +2,7 @@
 
 Bond is a virtual file system that makes it easy for AI agents to write documents with provenance. It gives agents search tools and a unified citation mechanism that let them cite as precisely as they need, across all document types, with minimal token spend. Human reviewers can trace any claim back to its source through a provenance graph.
 
-> **Research preview: source available, not licensed for use.** Bond is under active development and testing. The source is published to be read, and run locally to evaluate it; no other use, copying, modification or distribution is licensed (see [LICENSE](LICENSE)). Don't use it with real personal or health data. There is no release, and the storage schema changes without migrations.
+> **Research preview: source available, not licensed for use.** Bond is under active development and testing. The source is published to be read, and run locally to evaluate it; no other use, copying, modification or distribution is licensed (see [LICENSE](LICENSE)). Don't use it with real personal or health data. There is no release, and the manifest format changes without migrations.
 
 ## What it looks like
 
@@ -36,27 +36,28 @@ uv sync --extra mcp
 ### Give an agent a case
 
 ```bash
-uv run bond new case-001                                   # a workspace in your Bond home
-uv run bond add case-001 fixtures/policy_ip112.md fixtures/expenses_case_001.csv
+uv run bond new case-001 --folder ~/Cases/case-001         # a folder of files, as a workspace
+cp fixtures/policy_ip112.md fixtures/expenses_case_001.csv ~/Cases/case-001/     # its files are its documents
 claude mcp add bond -- uv run --directory "$PWD" --extra mcp bond mcp --workspace case-001
 ```
 
-The agent gets the authoring tools (`documents`, `read`, `search`, `trace`, `write` and `edit`) and instructions on how to cite. It can reach only the workspaces its server was given, and it can't add sources: only you can, with `bond add`. `bond mcp` speaks MCP over stdio, so any MCP client works the same way. Before you give an agent a shell, read [Running Bond locally](docs/local.md#only-people-add-sources).
+The agent gets the authoring tools (`documents`, `read`, `search`, `trace`, `write` and `edit`) and instructions on how to cite. It can reach only the workspaces its server was given, and its tools can't add sources: only people do, by putting files in the folder (or with `bond add`). What it writes lands in the folder as plain files, and Bond keeps their citations beside them in `.bond/`. `bond mcp` speaks MCP over stdio, so any MCP client works the same way. Before you give an agent a shell, read [Running Bond locally](docs/local.md#only-people-add-sources).
 
 ### Use it from Python
 
 ```python
-from bond import Bond, Citation, CitationKind, Ref, TextLocator, VersionLocator
+from bond import Citation, CitationKind, Ref, TextLocator, VersionLocator
+from bond.folder import Folder
 
-bond = Bond.local("./cases/case-001")                      # a workspace, created if new
-bond.ingest("policy", "fixtures/policy_ip112.md")          # a source, filed as "policy"
+bond = Folder("./cases/case-001").bond()                   # a folder of files, as a workspace
+bond.ingest("policy.md", "fixtures/policy_ip112.md")       # a source, filed as "policy.md"
 [hit] = bond.search("at least 6 weeks of written notice")
 
 note = "Policy requires at least 6 weeks of written notice."
-result = bond.write_document("note", note, [Citation(CitationKind.PARAPHRASE, TextLocator(0, len(note)), [hit.ref])])
+result = bond.write_document("note.md", note, [Citation(CitationKind.PARAPHRASE, TextLocator(0, len(note)), [hit.ref])])
 
 bond.check_support(Ref(result.version, VersionLocator())).status   # SupportStatus.SUPPORTED
-bond.write_document("other", "An uncited claim.", [])              # raises WriteError: no citation covers 'An uncited claim.'
+bond.write_document("other.md", "An uncited claim.", [])              # raises WriteError: no citation covers 'An uncited claim.'
 ```
 
 ### See it
@@ -85,7 +86,7 @@ Bond checks structure, not meaning. It validates that every reference points at 
 ## Concepts
 
 - **Version**: one exact file plus its citations, immutable and named by a hash of both. The only thing a citation can point at.
-- **Document**: a name, like a file path, with an append-only history of versions. Documents are filing, never provenance.
+- **Document**: a host's name, like a file path, for a version (its head), with the versions it held before if the host keeps them. Documents are filing, never provenance.
 - **Citation**: this span of a version rests on these spans of other versions, in this way (`quote`, `paraphrase`, `transcription`, …); or it declares a `source`; or it declares itself `unsourced`.
 - **Locator**: the address of a span in its version's format: a character range, a JSON value, a table cell, or a region of a PDF page.
 - **Workspace**: a world of documents, such as one case. Writes cite what is in it, or in the workspaces it links to (a shared policy library, say), where they are.
@@ -100,7 +101,7 @@ Bond is a **core**, two **APIs** over it, and **deployments** that decide where 
 - **`bond.mcp`** is the API for agents: authoring tools over MCP, plus an in-chat view of the document. **`bond.http`** is the read-only JSON API behind the viewer.
 - **`bond.local`** is one deployment: one person's computer, with workspaces in a Bond home and the person granting access. Another deployment implements the `Workspaces` protocol over its own stores and access control and leaves `bond.local` out.
 
-Storage is pluggable: any store that can create a key once (SQLite, Postgres or memory ship with Bond), and a local directory or S3 for blobs.
+Bond isn't the system of record. A **host** keeps the documents and decides who may read them, and gives Bond a resolver (three lookups: a workspace's documents, bytes by their sha256, and manifests) and `keep` (where accepted writes go). Sources need nothing from Bond: they are known by the sha256 of their bytes. For what Bond writes, the host keeps the bytes and a small [manifest](docs/hosts.md#the-manifest) beside them, from which anyone can recompute every id. `bond.folder` is the host Bond ships: a plain folder of files, with Bond's manifests beside them in `.bond/`.
 
 ## Documentation
 
@@ -110,7 +111,7 @@ Storage is pluggable: any store that can create a key once (SQLite, Postgres or 
 | [Python API](docs/python-api.md) | `Bond`'s methods, workspaces and links, formats, transcriptions of PDFs |
 | [Agents](docs/agents.md) | The authoring tools, inline citation markup, handles, the MCP server and its app view |
 | [Running Bond locally](docs/local.md) | The Bond home, the `bond` CLI, grants, the viewer, the Claude Desktop extension |
-| [Storage and data handling](docs/storage.md) | Backends, schema, concurrency, and exactly where document content can end up |
+| [Hosts](docs/hosts.md) | Running Bond on a system of record it doesn't own: the resolver, keep, the manifest, the folder host, and where document content can end up |
 | [Architecture](docs/architecture.md) | Layering rules and the source layout, for contributors |
 | [Viewer API](ui/API.md), [UI development](ui/README.md) | The viewer's JSON API and its React front end |
 
@@ -118,13 +119,13 @@ Storage is pluggable: any store that can create a key once (SQLite, Postgres or 
 
 ```bash
 uv sync                                                    # all dev dependencies
-uv run pytest                                              # the suite, on SQLite
+uv run pytest                                              # the suite
 uv run ruff check && uv run ty check                       # lint and types
 uv run python examples/case_001.py                         # ingest a fax, write a cited summary, trace it to the page
 (cd ui && npm ci && npm test && npm run build)             # the viewer UI
 ```
 
-Set `BOND_TEST_POSTGRES` to a Postgres DSN to run the suite against Postgres too. [CI](.github/workflows/ci.yml) runs all of the above on every push and pull request, on Linux and Windows, and also builds the wheel and serves a workspace from it.
+[CI](.github/workflows/ci.yml) runs all of the above on every push and pull request, on Linux and Windows, and also builds the wheel and serves a workspace from it.
 
 All fixture data in [fixtures/](fixtures/) is synthetic; `fixtures/generate.py` regenerates it.
 

@@ -1,4 +1,5 @@
-"""Bond: immutable documents with explicit, inspectable provenance.
+"""Bond: an engine that lets agents write documents citing exactly where every word came from, over documents a
+host keeps (bond.host; bond.folder is a host on a folder of files).
 
 The names here are what a caller constructs or catches. Result types are in bond.models, lower-level reads in
 bond.details, and the agent-facing tools in bond.authoring.

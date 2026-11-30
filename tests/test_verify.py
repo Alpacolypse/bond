@@ -19,9 +19,8 @@ from bond import (
     details,
 )
 from bond.models import Issue, SupportStatus
-from bond.storage.local import LocalBlobs
 from case_001 import SUMMARY, build_citations
-from conftest import overwrite, planned_issues, rewrite_record, store_unchecked
+from conftest import Versioned, planned_issues, rewrite_record, store_unchecked
 
 FIRST = "Water leaking through the bathroom ceiling for 8 weeks."
 
@@ -42,10 +41,26 @@ def check(bond, content: str, citations: list[Citation], policy: Policy = STRICT
     return planned_issues(bond, "checked", content, citations, format=Format.MARKDOWN, policy=policy)
 
 
-def blob_path(bond, version: VersionId):
-    """Where a version's bytes are, to damage them as a failing disk or a careless hand might."""
-    assert isinstance(bond.blobs, LocalBlobs)
-    return bond.blobs.path(details.version(bond, version).content_hash)
+@pytest.fixture
+def bond():
+    """A host that hands Bond whatever it holds, so these can damage it as a failing disk or a careless hand might."""
+    return Versioned().bond()
+
+
+def host(bond) -> Versioned:
+    found = bond._source.resolver
+    assert isinstance(found, Versioned)
+    return found
+
+
+def set_bytes(bond, version: VersionId, data: bytes) -> None:
+    """Replace the bytes the host holds for a version."""
+    host(bond).data[details.version(bond, version).content_hash] = data
+
+
+def lose_bytes(bond, version: VersionId) -> None:
+    """Lose the bytes the host holds for a version."""
+    del host(bond).data[details.version(bond, version).content_hash]
 
 
 def codes(issues: list[Issue]) -> set[IssueCode]:
@@ -113,12 +128,11 @@ def test_verify_detects_tampering_anywhere_beneath(bond, case):
     set_kind(bond, case["fax"], first.id, first.kind.value)
     assert bond.verify(summary) == []
     # So does changing a blob's bytes.
-    path = blob_path(bond, case["policy"])
-    path.write_bytes(path.read_bytes() + b"\nAmended.")
+    set_bytes(bond, case["policy"], bond.blob(case["policy"]) + b"\nAmended.")
     [issue] = bond.verify(summary)
     assert (issue.code, issue.version) == (IssueCode.BLOB_MISMATCH, case["policy"])
     # And losing them.
-    path.unlink()
+    lose_bytes(bond, case["policy"])
     assert (IssueCode.BLOB_MISSING, case["policy"]) in {(i.code, i.version) for i in bond.verify(summary)}
 
 
@@ -183,7 +197,7 @@ def test_verify_reports_a_cited_version_it_cant_read_without_failing(bond, case)
     summary = bond.write_document("summary", SUMMARY.encode(), build_citations(bond, case), format=Format.MARKDOWN).version
     # The policy's bytes are replaced by bytes that aren't text at all: the policy says so, and what rests on it is
     # taken as written, not checked against what can't be read.
-    blob_path(bond, case["policy"]).write_bytes(b"\xff\xfe not text")
+    set_bytes(bond, case["policy"], b"\xff\xfe not text")
     assert {(i.code, i.version) for i in bond.verify(summary)} == {
         (IssueCode.BLOB_MISMATCH, case["policy"]), (IssueCode.INVALID_CONTENT, case["policy"])}
 
@@ -193,7 +207,7 @@ def test_a_lost_blob_beneath_hides_nothing_about_what_rests_on_it(bond, case):
     content = "Made up.\n\nNot cited at all.\n"
     v = store_unchecked(bond, content, [
         Citation(CitationKind.PARAPHRASE, TextLocator(0, 8), [Ref(case["policy"], TextLocator(0, 5))])], "draft")
-    blob_path(bond, case["policy"]).unlink()
+    lose_bytes(bond, case["policy"])
     issues = bond.verify(v)
     assert {(i.code, i.version) for i in issues} == {
         (IssueCode.UNCOVERED_CLAIM, v), (IssueCode.BLOB_MISSING, case["policy"])}
@@ -206,11 +220,9 @@ def bond_citations(bond, version: VersionId) -> list[Citation]:
 
 
 def test_a_whole_record_swapped_under_another_key_is_caught(bond):
-    a = bond.ingest("a", b"First note.", format=Format.MARKDOWN).version
-    b = bond.ingest("b", b"Second note.", format=Format.MARKDOWN).version
-    b_record = bond.store.get((bond.workspace.id, "records", b))
-    assert b_record is not None
-    overwrite(bond.store, (bond.workspace.id, "records", a), b_record)  # an intact record, under the wrong key
+    a = bond.write_document("a", "First note.", [Citation(CitationKind.UNSOURCED, TextLocator(0, 11), [])]).version
+    b = bond.write_document("b", "Second note.", [Citation(CitationKind.UNSOURCED, TextLocator(0, 12), [])]).version
+    host(bond).manifests[a] = host(bond).manifests[b]  # an intact manifest, misfiled
     with pytest.raises(BondError, match="corrupt"):
         bond.blob(a)
     assert IssueCode.ID_MISMATCH in {i.code for i in bond.verify(a)}

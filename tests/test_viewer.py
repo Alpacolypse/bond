@@ -127,7 +127,8 @@ def test_graph_counts_a_citation_once_per_cited_version(bond, case):
     assert edges[(v, case["fax"])]["count"] == 1 and edges[(v, case["policy"])]["count"] == 1
 
 
-def test_summaries_follow_the_home_documents_history(bond):
+def test_summaries_follow_the_home_documents_history(versioned):
+    bond = versioned
     v1 = bond.ingest("note", b"One.").version
     v2 = bond.ingest("note", b"Two.", base=v1).version
     assert bond.ingest("note", b"One.", base=v2).version == v1  # a revert: the same bytes are the same version

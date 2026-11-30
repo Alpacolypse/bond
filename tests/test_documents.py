@@ -18,10 +18,8 @@ def test_a_write_creates_a_document_and_later_writes_advance_it(bond):
     first = bond.document("note")
     assert v1.advanced and first.name == "note" and first.head == v1.version
     v2 = bond.write_document("note", b"Two.", source(), format=Format.MARKDOWN, base=v1.version)
-    assert bond.document("note").id == first.id and bond.document("note").head == v2.version
-    assert [(h.seq, h.version, h.base) for h in bond.history("note")] == [
-        (1, v1.version, None), (2, v2.version, v1.version),
-    ]
+    assert bond.document("note").head == v2.version
+    assert bond.history("note") == [v1.version, v2.version]
 
 
 def test_base_must_match_the_document(bond):
@@ -76,11 +74,10 @@ def test_writers_racing_from_one_base_file_exactly_one_version(bond):
         outcomes = list(pool.map(write, range(writers)))
     refusals = [e for e in outcomes if e is not None]
     assert len(refusals) == writers - 1 and all(e.codes == [E.STALE_BASE] for e in refusals)
-    [_, winner] = bond.history("note")
-    assert winner.base == v1.version
-    # A loser's version may be stored (its record goes in before the entry that would file it), but never filed.
-    assert all(details.filed_in(bond, v.id) == [] for v in details.versions(bond)
-               if v.id not in {v1.version, winner.version})
+    [first, winner] = bond.history("note")
+    assert first == v1.version
+    # A loser's version may be stored (its manifest goes in before filing), but never filed.
+    assert all(details.filed_in(bond, v.id) == [] for v in details.versions(bond) if v.id not in {v1.version, winner})
 
 
 def test_a_document_needs_a_name_and_a_title_if_any(bond):
@@ -112,7 +109,7 @@ def test_a_revert_files_an_older_version_as_the_head(bond):
     back = bond.write_document("note", b"One.", source(), format=Format.MARKDOWN, base=v2.version)
     assert back.version == v1.version
     assert back.advanced and bond.document("note").head == v1.version
-    assert [h.version for h in bond.history("note")] == [v1.version, v2.version, v1.version]
+    assert bond.history("note") == [v2.version, v1.version]  # each version once, at its latest place
 
 
 def test_a_title_is_a_label_set_by_a_write(bond):
@@ -127,7 +124,8 @@ def test_a_title_is_a_label_set_by_a_write(bond):
     assert bond.document("policy").title == "Policy"
 
 
-def test_search_reads_current_versions(bond):
+def test_search_reads_current_versions(versioned):
+    bond = versioned
     v1 = bond.ingest("policy", b"Six weeks of notice.")
     v2 = bond.ingest("policy", b"Eight weeks of notice.", base=v1.version)
     bond.ingest("other", b"Notice is optional.")

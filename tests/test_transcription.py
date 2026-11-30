@@ -22,7 +22,7 @@ from bond.importers.text_layer import TEXT_LAYER
 from bond.models import SupportStatus, UnknownDocument, Version
 from bond.parsers import ParsedDoc
 from bond.transcription import Transcriber, TranscriptionError, record, transcribe, transcription_name
-from conftest import FIXTURES, written
+from conftest import FIXTURES, local, written
 
 FAX = (FIXTURES / "fax_case_001.pdf").read_bytes()
 PARSE = (FIXTURES / "fax_case_001.reducto.json").read_bytes()
@@ -65,7 +65,7 @@ def test_transcribing_again_changes_nothing_and_a_new_pdf_advances_its_transcrip
     assert not transcribe(bond, "fax", TEXT_LAYER).advanced
     bond.ingest("fax", (FIXTURES / "fax_case_002.pdf").read_bytes(), format=Format.PDF, base=bond.document("fax").head)
     second = transcribe(bond, "fax", TEXT_LAYER)
-    assert second.advanced and [h.version for h in bond.history("fax.pypdf")] == [first.version, second.version]
+    assert second.advanced and bond.history("fax.pypdf") == [first.version, second.version]
 
 
 def test_a_scan_has_no_text_layer_and_nothing_is_written(bond: Bond):
@@ -100,9 +100,9 @@ def test_a_vendors_output_is_recorded_as_returned_and_is_the_same_however_it_cam
     bond.ingest("fax_case_001", FAX, format=Format.PDF)
     recorded = record(bond, "fax_case_001", REDUCTO, PARSE)
     assert bond.blob(recorded.version) == PARSE  # byte-for-byte
-    with Bond.local(tmp_path / "other") as other:
-        imported = import_reducto(other, FAX, PARSE, "fax_case_001")
-        assert imported.parse.version == recorded.version  # the same version, recorded or imported
+    other = local(tmp_path / "other")
+    imported = import_reducto(other, FAX, PARSE, "fax_case_001")
+    assert imported.parse.version == recorded.version  # the same version, recorded or imported
     assert transcription_name("fax_case_001", "reducto") == "fax_case_001.reducto"
 
 
@@ -144,7 +144,7 @@ def test_a_new_producer_is_one_transcription_in_any_output_format(bond: Bond):
         record(bond, "fax", Reader(), b"one\ntwo\nthree\n")
     with pytest.raises(TranscriptionError, match="acme-ocr doesn't read pdf \\(it reads csv\\)"):
         record(bond, "fax", Reader(reads=frozenset({Format.CSV})), b"x\n")
-    assert [h.version for h in bond.history("fax")] == [pdf]
+    assert bond.history("fax") == [pdf]
 
 
 def test_an_agent_reading_an_untranscribed_pdf_is_told_why_it_cant(bond: Bond):

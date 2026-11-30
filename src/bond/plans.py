@@ -2,8 +2,8 @@
 
 Bond.plan_write (and plan_ingest) checks a write against the workspace as it is and returns a WritePlan, or raises
 WriteError with every issue, as the write itself would. Planning stores nothing. Bond.commit(plan) does the write:
-the version's blob, then its record, then the history entry that files it, then its title. So a caller can check
-a write without doing it (an agent's dry run), or decide it in one step and do it in the next.
+it hands the plan to the workspace's host (its keep, bond.host), which stores the version and files it. So a caller
+can check a write without doing it (an agent's dry run), or decide it in one step and do it in the next.
 
 A plan lives in the process that made it, and only the Bond of its workspace commits it: commit refuses a plan
 Bond's checks didn't make, since it doesn't check it again. A host that keeps writes as steps of its own (an agent
@@ -21,19 +21,24 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .models import Issue, VersionId
-from .storage import NewVersion
+from .manifest import NewVersion
+from .models import Content, Issue, VersionId
 
 
 @dataclass(frozen=True)
 class FilingChange:
-    """Where a plan files a version: in document, from base (None to create it), with what its history entry
-    records."""
+    """Where a plan files a version: in document, from base (None to create it), with a title if given. content is
+    what the host files as the document's head: the sha256 and format of its bytes, and the version id if Bond
+    wrote it (a source is known by its sha256 alone)."""
 
     document: str
-    version: VersionId
+    content: Content
     base: VersionId | None
     title: str | None = None
+
+    @property
+    def version(self) -> VersionId:
+        return self.content.id
 
 
 @dataclass(frozen=True)

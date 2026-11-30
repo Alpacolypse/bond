@@ -3,8 +3,8 @@
 A version's id is a hash over its content hash, format and citations, and a
 citation's over everything it rests on, so an id commits to the version's
 provenance as well as its bytes. These are provenance rules, so they live in the
-core, never in a storage backend: a backend stores what it is given, and verify
-recomputes every id from what it returns.
+core, never in a host: a host keeps what it is given, and verify recomputes every
+id from what it returns.
 """
 
 from __future__ import annotations
@@ -14,7 +14,8 @@ import json
 from collections.abc import Sequence
 
 from .jsonvalue import JsonObject, JsonValue
-from .models import SELF, Citation, Format, Ref, Support, VersionId
+from .locators import VersionLocator
+from .models import SELF, Citation, CitationKind, Format, Ref, Support, VersionId
 
 # Prefixed to the hashed forms of a version and of a citation, so neither hash can be mistaken for another.
 _VERSION_TAG = "bond.version.v2\n"
@@ -38,12 +39,17 @@ def citation_id(c: Citation) -> str:
 
 
 def version_id(content_hash: str, fmt: Format, citations: Sequence[Citation]) -> VersionId:
-    """A version's id: sha256 over its content hash, its format and the set of its citations' ids.
+    """A version's id.
 
-    Order means nothing: the same citations in any order, or one listed twice, are the same version.
-    Supports in other versions are hashed by their ids, so an id commits to all the provenance beneath
-    it. Names and timestamps are labels, not provenance, and are left out.
+    A source (a version whose only citation declares it a source throughout) is its content hash: the sha256 of
+    its bytes, which its host already knows it by, so a host names its own files without Bond. Any other version,
+    one Bond wrote, is sha256 over its content hash, its format and the set of its citations' ids: order means
+    nothing (the same citations in any order, or one listed twice, are the same version), and supports in other
+    versions are hashed by their ids, so the id commits to all the provenance beneath it. Names and timestamps are
+    labels, not provenance, and are left out.
     """
+    if is_source(citations):
+        return VersionId(content_hash)
     hashed: JsonObject = {"content": content_hash, "format": fmt.value,
                           "citations": sorted({citation_id(c) for c in citations})}
     return VersionId(hashlib.sha256((_VERSION_TAG + dumps(hashed)).encode()).hexdigest())
@@ -67,3 +73,9 @@ def _support_version(s: Support) -> str:
 def dumps(v: JsonValue) -> str:
     """The canonical JSON form hashed and stored: sorted keys, no spaces."""
     return json.dumps(v, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def is_source(citations: Sequence[Citation]) -> bool:
+    """Whether a version's citations declare it a source throughout, and nothing else."""
+    return (len(citations) == 1 and citations[0].kind is CitationKind.SOURCE
+            and isinstance(citations[0].claim, VersionLocator) and not citations[0].supports)

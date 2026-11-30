@@ -24,7 +24,6 @@ export function makeNode(version: string, overrides: Partial<GraphNode> = {}): G
     title: null,
     documents: [version],
     format: "markdown",
-    created_at: "",
     version_index: 1,
     version_count: 1,
     latest: true,

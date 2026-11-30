@@ -120,7 +120,7 @@ def transcribe(bond: Bond, document: str, transcriber: Transcriber) -> WriteResu
 
 def held_source(bond: Bond, document: str, version: VersionId) -> Version:
     """version, if document has held it and it can be transcribed. Raises UnknownDocument or TranscriptionError."""
-    if all(e.version != version for e in bond.history(document)):
+    if version not in bond.history(document):
         raise TranscriptionError(f"{document!r} has never held version {version[:12]}…")
     return _transcribable(bond, document, version)
 
