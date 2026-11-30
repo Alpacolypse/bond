@@ -619,11 +619,6 @@ button {
   letter-spacing: 0.02em;
   text-transform: uppercase;
 }
-.pop-attrs {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .pop-link {
   display: flex;
   flex-direction: column;

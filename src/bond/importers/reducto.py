@@ -1,7 +1,8 @@
-"""Reducto's parse of a PDF, cited as its transcription (bond.transcription).
+"""Reducto's parse of a PDF, cited as its transcription (bond.importers).
 
 Bond doesn't call Reducto: whoever runs it (a deployment, an ingestion pipeline) records its parse with
-bond.transcription.record(bond, document, REDUCTO, parse), or import_reducto(...) for a PDF not added yet. The
+bond.importers.write_next(bond, name, parse, Format.JSON, citations(parse, pdf)), or import_reducto(...) for a
+PDF not added yet. The
 parse is stored unchanged and cited without converting any vendor value:
 
 - a block's content is a TRANSCRIPTION of its region on the page;
@@ -27,11 +28,11 @@ from dataclasses import dataclass
 from ..api import Bond
 from ..jsonvalue import JsonValue
 from ..locators import JsonLocator, PdfLocator
-from ..models import Citation, CitationKind, Format, Ref, SelfRef, Version, VersionId, WriteResult
-from ..parsers import JsonDoc, Malformed, ParsedDoc
-from ..transcription import TranscriptionError, record
+from ..models import Citation, CitationKind, Format, Ref, SelfRef, VersionId, WriteResult
+from ..parsers import JsonDoc, Malformed
+from . import OutputError, write_next
 
-TRANSCRIBER = "reducto"  # the producer its citations name
+NAME = "reducto"  # import_reducto writes a parse as "<document>.reducto"
 
 Path = tuple[int, ...]  # a value's position in the parse, as its JsonLocator holds it
 
@@ -42,40 +43,31 @@ class ImportResult:
     parse: WriteResult
 
 
-@dataclass(frozen=True)
-class Reducto:
-    """Reducto's parse, as a Transcription: Bond reads it, and doesn't run Reducto.
-
-    Reducto parses images too; reading one is a region locator for images in the core, then a bbox converted to it
-    here (to_pdf_locator converts to a PDF's)."""
-
-    producer: str = TRANSCRIBER
-    reads: frozenset[Format] = frozenset({Format.PDF})
-    output: Format = Format.JSON
-
-    def citations(self, output: ParsedDoc, source: Version) -> list[Citation]:
-        if not isinstance(output, JsonDoc):
-            raise ValueError("not a Reducto parse: it should be JSON")
-        return parse_citations(output, source.id)
-
-
-REDUCTO = Reducto()
+def citations(parse: bytes, pdf: VersionId) -> list[Citation]:
+    """The citations of a Reducto parse of the PDF at version pdf, parsed from the bytes to be written. Raises
+    OutputError if it isn't a Reducto parse."""
+    parsed = JsonDoc.from_bytes(parse)
+    if isinstance(parsed, Malformed):
+        raise OutputError(f"not a Reducto parse: {parsed.reason}")
+    try:
+        return parse_citations(parsed, pdf)
+    except ValueError as e:
+        raise OutputError(str(e)) from None
 
 
 def import_reducto(bond: Bond, pdf: bytes, parse: bytes, name: str) -> ImportResult:
-    """Ingest a PDF into document `name` and record its Reducto parse as `name.reducto`.
+    """Ingest a PDF into document `name` and write its Reducto parse as `name.reducto`.
 
-    Each block's fields are cited to the page. `parse` is the vendor's JSON
-    output, stored byte-for-byte. Importing again writes the next version of
-    either document whose content changed: the importer owns both, so it
-    advances them from their current heads. Raises TranscriptionError if parse
-    isn't JSON, before anything is stored, or isn't a Reducto parse.
+    Each block's fields are cited to the page. `parse` is the vendor's JSON output, written byte-for-byte.
+    Importing again writes the next version of either document whose content changed. Raises OutputError if parse
+    isn't a Reducto parse, before anything is written.
     """
-    parsed = JsonDoc.from_bytes(parse)
-    if isinstance(parsed, Malformed):
-        raise TranscriptionError(f"not a Reducto parse: {parsed.reason}")
+    cited_before = JsonDoc.from_bytes(parse)
+    if isinstance(cited_before, Malformed):
+        raise OutputError(f"not a Reducto parse: {cited_before.reason}")
     pdf_result = bond.ingest(name, pdf, format=Format.PDF, base=_head(bond, name))
-    return ImportResult(pdf_result, record(bond, name, REDUCTO, parse, source=pdf_result.version))
+    return ImportResult(pdf_result, write_next(bond, f"{name}.{NAME}", parse, Format.JSON,
+                                               citations(parse, pdf_result.version)))
 
 
 def _head(bond: Bond, name: str) -> VersionId | None:
@@ -113,18 +105,16 @@ def _block(path: Path, block: Mapping[str, JsonValue], region: Ref) -> list[Cita
     content = block.get("content")
     transcribed = isinstance(content, str) and bool(content.strip())
     if transcribed:
-        out.append(Citation(CitationKind.TRANSCRIPTION, JsonLocator(_member(path, block, "content")), [region],
-                            TRANSCRIBER))
+        out.append(Citation(CitationKind.TRANSCRIPTION, JsonLocator(_member(path, block, "content")), [region]))
     if "type" in block:
-        out.append(Citation(CitationKind.CLASSIFICATION, JsonLocator(_member(path, block, "type")), [region],
-                            TRANSCRIBER))
+        out.append(Citation(CitationKind.CLASSIFICATION, JsonLocator(_member(path, block, "type")), [region]))
     if "confidence" in block:
         confidence = JsonLocator(_member(path, block, "confidence"))
         if not transcribed:
             out.append(Citation(CitationKind.UNSOURCED, confidence, []))  # confidence in no text
         else:
             out.append(Citation(CitationKind.ASSESSMENT, confidence,
-                                [SelfRef(JsonLocator(_member(path, block, "content")))], TRANSCRIBER))
+                                [SelfRef(JsonLocator(_member(path, block, "content")))]))
     return out
 
 

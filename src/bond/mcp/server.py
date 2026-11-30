@@ -256,8 +256,7 @@ def authoring_tools(served: Served) -> list[ServedTool]:
 
         status is supported, partially_supported, unsupported, unknown or not_applicable, with issues saying
         where support falls short. Spans come nearest first, up to `limit`: the span itself, then each
-        citation it rests on (its kind, its producer, if any, and the handles of what it rests on
-        in turn), down to a region of a page, a declared source, or unsourced text, with the parts of each
+        citation it rests on (its kind and the handles of what it rests on in turn), down to a region of a page, a declared source, or unsourced text, with the parts of each
         span no citation covers. Every span has its own handle, so evidence along the way can be cited
         directly, wherever it is. When truncated, trace a handle that was cut off; versions listed as
         unreachable are in no workspace `workspace` links to now.

@@ -126,35 +126,31 @@ Search matches literal phrases case-insensitively after folding whitespace, quot
 
 ## Transcriptions
 
-Some formats hold no text of their own: a PDF is a picture of pages (`has_text` is false in its format's entry), and ingesting one extracts none. Its text is a **transcription**: a derived document holding one producer's output for the source, stored byte-for-byte in the producer's output format and filed as `<document>.<producer>`, whose citations say what each part of the output is. Text read from a region of a page is a `transcription` of that region, a label the producer gave a region a `classification`, its judgment of text it read an `assessment`, and the rest (job metadata, layout, page numbers) `unsourced`. Search finds the text, an agent cites it, and a trace follows it down to the region it was read from.
+Some formats hold no text of their own: a PDF is a picture of pages (`has_text` is false in its format's entry), and ingesting one extracts none. Its text is a **transcription**: a document holding a producer's output for the source, stored byte-for-byte in the producer's output format, whose citations say what each part of the output is. Text read from a region of a page is a `transcription` of that region, a label given to a region a `classification`, what a region shows in words (a figure's summary) a `description`, a judgment of text that was read an `assessment`, and the rest (job metadata, layout, page numbers) `unsourced`. Search finds the text, an agent cites it, and a trace follows it down to the region it was read from.
 
-Nothing in `bond.transcription` knows a format or a producer. A producer is a `Transcription`: its id, the source formats it `reads`, the format its `output` is stored in, and how that output is cited. `record` checks that the source has no text of its own and is a format the producer reads, and the write checks that every region cited is valid in the source. So a new kind of source (an image, a TIFF fax) is a format in the core with a region locator, and a new producer is one `Transcription`; neither touches the other.
+A transcription is written like any other document: with `write_document`, under a policy that allows the kinds it uses, and kept by the host's `keep` like an agent's write. There is no separate API, and Bond records no producer: who wrote a version is the host's to record. What Bond has is, for each producer whose output it knows, a function from that output to its citations, in `bond.importers`:
 
-Bond keeps two jobs apart:
-
-- **Reading a producer's output into citations is Bond's.** Each producer's `Transcription` is a module in `bond.importers`, listed in `TRANSCRIPTIONS` by its id. It is plain code over bytes, so the core never sees a vendor's schema and several transcriptions of one source can coexist.
-- **Running a producer is a deployment's**: credentials, network, cost and sending a document to a vendor are its decisions. Bond runs only a `Transcriber`, a `Transcription` that needs nothing but the source's bytes, such as a PDF's own text layer; `transcribers_for(format)` lists those that read a format. A deployment that runs a vendor hands what it returned to `record`.
-
-| Producer | Module | Reads | Runs in Bond | Cites |
-|---|---|---|---|---|
-| `pypdf` | `bond.importers.text_layer` (`TEXT_LAYER`) | PDF | yes: it needs only the PDF | the text a PDF made from a document carries, in Bond's own JSON. Each page's text is a transcription of the whole page: pypdf gives no box per line, so the region is the page, which certainly holds it. A scan or fax has no text layer and is refused, with nothing written. |
-| `reducto` | `bond.importers.reducto` (`REDUCTO`) | PDF | no: record its parse | Reducto's JSON parse: each block's `content` is a transcription of the block's box, `type` a classification of it, and `confidence` an assessment resting on the content |
+| Producer | Function | Runs in Bond | Cites |
+|---|---|---|---|
+| `pypdf` | `text_layer.transcribe(pdf, version) -> (output, citations)`; `text_layer.citations(output, version)` | yes: it needs only the PDF | the text a PDF made from a document carries, in Bond's own JSON. Each page's text is a transcription of the whole page: pypdf gives no box per line, so the region is the page, which certainly holds it. A scan or fax has no text layer and is refused (`OutputError`), with nothing written. |
+| `reducto` | `reducto.citations(parse, version)` | no: write the parse Reducto returned | Reducto's JSON parse: each block's `content` is a transcription of the block's box, `type` a classification of it, and `confidence` an assessment resting on the content |
 
 ```python
-from bond.importers.reducto import REDUCTO
-from bond.importers.text_layer import TEXT_LAYER
-from bond.transcription import record, transcribe
+from bond.importers import reducto, text_layer, write_next
 
-transcribe(bond, "fax.pdf", TEXT_LAYER)                   # Bond runs it: "fax.pdf.pypdf"
-record(bond, "fax.pdf", REDUCTO, parse_bytes)             # a parse Reducto returned to you: "fax.pdf.reducto"
+pdf = bond.document("fax.pdf").head
+output, cited = text_layer.transcribe(bond.blob(pdf), pdf)                            # Bond reads the text layer
+write_next(bond, "fax.pdf.pypdf", output, Format.JSON, cited)
+write_next(bond, "fax.pdf.reducto", parse, Format.JSON, reducto.citations(parse, pdf))  # a parse Reducto returned
 ```
 
 | Function | Does |
 |---|---|
-| `transcribe(bond, document, transcriber)` | Run a `Transcriber` (a `Transcription` with `transcribe(source, format) -> bytes`) on the source `document` holds, and `record` its output. |
-| `record(bond, document, transcription, output, *, source=None)` | Write a producer's output for a version of `document` (`source`, the version the producer read, which `document` must have held; by default the one it holds now: pass `source` for output from a job that ran on bytes read earlier) as `<document>.<producer>`, in the producer's output format, from that document's head if it exists: recording after a new version of the source, or a new run, writes its next version, and the same output for the same source changes nothing. Its citations name the producer by its id; nothing needs registering. Raises `TranscriptionError` if the source has text of its own, isn't a format the producer reads, or the output isn't the producer's, with nothing written. |
-| `import_reducto(bond, pdf, parse, name)` | Ingest a PDF as `name` and record its Reducto parse as `name.reducto`, for a PDF not added yet. |
+| `write_next(bond, document, output, format, citations)` | Write a producer's output as `document`'s next version, creating it if there is none: the same output for the same source changes nothing, and a new run or a new version of the source advances it. |
+| `reducto.import_reducto(bond, pdf, parse, name)` | Ingest a PDF as `name` and write its Reducto parse as `name.reducto`, for a PDF not added yet. |
 
-What a transcription transcribes is read from its citations, never from its name: `bond.transcriptions_of(version)` lists the versions with `transcription` citations into it, each with its producer, the documents it is filed in, and those it is the head of now (`current`). `<document>.<producer>` is only where `record` files one by default. `transcribe` cites the version its producer read, so a transcription that finishes just as its source moves on is evidence of the older version, and says so: reading a PDF whose current version has no transcription names those of its earlier versions, and that they may not match it.
+A function raises `OutputError` for output it can't read as its producer's, before anything is written; the write checks that every region cited exists in the source. A new producer is a new function, in the host or here: nothing needs registering. The citations name the version the producer read, so a transcription that finishes just as its source moves on is evidence of the older version, and says so.
 
-A transcription's citations name its producer, and what rests on them can come back supported down to the page. So its output must reach `record` from whatever ran the producer, never by way of a model: an agent may ask for a transcription through a tool its deployment offers, but never hands one in. On the command line, `bond transcribe` is a person's command for the same reason (see [Running Bond locally](local.md#only-people-add-sources)).
+What a transcription transcribes is read from its citations, never from its name: `bond.transcriptions_of(version)` lists the versions with `transcription` citations into it, each with the documents it is filed in and those it is the head of now (`current`). Reading a PDF whose current version has no transcription names those of its earlier versions, and that they may not match it.
+
+The kinds that rest on a region are declared, and Bond can't check them against the page: an agent writing "page 3 says X" as a transcription would report itself supported down to the source. So give them only to writers that read pages, such as an OCR pipeline. `AGENT_POLICY` allows none of them, and on the command line `bond transcribe` is a person's command (see [Running Bond locally](local.md#only-people-add-sources)).

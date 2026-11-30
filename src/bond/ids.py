@@ -19,7 +19,7 @@ from .models import SELF, Citation, CitationKind, Format, Ref, Support, VersionI
 
 # Prefixed to the hashed forms of a version and of a citation, so neither hash can be mistaken for another.
 _VERSION_TAG = "bond.version.v2\n"
-_CITATION_TAG = "bond.citation.v2\n"
+_CITATION_TAG = "bond.citation.v3\n"
 
 
 def hash_bytes(data: bytes) -> str:
@@ -27,13 +27,13 @@ def hash_bytes(data: bytes) -> str:
 
 
 def citation_id(c: Citation) -> str:
-    """A citation's id: sha256 over its kind, claim, producer and supports, as written.
+    """A citation's id: sha256 over its kind, claim and supports, as written.
 
     Its supports are a set: their order doesn't change the id. A support inside the version being written
     is hashed with version "self"; one in another version by that version's id, so a citation's id commits
-    to everything it rests on.
+    to everything it rests on. Who wrote a citation isn't part of it: that is the host's record.
     """
-    hashed: JsonObject = {"kind": c.kind.value, "claim": c.claim.to_dict(), "producer": c.producer,
+    hashed: JsonObject = {"kind": c.kind.value, "claim": c.claim.to_dict(),
                           "supports": [[version, locator] for version, locator in supports(c)]}
     return hashlib.sha256((_CITATION_TAG + dumps(hashed)).encode()).hexdigest()
 

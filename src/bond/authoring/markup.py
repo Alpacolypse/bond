@@ -29,8 +29,8 @@ _CLOSE = re.compile(r"</bond:(cite|anchor)\s*>")
 _RESERVED = re.compile(r"</?bond:")
 _ATTR = re.compile(r"""([A-Za-z_][\w.-]*)=(?:"([^"<>]*)"|'([^'<>]*)')""")
 
-# A tag's attributes: its id, its kind, its supports, and the producer of a tool's output.
-OWN = ("id", "kind", "from", "producer")
+# A tag's attributes: its id, its kind and its supports.
+OWN = ("id", "kind", "from")
 
 
 class Unrenderable(ValueError):
@@ -47,7 +47,6 @@ class Tag:
     id: str | None
     span: tuple[int, int] | None  # [start, end) in the parsed content; None for a self-closing tag (the whole version)
     at: int  # its position in the marked-up text, for messages
-    producer: str | None = None  # the tool whose output the tagged text is, by id
 
 
 @dataclass
@@ -139,8 +138,6 @@ def open_tag(c: Citation, tag_id: str | None, sources: Sequence[str], whole: boo
     fields["kind"] = c.kind.value
     if sources:
         fields["from"] = " ".join(sources)
-    if c.producer is not None:
-        fields["producer"] = c.producer
     return f"<{TAG} {attributes(fields, quote)}" + ("/>" if whole else ">")
 
 
@@ -322,8 +319,7 @@ def _tag(attrs: dict[str, str], at: int, issues: list[str], text: str) -> Tag:
         kind = CitationKind(kind_name)
     sources = attrs.pop("from", "").split()
     tag_id = attrs.pop("id", None)
-    producer = attrs.pop("producer", None)
-    return Tag(kind, sources, attrs, tag_id, None, at, producer)
+    return Tag(kind, sources, attrs, tag_id, None, at)
 
 
 def stray(tag: Tag, label: str) -> str | None:
@@ -331,7 +327,7 @@ def stray(tag: Tag, label: str) -> str | None:
     if not tag.attrs:
         return None
     return (f"{label} has attribute(s) {', '.join(map(repr, sorted(tag.attrs)))}, which a tag doesn't take (it "
-            "takes id, kind, from and producer)")
+            "takes id, kind and from)")
 
 
 def _anchor_id(attrs: dict[str, str], self_closing: bool, at: int, issues: list[str], text: str) -> str | None:

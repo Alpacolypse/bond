@@ -45,11 +45,12 @@ from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING
 
+from . import details
 from .api import Bond
 from .formats import spec
 from .http.viewer import GRAPH_LIMIT
 from .local import Home
-from .models import BondError, VersionId
+from .models import BondError, Format, VersionId
 from .sources import NewSource, add_sources, readable
 from .workspaces import Fixed, Workspaces
 
@@ -102,10 +103,10 @@ def parse(argv: Sequence[str] | None = None) -> argparse.Namespace:
     transcribe.add_argument("workspace", help="a workspace in the Bond home, by name")
     transcribe.add_argument("document", help="the source's document")
     transcribe.add_argument("--with", dest="producer", metavar="PRODUCER",
-                            help="the producer, e.g. pypdf or reducto (default: one Bond runs that reads the "
-                                 "source's format: pypdf, for a PDF's own text layer)")
+                            help="pypdf (default: Bond reads the PDF's own text layer) or reducto (write a parse "
+                                 "you ran, with --output)")
     transcribe.add_argument("--output", type=Path, metavar="FILE",
-                            help="record this file as the producer's output instead of running it")
+                            help="write this file as the producer's output instead of running it")
     transcribe.add_argument("--of", dest="source", metavar="VERSION",
                             help="with --output: the version of the document the producer read (default: the "
                                  "one it holds now)")
@@ -194,38 +195,40 @@ def run_add(args: argparse.Namespace) -> int:
 
 
 def run_transcribe(args: argparse.Namespace) -> int:
-    """bond transcribe: a source's transcription by a producer, run here or recorded from its output."""
-    from .importers import TRANSCRIPTIONS, transcribers_for
-    from .transcription import record, source_of, transcribe, transcription_name
+    """bond transcribe: a PDF's text, read here from its own text layer, or written from a Reducto parse of it."""
+    from .importers import reducto, text_layer, write_next
 
     try:
-        if args.producer is not None and args.producer not in TRANSCRIPTIONS:
-            raise BondError(f"Bond doesn't know producer {args.producer!r} (it knows {', '.join(TRANSCRIPTIONS)})")
+        if args.producer not in (None, text_layer.PRODUCER, reducto.NAME):
+            raise BondError(f"Bond knows producers {text_layer.PRODUCER} and {reducto.NAME}, not {args.producer!r}")
         if args.output is not None and args.producer is None:
             raise BondError("--output is a producer's output: name the producer with --with")
+        if args.output is None and args.producer == reducto.NAME:
+            raise BondError("Bond doesn't run Reducto: run it, and write its parse with --with reducto --output FILE")
         if args.source is not None and args.output is None:
-            raise BondError("--of names the version a recorded output was read from: give the output with --output")
+            raise BondError("--of names the version a written output was read from: give the output with --output")
         if args.output is not None and not args.output.is_file():
             raise BondError(f"not a file: {args.output}")
         bond = home_of(args).open(args.workspace)
-        source = source_of(bond, args.document)
-        if args.output is not None:
-            chosen = TRANSCRIPTIONS[args.producer]
-            of = None if args.source is None else VersionId(args.source)
-            result = record(bond, args.document, chosen, args.output.read_bytes(), source=of)
+        version = VersionId(args.source) if args.source is not None else bond.document(args.document).head
+        if version not in bond.history(args.document):
+            raise BondError(f"{args.document!r} has never held version {version[:12]}…")
+        source = bond.blob(version)
+        fmt = details.version(bond, version).format
+        if spec(fmt).has_text:
+            raise BondError(f"{args.document!r} is {fmt.value}, which has text of its own: it is read, searched and "
+                            "cited as it is, never transcribed")
+        if args.output is not None and args.producer == reducto.NAME:
+            producer, output = reducto.NAME, args.output.read_bytes()
+            cited = reducto.citations(output, version)
+        elif args.output is not None:
+            producer, output = text_layer.PRODUCER, args.output.read_bytes()
+            cited = text_layer.citations(output, version)
         else:
-            runnable = transcribers_for(source.format)
-            if args.producer is not None:
-                runnable = [t for t in runnable if t.producer == args.producer]
-            if not runnable and args.producer is not None:
-                raise BondError(f"Bond doesn't run {args.producer} on {source.format.value}; run it, and record its "
-                                f"output with --with {args.producer} --output FILE")
-            if not runnable:
-                raise BondError(f"Bond runs no producer that reads {source.format.value}; run one, and record its "
-                                "output with --with PRODUCER --output FILE")
-            chosen = runnable[0]
-            result = transcribe(bond, args.document, chosen)
-        name = transcription_name(args.document, chosen.producer)
+            producer = text_layer.PRODUCER
+            output, cited = text_layer.transcribe(source, version)
+        name = f"{args.document}.{producer}"
+        result = write_next(bond, name, output, Format.JSON, cited)
         print(f"transcribed {args.document!r} as {name!r}" if result.advanced else
               f"{name!r} already is this transcription; nothing written")
         return 0

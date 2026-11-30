@@ -58,39 +58,44 @@ A host that writes straight to its store (a folder, a database, an object store 
 
 Without `keep`, Bond checks and plans writes, and `commit` refuses: for a host that only wants plans (a batch pipeline, say). The agent tools need `keep`.
 
-## Transcribers
+## Writers
 
-Transcribers are the host's: a deployment runs a producer (Reducto, OCR) and records its output with `bond.transcription.record` ([python-api.md](python-api.md#transcriptions)).
+Everything a host writes through Bond takes the same path: an agent's draft through the agent tools, and a pipeline's output (an OCR parse, a transcription) through `bond.write_document` with the citations its code computes. Each is checked the same way, and `keep` stores each the same way. Two things are the host's:
+
+- **What each writer may claim:** the policy it writes under. The kinds that rest on a region of a page (`transcription`, `classification`, `description`) are declared and can't be checked against the page, so give them to the writers you trust to read pages, such as your OCR pipeline, not to your agents.
+- **Who wrote each version.** Bond records no author: a citation is its kind, claim and supports. Record the writer (the agent, the task, the person) beside the manifest, as you record when it was kept.
+
+Running a producer (Reducto, an OCR service) is the host's too: credentials, network and cost are its decisions. `bond.importers` has functions that cite the outputs Bond knows ([python-api.md](python-api.md#transcriptions)), and a host writes its own for its own formats.
 
 ## The manifest
 
 A manifest is a version's record without its content: canonical JSON (sorted keys, no spaces, UTF-8), as `bond.manifest` writes and reads it (`NewVersion.manifest` is the bytes to store).
 
 ```json
-{"bond_manifest":1,"citations":[{"claim":{"end":49,"start":0,"type":"text"},"id":"5c0f…","kind":"quote",
-  "producer":null,"supports":[["9b41…",{"end":465,"start":412,"type":"text"}]]}],
+{"bond_manifest":2,"citations":[{"claim":{"end":49,"start":0,"type":"text"},"id":"5c0f…","kind":"quote",
+  "supports":[["9b41…",{"end":465,"start":412,"type":"text"}]]}],
  "content_hash":"e3b0…","format":"markdown","id":"7d2a…"}
 ```
 
 | Field | Holds |
 |---|---|
-| `bond_manifest` | the manifest's format: 1. A manifest without it is format 1 |
+| `bond_manifest` | the manifest's format: 2 |
 | `id` | the version's id (below) |
 | `content_hash` | sha256 of the version's bytes, hex |
 | `format` | `markdown`, `json`, `csv`, `tsv`, `srg` or `pdf` |
-| `citations` | each citation once, in id order: its `id`, `kind`, `claim` (a [locator](concepts.md#locators) in this version), `producer` (a registered producer's id, or null) and `supports`, as `[version, locator]` pairs |
+| `citations` | each citation once, in id order: its `id`, `kind`, `claim` (a [locator](concepts.md#locators) in this version) and `supports`, as `[version, locator]` pairs |
 
 A support inside the version itself names the version's own id; a support in a source names its sha256. A manifest depends on its version alone: keeping one version twice gives the same bytes, so a step re-run by a host gives the same content-addressed reference. When a version was kept, and anything else a host wants to record beside it, is the host's.
 
 **Recomputing ids.** Anyone can recompute every id from the manifests and the bytes, with no Bond state:
 
 - A source's id is the sha256 of its bytes.
-- A citation's id is the sha256 of `"bond.citation.v2\n"` followed by the canonical JSON of `{"claim", "kind", "producer", "supports"}`. In `supports`, the version's own id is replaced by `"self"`, and the pairs are sorted by their canonical JSON.
+- A citation's id is the sha256 of `"bond.citation.v3\n"` followed by the canonical JSON of `{"claim", "kind", "supports"}`. In `supports`, the version's own id is replaced by `"self"`, and the pairs are sorted by their canonical JSON.
 - A version Bond wrote has the id sha256 of `"bond.version.v2\n"` followed by the canonical JSON of `{"citations": sorted citation ids, "content": content_hash, "format": format}`. (A version whose only citation declares it a source throughout is a source: its id is its sha256.)
 
 Supports name other versions by id, so ids form a Merkle DAG: an output's id commits to everything beneath it. `verify` recomputes all of it from what the resolver returns and runs the write checks again. A manifest copied, edited or moved to the wrong key is caught, not trusted.
 
-A manifest holds no content: hashes, enums, positional locators and producer ids, never text from a document (`tests/test_private_data_stays_out_of_records.py` checks this against adversarial documents). A host keeps it beside the output as a sidecar file, an object or a database row, or embeds it in an export envelope. Object metadata is usually too small: S3 caps user metadata near 2 KB, and a summary with dozens of citations has a manifest of tens of KB.
+A manifest holds no content: hashes, enums and positional locators, never text from a document (`tests/test_private_data_stays_out_of_records.py` checks this against adversarial documents). A host keeps it beside the output as a sidecar file, an object or a database row, or embeds it in an export envelope. Object metadata is usually too small: S3 caps user metadata near 2 KB, and a summary with dozens of citations has a manifest of tens of KB.
 
 ## Ids
 

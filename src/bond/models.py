@@ -28,6 +28,7 @@ class CitationKind(Enum):
     SOURCE = "source"
     CLASSIFICATION = "classification"
     ASSESSMENT = "assessment"
+    DESCRIPTION = "description"
 
 
 # A version's id: a hash of its bytes, format and citations (see store.version_id).
@@ -68,34 +69,29 @@ class Citation:
     kind: CitationKind
     claim: Locator  # part of the document being written
     supports: list[Support]  # what the claim rests on, in order
-    # The tool that produced the claim, by id (e.g. "reducto"): required by the kinds that record a producer's
-    # output (transcription, classification, assessment), refused by the rest. Never free text.
-    producer: str | None = None
 
 
 @dataclass(frozen=True)
 class StoredCitation:
     """A citation as stored: what it was written as, plus its identity in the version that owns it."""
 
-    id: str  # the hash of its kind, claim, supports and producer, as written
+    id: str  # the hash of its kind, claim and supports, as written
     owner_version: VersionId
     kind: CitationKind
     claim: Locator
     supports: list[Ref]  # supports inside the owner point at owner_version
-    producer: str | None
 
     def as_written(self) -> Citation:
         """The citation as it was written and hashed: supports inside its owner are SelfRefs again."""
         return Citation(
             self.kind, self.claim,
             [SelfRef(s.locator) if s.version == self.owner_version else s for s in self.supports],
-            self.producer,
         )
 
     def to_dict(self) -> JsonObject:
         return {
             "id": self.id, "owner_version": self.owner_version, "kind": self.kind.value,
-            "claim": self.claim.to_dict(), "supports": [s.to_dict() for s in self.supports], "producer": self.producer,
+            "claim": self.claim.to_dict(), "supports": [s.to_dict() for s in self.supports],
         }
 
 
@@ -287,19 +283,17 @@ class WriteResult:
 
 @dataclass(frozen=True)
 class TranscriptionOf:
-    """A version that transcribes another: its producer, the documents it is filed in, and those it is the head of.
+    """A version that transcribes another: the documents it is filed in, and those it is the head of.
 
     A document that held it may hold another transcription now (of another version of the source, say), so read
     a document named in current, or the version itself, to read this transcription."""
 
     version: VersionId
-    producer: str | None  # the transcriber its citations name
     documents: list[str]  # every document whose history holds it
     current: list[str]  # the documents it is the head of now
 
     def to_dict(self) -> JsonObject:
-        return {"version": self.version, "producer": self.producer, "documents": self.documents,
-                "current": self.current}
+        return {"version": self.version, "documents": self.documents, "current": self.current}
 
 
 @dataclass(frozen=True)

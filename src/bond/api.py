@@ -582,18 +582,18 @@ class Bond:
     @_one_view
     def transcriptions_of(self, version: VersionId) -> list[TranscriptionOf]:
         """Versions whose TRANSCRIPTION citations rest on version: its transcriptions, found by what they cite,
-        never by their names, in the workspace that holds version. Each with its producer and where it is filed.
+        never by their names, in the workspace that holds version. Each with where it is filed.
         Raises UnknownVersion."""
         if (owner := self._held(version)) is not self:
             return owner.transcriptions_of(version)
-        found: dict[VersionId, str | None] = {}
-        for c in self.cited_by(Ref(version, VersionLocator())):
-            if c.kind is CitationKind.TRANSCRIPTION:
-                found.setdefault(c.owner_version, c.producer)
+        found = dict.fromkeys(
+            c.owner_version for c in self.cited_by(Ref(version, VersionLocator()))
+            if c.kind is CitationKind.TRANSCRIPTION
+        )
         transcriptions = []
-        for v, producer in found.items():
+        for v in found:
             holding = self._source.holding(v)
-            transcriptions.append(TranscriptionOf(v, producer, [d.name for d in holding],
+            transcriptions.append(TranscriptionOf(v, [d.name for d in holding],
                                                   [d.name for d in holding if d.head == v]))
         return transcriptions
 

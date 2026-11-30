@@ -1,7 +1,7 @@
 """The manifest: a version's record without its content, as a host keeps it beside the version's bytes.
 
 A manifest holds its format number, a version's id, content hash, format and canonical citations: hashes, enums,
-positional locators and producer ids, never text from a document. It depends on the version alone, so keeping one
+positional locators, never text from a document. It depends on the version alone, so keeping one
 version twice gives the same bytes; when it was kept is the host's to say. Anyone can recompute every id from a
 manifest and the bytes it names (bond.ids), so a manifest is checked, never trusted. docs/hosts.md specifies it.
 
@@ -19,10 +19,21 @@ from datetime import UTC, datetime, timedelta
 from .ids import canonical, dumps, is_source, supports
 from .jsonvalue import JsonObject, JsonValue
 from .locators import VersionLocator, locator_from_dict
-from .models import SELF, BondError, Citation, CitationKind, Content, Format, Ref, StoredCitation, Version, VersionId
+from .models import (
+    SELF,
+    BondError,
+    Citation,
+    CitationKind,
+    Content,
+    Format,
+    Ref,
+    StoredCitation,
+    Version,
+    VersionId,
+)
 from .parsers import Malformed, load_json
 
-FORMAT = 1  # the manifest format this Bond writes and reads; a manifest without "bond_manifest" is format 1
+FORMAT = 2  # the manifest format this Bond writes and reads
 
 
 @dataclass(frozen=True)
@@ -58,10 +69,11 @@ class Record:
 def manifest(new: NewVersion) -> bytes:
     """A version's manifest: canonical JSON of its format number, id, content hash, format and citations."""
     citations: list[JsonValue] = [
-        {"id": cid, "kind": c.kind.value, "claim": c.claim.to_dict(), "producer": c.producer,
+        {"id": cid, "kind": c.kind.value, "claim": c.claim.to_dict(),
          "supports": [[new.id if version == SELF else version, locator] for version, locator in supports(c)]}
         for cid, c in canonical(new.citations)
     ]
+
     value: JsonObject = {"bond_manifest": FORMAT, "id": new.id, "content_hash": new.content_hash,
                          "format": new.format.value, "citations": citations}
     return dumps(value).encode()
@@ -71,7 +83,7 @@ def from_manifest(data: bytes, version: VersionId | None = None) -> Record:
     """The record a manifest holds, read as version (by default, the id it names itself). Raises BondError for a
     manifest of a format this Bond doesn't read."""
     obj = _mapping(_load(data), "a manifest")
-    if (number := obj.get("bond_manifest", FORMAT)) != FORMAT:
+    if (number := obj.get("bond_manifest")) != FORMAT:
         raise BondError(f"a manifest of format {number!r}; this Bond reads format {FORMAT}")
     stored = VersionId(_text(obj, "id"))
     key = stored if version is None else version
@@ -86,12 +98,9 @@ def from_manifest(data: bytes, version: VersionId | None = None) -> Record:
                     refs.append(Ref(VersionId(sv), locator_from_dict(locator)))
                 case _:
                     raise BondError(f"a manifest holds {pair!r} where a support belongs; it is corrupt")
-        producer = c.get("producer")
-        if producer is not None and not isinstance(producer, str):
-            raise BondError(f"a manifest holds {producer!r} where a producer's id belongs; it is corrupt")
         citations.append(StoredCitation(
             id=_text(c, "id"), owner_version=key, kind=CitationKind(_text(c, "kind")),
-            claim=locator_from_dict(_mapping(c.get("claim"), "a locator")), supports=refs, producer=producer,
+            claim=locator_from_dict(_mapping(c.get("claim"), "a locator")), supports=refs,
         ))
     return Record(v, citations, stored)
 

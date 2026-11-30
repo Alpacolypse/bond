@@ -10,7 +10,6 @@ export function makeCitation(overrides: Partial<Citation> = {}): Citation {
     claim: { type: "version" },
     claim_text: null,
     supports: [],
-    producer: null,
     ...overrides,
   };
 }

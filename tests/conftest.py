@@ -15,7 +15,7 @@ from bond.folder import Folder
 from bond.host import Document, filing_problem
 from bond.ids import dumps, hash_bytes, version_id
 from bond.manifest import NewVersion, now
-from bond.models import Issue, Workspace
+from bond.models import Issue, Workspace, WriteResult
 from bond.parsers import JsonDoc, Malformed
 from bond.plans import FilingChange, WritePlan
 
@@ -153,3 +153,13 @@ def json_doc(text: str) -> JsonDoc:
     doc = JsonDoc.parse(text)
     assert not isinstance(doc, Malformed), doc
     return doc
+
+
+def transcribe(bond: Bond, document: str) -> WriteResult:
+    """Read the PDF document holds with pypdf, and write its text as `<document>.pypdf`: what a host does with a
+    producer's output, here the one Bond runs."""
+    from bond.importers import text_layer, write_next
+
+    pdf = bond.document(document).head
+    output, cited = text_layer.transcribe(bond.blob(pdf), pdf)
+    return write_next(bond, f"{document}.pypdf", output, Format.JSON, cited)
