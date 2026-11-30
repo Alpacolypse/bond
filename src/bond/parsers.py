@@ -575,11 +575,30 @@ class JsonDoc:
     def search(self, pattern: str) -> list[Match]:
         out: list[Match] = []
         for path, v in self._leaves():
-            if not isinstance(v, str):
+            if v is None:
                 continue
             keys = KeysContext(self._by_path[path][1][:-1])
-            out += [Match(JsonLocator(path, (s, e)), _snippet(v, s, e), keys) for s, e in _literal_matches(pattern, v)]
+            if isinstance(v, str):
+                out += [Match(JsonLocator(path, (s, e)), _snippet(v, s, e), keys)
+                        for s, e in _literal_matches(pattern, v)]
+            elif _is_value(pattern, v):  # a number or boolean is indivisible: the phrase must be all of it
+                out.append(Match(JsonLocator(path), json.dumps(v), keys))
         return out
+
+
+def _is_value(pattern: str, v: JsonValue) -> bool:
+    """Whether a phrase is a number or boolean: its JSON text (`7.2`, `true`), or the same number written otherwise
+    (`7.20`), since a file's spelling of a number isn't kept once it is read."""
+    text = json.dumps(v)
+    if _literal_matches(pattern, text) == [(0, len(text))]:
+        return True
+    if isinstance(v, bool):
+        return False
+    try:
+        number = json.loads(pattern)
+    except ValueError:
+        return False
+    return isinstance(number, (int, float)) and not isinstance(number, bool) and number == v
 
 
 # --- CSV ---------------------------------------------------------------------

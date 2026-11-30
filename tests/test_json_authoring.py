@@ -165,6 +165,24 @@ def test_an_uncited_value_is_named_by_its_path(bond, case):
     assert source.startswith("cite at /c: source citations are not allowed here")  # not an agent's to claim
 
 
+def test_an_agent_quotes_a_number_and_a_boolean_it_found(bond):
+    source = {"a1c": 7.2, "diabetic": True}
+    bond.write_document("labs", json.dumps(source).encode(), [Citation(CitationKind.SOURCE, JsonLocator(()), [])],
+                        format=Format.JSON)
+    tools = Tools(bond)
+    [a1c] = tools.search("7.2", document="labs")
+    [diabetic] = tools.search("true", document="labs")
+    assert (a1c.where, a1c.text, a1c.passage) == ("/a1c", "7.2", None)  # the value whole: there's no larger passage
+
+    def quoting(value, hit):
+        return {"$bond": {"cite": {"kind": "quote", "from": hit.handle}}, "value": value}
+
+    written(tools.write("summary", json.dumps({"a1c": quoting(7.2, a1c), "diabetic": quoting(True, diabetic)}),
+                        format=Format.JSON))
+    [wrong] = refused(tools.write("other", json.dumps({"a1c": quoting(8, a1c)}), format=Format.JSON, dry_run=True))
+    assert "quote claim '8' does not match its support '7.2'" in wrong
+
+
 def test_a_json_document_laid_out_otherwise_is_reformatted_by_its_first_write(bond, case):
     citations = [Citation(CitationKind.UNSOURCED, JsonLocator(()), [])]
     first = bond.write_document("compact", b'{"a":"x","b":[1,2]}', citations, format=Format.JSON).version

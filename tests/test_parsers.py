@@ -3,7 +3,7 @@ import pytest
 from bond import Format, JsonLocator, Locator, PdfLocator, TextLocator, VersionLocator
 from bond.formats import FORMATS, from_suffix, parse, sniff, spec
 from bond.locators import LocatorError
-from bond.parsers import MAX_JSON_DEPTH, JsonDoc, LineContext, Malformed, MarkdownDoc, ParsedDoc, load_json
+from bond.parsers import MAX_JSON_DEPTH, JsonDoc, KeysContext, LineContext, Malformed, MarkdownDoc, ParsedDoc, load_json
 from conftest import FIXTURES, json_doc
 
 
@@ -148,6 +148,22 @@ def test_json_locators_are_positions_and_translate_to_and_from_pointers():
 def test_json_search_ignores_escapes():
     [m] = json_doc('{"q": "say \\"hi\\" now"}').search('"hi"')
     assert m.locator == JsonLocator((0,), (4, 8))
+
+
+def test_json_search_finds_whole_numbers_and_booleans():
+    doc = json_doc('{"a1c": 7.20, "n": 12, "diabetic": true, "on": false, "x": null, "note": "A1c 7.2"}')
+
+    def found(phrase: str) -> list[Locator]:
+        return [m.locator for m in doc.search(phrase)]
+
+    assert found("7.2") == [JsonLocator((0,)), JsonLocator((5,), (4, 7))]  # the number whole; the string in part
+    assert found("7.20") == [JsonLocator((0,))]  # the number as the file spells it, not as it is read
+    assert found("12.0") == [JsonLocator((1,))]
+    assert found("TRUE") == [JsonLocator((2,))] and found("false") == [JsonLocator((3,))]
+    assert all(isinstance(at, JsonLocator) and at.span for p in ["7", "1", "1 2"] for at in found(p))  # indivisible
+    assert found("null") == []  # null is nothing to cite
+    [m] = doc.search("true")
+    assert (m.snippet, m.context) == ("true", KeysContext(()))
 
 
 def test_pdf_page_validation():
