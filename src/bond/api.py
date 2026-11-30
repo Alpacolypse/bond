@@ -701,21 +701,31 @@ class Bond:
         stored = record.version
         data = owner._source.blob(stored.content_hash)
         return (data is not None and hash_bytes(data) == stored.content_hash
-                and not isinstance(self._load(version), Malformed))
+                and not isinstance(self._loaded(version), Malformed))
 
     # --- helpers -------------------------------------------------------------
 
     def _load_version(self, version: VersionId) -> ParsedDoc | Malformed:
         """A stored version, parsed, or what is wrong with its bytes. Read through the self._load cache, which can't
-        go stale: versions are immutable."""
+        go stale: versions are immutable. Bytes the host doesn't have raise _BytesGone, which isn't cached, since
+        the host may have them again later (a file put back)."""
         owner = self._held(version)
         stored = owner._version(version)
         data = owner._source.blob(stored.content_hash)
-        return Malformed("its blob is missing") if data is None else parse(stored.format, data)
+        if data is None:
+            raise _BytesGone
+        return parse(stored.format, data)
+
+    def _loaded(self, version: VersionId) -> ParsedDoc | Malformed:
+        """A version, parsed, or what is wrong with its bytes (missing, or malformed)."""
+        try:
+            return self._load(version)
+        except _BytesGone:
+            return Malformed("its blob is missing")
 
     def _doc(self, version: VersionId) -> ParsedDoc:
         """A stored version, parsed; raises CorruptVersion if its bytes are missing or malformed."""
-        loaded = self._load(version)
+        loaded = self._loaded(version)
         if isinstance(loaded, Malformed):
             raise CorruptVersion(version, loaded.reason)
         return loaded
@@ -727,8 +737,15 @@ class Bond:
             raise ValueError(problem)
 
     def _locator_problem(self, ref: Ref) -> str | None:
-        """Why ref's locator isn't valid in its version, which must exist; None if it is."""
+        """Why ref's locator isn't valid in its version, which must exist; None if it is. The whole version is
+        valid whatever its bytes, so naming it needs none (a version whose bytes are gone can still be a base)."""
+        if isinstance(ref.locator, VersionLocator):
+            return None
         return self._doc(ref.version).check(ref.locator)
+
+
+class _BytesGone(Exception):
+    """A version's bytes aren't at its host now: never cached, unlike what is parsed from bytes that are there."""
 
 
 @dataclass(frozen=True)

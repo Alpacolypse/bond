@@ -368,7 +368,8 @@ def read(bond: Bond, document: str, citations: bool = False) -> Reading:
         bond.blob(version.id)
     except CorruptVersion:
         raise ToolError(f"{document!r} can't be read: the version Bond checked was changed or removed where the "
-                        "workspace keeps its files. Ask the person about it, or write the document again") from None
+                        "workspace keeps its files. Ask the person about it, or write the whole document again with "
+                        f"base={_prefix(version.id)!r}") from None
     if not spec(version.format).has_text:
         # Documents whose head transcribes this version: one that held such a transcription once may hold one of
         # another version of the source now.
@@ -505,7 +506,11 @@ def edit(
     started = _whole_version(bond, base)
     if isinstance(started, Problem):
         return Refused([started.message])
-    text = _render(bond, document, started)
+    try:
+        text = _render(bond, document, started)
+    except CorruptVersion:
+        return Refused([f"{document!r} can't be edited: the version Bond checked was changed or removed where the "
+                        f"workspace keeps its files. Write the whole document again with base={base!r}"])
     if isinstance(text, Problem):
         return Refused([text.message])
     problems: list[str] = []

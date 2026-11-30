@@ -230,3 +230,19 @@ def test_a_manifest_depends_on_its_version_alone(tmp_path: Path):
     assert json.loads(manifest(plan.new))["bond_manifest"] == 1 and "created_at" not in json.loads(manifest(plan.new))
     with pytest.raises(BondError, match="format 2"):
         from_manifest(manifest(plan.new).replace(b'"bond_manifest":1', b'"bond_manifest":2'))
+
+
+def test_an_agent_recovers_a_document_a_person_edited_by_writing_it_again(tmp_path: Path):
+    bond = with_policy(tmp_path)
+    name = cite_policy(bond)
+    (tmp_path / name).write_text("Edited by hand.\n")
+    tools = Tools(Folder(tmp_path).bond())  # a fresh engine: Bond's checked version can't be read now
+    with pytest.raises(ToolError) as told:
+        tools.read(name, citations=True)
+    base = str(told.value).rsplit("base=", 1)[1].strip("'")  # read names the base to write from
+    assert base == bond.document(name).head[:12]
+    [issue] = refused(tools.edit(name, [Edit("hand", "Bond")], base))
+    assert "can't be edited" in issue and f"base={base!r}" in issue
+    [hit] = tools.search(QUOTE, document="policies/ip112.md")
+    written(tools.write(name, f'<bond:cite kind="quote" from="{hit.handle}">{hit.text}</bond:cite>\n', base))
+    assert Folder(tmp_path).drift() == [] and (tmp_path / name).read_text().startswith(QUOTE)
