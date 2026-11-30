@@ -17,7 +17,6 @@ from pypdf import PdfWriter
 
 from bond import (
     ALLOW_GAPS,
-    Bond,
     Citation,
     CitationKind,
     Format,
@@ -27,10 +26,10 @@ from bond import (
     VersionLocator,
     WriteError,
 )
-from bond.authoring import Tools
 from bond.importers import OutputError, reducto, text_layer
 from bond.importers.reducto import import_reducto
 from bond.models import SupportStatus, VersionId
+from bond.sync import Bond, Tools, call
 from conftest import FIXTURES, local, refused, transcribe, written
 
 FAX = (FIXTURES / "fax_case_001.pdf").read_bytes()
@@ -102,7 +101,7 @@ def test_a_vendors_output_is_written_as_returned_and_is_the_same_however_it_came
     pdf = bond.ingest("fax_case_001", FAX, format=Format.PDF).version
     written_here = bond.write_document("fax_case_001.reducto", PARSE, reducto.citations(PARSE, pdf), format=Format.JSON)
     assert bond.blob(written_here.version) == PARSE  # byte-for-byte
-    imported = import_reducto(local(tmp_path / "other"), FAX, PARSE, "fax_case_001")
+    imported = call(import_reducto, local(tmp_path / "other"), FAX, PARSE, "fax_case_001")
     assert imported.parse.version == written_here.version  # the same version, written here or imported
 
 

@@ -10,10 +10,10 @@ from bond import (
     SupportStatus,
     TextLocator,
     VersionLocator,
-    details,
 )
 from bond.normalize import normalize
 from bond.parsers import KeysContext, LineContext
+from bond.sync import details
 
 
 def test_fixture_phrases_are_found_with_raw_locators(bond, case):

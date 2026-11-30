@@ -84,14 +84,14 @@ class Folder:
 
     # --- the Resolver ---
 
-    def names(self) -> list[str]:
+    async def names(self) -> list[str]:
         return [d.name for d in self._documents()]
 
-    def documents(self, names: Sequence[str]) -> Mapping[str, Document]:
+    async def documents(self, names: Sequence[str]) -> Mapping[str, Document]:
         wanted = set(names)
         return {d.name: d for d in self._documents() if d.name in wanted}
 
-    def contents(self, ids: Sequence[str]) -> Mapping[str, Content]:
+    async def contents(self, ids: Sequence[str]) -> Mapping[str, Content]:
         wanted = set(ids)
         found: dict[str, Content] = {}
         for d in self._documents():
@@ -121,7 +121,7 @@ class Folder:
             docs.append(Document(name, head, entry.title if entry else None, earlier))
         return docs
 
-    def read(self, sha256s: Sequence[str]) -> Mapping[str, bytes]:
+    async def read(self, sha256s: Sequence[str]) -> Mapping[str, bytes]:
         wanted = {h for h in sha256s if _is_hash(h)}
         found: dict[str, bytes] = {}
         for path in self._files():
@@ -131,13 +131,13 @@ class Folder:
                 wanted.discard(sha)
         return found
 
-    def manifests(self, versions: Sequence[VersionId]) -> Mapping[VersionId, bytes]:
+    async def manifests(self, versions: Sequence[VersionId]) -> Mapping[VersionId, bytes]:
         paths = {v: self.meta / "manifests" / f"{v}.json" for v in versions if _is_hash(v)}
         return {v: path.read_bytes() for v, path in paths.items() if path.is_file()}
 
     # --- keep ---
 
-    def keep(self, plan: WritePlan) -> bool:
+    async def keep(self, plan: WritePlan) -> bool:
         """Keep a plan in the folder: note the sources it cites, then its manifest, then file it (its record in
         .bond), then write its file. Raises WriteError for a name that isn't a path in the folder, or with
         filing_problem's conflict if the document moved since the plan was made."""
@@ -155,7 +155,7 @@ class Folder:
                 if (body := plan.new.manifest) is not None:
                     _create(self.meta / "manifests" / f"{f.version}.json", body)
             else:
-                found = self.read([f.content.sha256]).get(f.content.sha256)
+                found = (await self.read([f.content.sha256])).get(f.content.sha256)
                 if found is None:
                     raise BondError(f"the folder holds no content {f.content.sha256[:12]}… to file")
                 data = found

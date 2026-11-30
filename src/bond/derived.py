@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import threading
 from collections import OrderedDict
-from collections.abc import Callable
 
 from .formats import parse
 from .ids import hash_bytes
@@ -74,11 +73,10 @@ class _Kept:
 _KEPT = _Kept(DEFAULT_BUDGET)
 
 
-def parsed(content_hash: str, format: Format, read: Callable[[], bytes | None]) -> Parsed | None:
-    """The parse of the version with these bytes and format, if the host still has them (read() gives them): kept
-    from an earlier call in this process, or parsed now. None if the host doesn't have the bytes, whatever was kept.
-    Bytes that don't hash to content_hash are malformed, and nothing derived from them is kept."""
-    data = read()
+def parsed(content_hash: str, format: Format, data: bytes | None) -> Parsed | None:
+    """The parse of the version with these bytes and format, if the host still has them (data, as it gave them):
+    kept from an earlier call in this process, or parsed now. None if the host doesn't have the bytes, whatever was
+    kept. Bytes that don't hash to content_hash are malformed, and nothing derived from them is kept."""
     if data is None:
         return None
     key = (content_hash, format)

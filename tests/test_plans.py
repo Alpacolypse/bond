@@ -21,6 +21,7 @@ from bond.folder import Folder
 from bond.models import Content
 from bond.plans import WritePlan
 from bond.policies import ALLOW_GAPS
+from bond.sync import Bond, call
 from conftest import folder, local
 
 TEXT = "A note."
@@ -30,7 +31,7 @@ WHOLE = [Citation(CitationKind.SOURCE, VersionLocator(), [])]
 def test_planning_stores_nothing_and_commit_writes(bond):
     plan = bond.plan_write("note", TEXT, WHOLE, format=Format.MARKDOWN)
     assert plan.version is not None
-    assert bond.documents() == [] and bond._source.record(plan.version) is None
+    assert bond.documents() == [] and call(bond._source.record, plan.version) is None
     result = bond.commit(plan)
     assert result.advanced and result.version == plan.version and bond.document("note").head == plan.version
 
@@ -56,12 +57,12 @@ def test_a_plan_whose_document_moved_is_refused_and_files_nothing(bond):
     with pytest.raises(WriteError) as e:
         bond.commit(late)
     assert e.value.codes == [IssueCode.STALE_BASE]
-    assert late.version is not None and bond._source.record(late.version) is None
+    assert late.version is not None and call(bond._source.record, late.version) is None
 
 
 def test_a_plan_commits_from_another_bond_of_its_workspace(bond):
     plan = bond.plan_write("note", TEXT, WHOLE, format=Format.MARKDOWN, title="A note")
-    other = Folder(folder(bond).root).bond()  # another engine on the same folder
+    other = Bond(Folder(folder(bond).root).bond())  # another engine on the same folder
     assert other.commit(plan).advanced
     assert bond.document("note").head == plan.version and bond.document("note").title == "A note"
 

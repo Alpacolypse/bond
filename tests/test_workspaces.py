@@ -11,7 +11,6 @@ from pathlib import Path
 import pytest
 
 from bond import (
-    Bond,
     Citation,
     CitationKind,
     Format,
@@ -22,9 +21,9 @@ from bond import (
     VersionId,
     VersionLocator,
     WriteError,
-    details,
 )
-from bond.authoring import Grounds, ToolError, Tools
+from bond.authoring import Grounds, ToolError
+from bond.sync import Bond, Tools, details
 from conftest import FIXTURES, local, rewrite_record, written
 
 CRITERION = "A needed repair still not made after at least 6 weeks of written notice to the landlord."
@@ -84,7 +83,7 @@ def test_a_case_cites_a_linked_workspace_where_it_is(spaces, policies):
     assert [n.version for n in trace.nodes] == [determination, summary, policy] and trace.unreachable == frozenset()
     assert case.check_support(Ref(determination, VersionLocator())).status is SupportStatus.SUPPORTED
     assert case.verify(determination) == []
-    assert details.owner(case, summary) is policies and details.filed_in(case, summary)[0].name == "criteria/IP-112"
+    assert details.owner(case, summary) is policies._inner and details.filed_in(case, summary)[0].name == "criteria/IP-112"
     assert case.text(Ref(summary, VersionLocator())).startswith("Criterion 2")
 
 

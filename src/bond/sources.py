@@ -58,7 +58,7 @@ def readable(name: str) -> Format:
     return fmt
 
 
-def add_sources(bond: Bond, files: Sequence[NewSource], update: bool = False) -> AddResult:
+async def add_sources(bond: Bond, files: Sequence[NewSource], update: bool = False) -> AddResult:
     """Add files to bond as sources, each under its name; all or none pass the checks first.
 
     A name already taken is refused unless update, which adds the file as that document's next version. A file
@@ -70,12 +70,12 @@ def add_sources(bond: Bond, files: Sequence[NewSource], update: bool = False) ->
     formats = [readable(n) for n in names]
     if len(set(names)) < len(names):
         raise BondError("two of these files would have the same name; add one under another name")
-    if not update and (taken := [n for n in names if bond.find(n)]):
+    if not update and (taken := [n for n in names if await bond.find(n)]):
         raise BondError(f"{bond.workspace.name!r} already has a document named {', '.join(map(repr, taken))}; add "
                         "it under another name, or as that document's next version")
     added = []
     for f, fmt in zip(files, formats, strict=True):
-        existing = bond.find(f.name)
-        result = bond.ingest(f.name, f.data, format=fmt, base=existing.head if existing else None)
+        existing = await bond.find(f.name)
+        result = await bond.ingest(f.name, f.data, format=fmt, base=existing.head if existing else None)
         added.append(Added(f.name, result.advanced))
     return AddResult(added, no_text_note(formats))

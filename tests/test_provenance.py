@@ -14,15 +14,15 @@ from bond import (
     SupportStatus,
     TextLocator,
     VersionLocator,
-    details,
 )
 from bond import (
     CitationKind as K,
 )
-from bond.authoring import Shortfall, Tools
+from bond.authoring import Shortfall
 from bond.locators import CsvLocator, Locator
 from bond.models import SupportReason
 from bond.parsers import CsvDoc, Malformed, MarkdownDoc, ParsedDoc
+from bond.sync import Tools, details
 from conftest import json_doc, local, refused, written
 
 

@@ -15,10 +15,11 @@ from typing import Any
 import pytest
 import seed
 
-from bond import Bond, CitationKind, Format, Ref, VersionLocator, details
-from bond.authoring import AGENT_POLICY, Tools
+from bond import CitationKind, Format, Ref, VersionLocator
+from bond.authoring import AGENT_POLICY
 from bond.jsonvalue import JsonValue
 from bond.locators import locator_from_dict
+from bond.sync import Bond, Tools, details
 from conftest import folder, refused, transcribe, written
 
 HASH = re.compile(r"[0-9a-f]{64}")

@@ -16,9 +16,9 @@ from bond import (
     TextLocator,
     VersionId,
     VersionLocator,
-    details,
 )
 from bond.models import Issue, SupportStatus
+from bond.sync import details
 from case_001 import SUMMARY, build_citations
 from conftest import Versioned, planned_issues, rewrite_record, store_unchecked
 

@@ -2,10 +2,11 @@
 
 import pytest
 
-from bond import Bond, Format, Ref, VersionLocator, WriteError
-from bond.authoring import Edit, Tools
+from bond import Format, Ref, VersionLocator, WriteError
+from bond.authoring import Edit
 from bond.formats import from_suffix, parse
 from bond.parsers import Malformed, SrgDoc
+from bond.sync import Bond, Tools
 from conftest import FIXTURES, refused, written
 
 POLICY = '''# Repair and deduct intake

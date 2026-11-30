@@ -7,7 +7,6 @@ import pytest
 
 from bond import (
     ALLOW_GAPS,
-    Bond,
     Citation,
     CitationKind,
     Format,
@@ -16,13 +15,13 @@ from bond import (
     TextLocator,
     VersionLocator,
     WriteError,
-    details,
 )
 from bond import IssueCode as E
-from bond.authoring import ToolError, Tools
+from bond.authoring import ToolError
 from bond.authoring.handles import BadHandle, format_handle, parse_handle
 from bond.formats import sniff
 from bond.locators import CsvLocator, LocatorError, contains, locator_from_dict, overlaps
+from bond.sync import Bond, Tools, call, details
 from conftest import refused, written
 
 FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "expenses_case_001.csv"
@@ -185,6 +184,6 @@ def test_a_cell_rests_on_another_cell_of_the_same_table(bond):
 def test_the_viewer_api_serves_cells(bond, claims):
     from bond.http import viewer
 
-    a = viewer.claim_annotations(bond, claims)
+    a = call(viewer.claim_annotations, bond, claims)
     assert a["units"][0] == {"locator": {"type": "csv", "row": 0, "column": 0}, "kinds": ["source"], "text": "expense_id"}
     assert a["gaps"] == []

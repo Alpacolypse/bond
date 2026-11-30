@@ -1,6 +1,7 @@
 import pytest
 
-from bond import CitationKind, Format, IssueCode, Ref, UnknownVersion, VersionLocator, WriteError, details
+from bond import CitationKind, Format, IssueCode, Ref, UnknownVersion, VersionLocator, WriteError
+from bond.sync import details
 from conftest import FIXTURES, local
 
 

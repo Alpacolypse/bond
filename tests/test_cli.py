@@ -7,6 +7,7 @@ import pytest
 from bond import Format
 from bond.cli import _is_loopback, main, mcp_served, parse, view_workspaces
 from bond.local import Home
+from bond.sync import Bond, Tools
 from conftest import local
 
 
@@ -16,10 +17,10 @@ def test_view_opens_a_workspace_in_the_home_without_creating_one(tmp_path, capsy
     assert "no workspace named 'store'" in capsys.readouterr().err
     assert home.names() == []
     home.create("store")
-    bond = home.open("store")
+    bond = Bond(home.open("store"))
     bond.ingest("fax", b"Fax.", format=Format.MARKDOWN)
     offered = view_workspaces(parse(["view", "--workspace", "store", "--home", str(home.root)]))
-    assert offered.names() == ["store"] and [d.name for d in offered.open("store").documents()] == ["fax"]
+    assert offered.names() == ["store"] and [d.name for d in Bond(offered.open("store")).documents()] == ["fax"]
 
 
 def test_the_cli_serves_local_workspaces_only(tmp_path):
@@ -47,13 +48,13 @@ def test_mcp_serves_a_workspace_linked_to_what_it_may_cite(tmp_path):
     home = Home(tmp_path / "home")
     for name in ("policies", "case-001"):
         home.create(name)
-    policies = home.open("policies")
+    policies = Bond(home.open("policies"))
     policies.ingest("policy", b"Six weeks.", format=Format.MARKDOWN)
     at_home = ["--home", str(home.root)]
     served = mcp_served(parse(["mcp", "--workspace", "case-001", "--link", "policies", *at_home]))
     [name] = served.workspaces.names()
-    tools = served.tools(name)
-    assert (name, tools.bond.workspace.name, tools.bond.documents()) == ("case-001", "case-001", [])
+    tools = Tools(served.tools(name))
+    assert (name, tools.bond.workspace.name, Bond(tools.bond).documents()) == ("case-001", "case-001", [])
     assert [b.workspace.name for b in tools.bond.links()] == ["policies"]
     assert [d.document for d in tools.documents("policies")] == ["policy"]
     [hit] = tools.search("Six weeks")

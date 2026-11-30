@@ -35,6 +35,7 @@ The command serves the home's workspaces. A deployment on its own system of reco
 from __future__ import annotations
 
 import argparse
+import asyncio
 import importlib
 import ipaddress
 import sys
@@ -176,7 +177,7 @@ def run_add(args: argparse.Namespace) -> int:
         bond = home_of(args).open(args.workspace)
         workspace = bond.workspace.name
         try:
-            result = add_sources(bond, files, update=args.update)
+            result = asyncio.run(add_sources(bond, files, update=args.update))
         except BondError as e:
             hint = "; use --as for another name, or --update" if "already has a document" in str(e) else ""
             raise BondError(f"{e}{hint}") from None
@@ -209,34 +210,39 @@ def run_transcribe(args: argparse.Namespace) -> int:
             raise BondError("--of names the version a written output was read from: give the output with --output")
         if args.output is not None and not args.output.is_file():
             raise BondError(f"not a file: {args.output}")
-        bond = home_of(args).open(args.workspace)
-        version = VersionId(args.source) if args.source is not None else bond.document(args.document).head
-        if version not in bond.history(args.document):
-            raise BondError(f"{args.document!r} has never held version {version[:12]}…")
-        source = bond.blob(version)
-        fmt = details.version(bond, version).format
-        if spec(fmt).has_text:
-            raise BondError(f"{args.document!r} is {fmt.value}, which has text of its own: it is read, searched and "
-                            "cited as it is, never transcribed")
-        if args.output is not None and args.producer == reducto.NAME:
-            producer, output = reducto.NAME, args.output.read_bytes()
-            cited = reducto.citations(output, version)
-        elif args.output is not None:
-            producer, output = text_layer.PRODUCER, args.output.read_bytes()
-            cited = text_layer.citations(output, version)
-        else:
-            producer = text_layer.PRODUCER
-            output, cited = text_layer.transcribe(source, version)
-        name = f"{args.document}.{producer}"
-        existing = bond.find(name)  # bond transcribe is the only writer of its output documents
-        result = bond.write_document(name, output, cited, format=Format.JSON,
-                                     base=existing.head if existing else None)
-        print(f"transcribed {args.document!r} as {name!r}" if result.advanced else
-              f"{name!r} already is this transcription; nothing written")
-        return 0
+        return asyncio.run(_transcribe(args, home_of(args).open(args.workspace)))
     except BondError as e:
         print(f"bond transcribe: {e}", file=sys.stderr)
         return 1
+
+
+async def _transcribe(args: argparse.Namespace, bond: Bond) -> int:
+    from .importers import reducto, text_layer
+
+    version = VersionId(args.source) if args.source is not None else (await bond.document(args.document)).head
+    if version not in await bond.history(args.document):
+        raise BondError(f"{args.document!r} has never held version {version[:12]}…")
+    source = await bond.blob(version)
+    fmt = (await details.version(bond, version)).format
+    if spec(fmt).has_text:
+        raise BondError(f"{args.document!r} is {fmt.value}, which has text of its own: it is read, searched and "
+                        "cited as it is, never transcribed")
+    if args.output is not None and args.producer == reducto.NAME:
+        producer, output = reducto.NAME, args.output.read_bytes()
+        cited = reducto.citations(output, version)
+    elif args.output is not None:
+        producer, output = text_layer.PRODUCER, args.output.read_bytes()
+        cited = text_layer.citations(output, version)
+    else:
+        producer = text_layer.PRODUCER
+        output, cited = text_layer.transcribe(source, version)
+    name = f"{args.document}.{producer}"
+    existing = await bond.find(name)  # bond transcribe is the only writer of its output documents
+    result = await bond.write_document(name, output, cited, format=Format.JSON,
+                                       base=existing.head if existing else None)
+    print(f"transcribed {args.document!r} as {name!r}" if result.advanced else
+          f"{name!r} already is this transcription; nothing written")
+    return 0
 
 
 def run_link(args: argparse.Namespace) -> int:

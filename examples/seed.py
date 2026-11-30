@@ -26,7 +26,6 @@ from pathlib import Path
 from bond import (
     ALLOW_GAPS,
     STRICT,
-    Bond,
     CitationKind,
     Format,
     JsonLocator,
@@ -34,7 +33,6 @@ from bond import (
     Ref,
     VersionId,
     VersionLocator,
-    details,
 )
 from bond.importers.reducto import import_reducto
 from bond.jsonvalue import JsonObject
@@ -43,6 +41,7 @@ from bond.local.home import WORKSPACES
 from bond.locators import format_pointer
 from bond.models import WriteResult
 from bond.parsers import JsonDoc, Malformed
+from bond.sync import Bond, call, details
 from case_001 import (
     EXPENSE_CITATIONS,
     EXPENSE_HISTORY,
@@ -241,7 +240,7 @@ def write(bond: Bond, docs: dict[str, VersionId], key: str, name: str, content: 
 
 def import_fax(bond: Bond, docs: dict[str, VersionId], case: str, ocr: Path) -> None:
     pdf = (FIXTURES / f"fax_case_{case}.pdf").read_bytes()
-    imported = import_reducto(bond, pdf, ocr.read_bytes(), f"fax_case_{case}")
+    imported = call(import_reducto, bond, pdf, ocr.read_bytes(), f"fax_case_{case}")
     docs[f"pdf_{case}"] = imported.pdf.version
     docs[f"fax_{case}"] = imported.parse.version
 
@@ -331,12 +330,12 @@ def build(root: Path) -> None:
     """A Bond home at root: a workspace per case, and a policies workspace each case links to and cites."""
     home = Home(root)
     home.create("policies")
-    policies = home.open("policies")
+    policies = Bond(home.open("policies"))
     policy = policies.ingest("policy_ip112", FIXTURES / "policy_ip112.md")
     retitle(policies)
     for case in ("001", "003"):
         home.create(f"case-{case}")
-        bond = home.open(f"case-{case}")
+        bond = Bond(home.open(f"case-{case}"))
         docs = seed(bond, case, policies)
         print_summary(bond, root, docs)
         home.link(f"case-{case}", "policies")

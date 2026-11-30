@@ -5,8 +5,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from bond import Citation, CitationKind, Format, Ref, UnknownDocument, VersionLocator, WriteError, details
+from bond import Citation, CitationKind, Format, Ref, UnknownDocument, VersionLocator, WriteError
 from bond import IssueCode as E
+from bond.sync import details
 
 
 def source():

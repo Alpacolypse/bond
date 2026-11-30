@@ -4,10 +4,10 @@ import json
 
 import pytest
 
-from bond import Bond, Citation, CitationKind, Format, JsonLocator, Ref, SelfRef, VersionId, VersionLocator, details
-from bond.authoring import Tools
+from bond import Citation, CitationKind, Format, JsonLocator, Ref, SelfRef, VersionId, VersionLocator
 from bond.authoring.jsonmarkup import canonical, compile, render
 from bond.authoring.markup import Unrenderable
+from bond.sync import Bond, Tools, details
 from conftest import json_doc, local, refused, written
 
 

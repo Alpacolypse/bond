@@ -4,7 +4,6 @@ import pytest
 
 from bond import (
     ALLOW_GAPS,
-    Bond,
     Citation,
     Format,
     JsonLocator,
@@ -14,7 +13,6 @@ from bond import (
     TextLocator,
     VersionId,
     VersionLocator,
-    details,
 )
 from bond import (
     CitationKind as K,
@@ -22,9 +20,10 @@ from bond import (
 from bond import (
     SupportStatus as S,
 )
-from bond.authoring import ToolError, Tools
+from bond.authoring import ToolError
 from bond.locators import CsvLocator
 from bond.models import SupportReason as R
+from bond.sync import Bond, Tools, details
 from conftest import FIXTURES, local, rewrite_record, store_unchecked
 
 

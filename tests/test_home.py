@@ -9,6 +9,7 @@ import pytest
 from bond import BondError
 from bond.cli import main, mcp_workspaces, parse
 from bond.local import DECISIONS, ENV, Home, default_home
+from bond.sync import Bond
 from conftest import FIXTURES
 
 
@@ -49,7 +50,7 @@ def test_a_workspace_is_a_folder_named_in_the_home(home, tmp_path):
     mine = tmp_path / "My cases" / "Jones"
     assert home.create("jones", mine) == mine.resolve()  # a folder the person already keeps their files in
     (mine / "intake.md").write_text("Ceiling leak.\n")
-    assert [d.name for d in home.open("jones").documents()] == ["intake.md"]
+    assert [d.name for d in Bond(home.open("jones")).documents()] == ["intake.md"]
     for bad in ("", "   "):
         with pytest.raises(BondError, match="blank"):
             home.create(bad)
@@ -61,7 +62,7 @@ def test_a_workspace_is_a_folder_named_in_the_home(home, tmp_path):
 def test_new_makes_a_workspace_named_as_given_and_never_twice(home, capsys):
     assert run(home, "new", "smith") == 0
     assert home.names() == ["smith"]
-    bond = home.open("smith")
+    bond = Bond(home.open("smith"))
     assert bond.workspace.name == "smith"
     assert run(home, "new", "smith") == 1
     assert "already a workspace named 'smith'" in capsys.readouterr().err
@@ -73,7 +74,7 @@ def test_add_copies_files_in_as_sources_named_after_them_with_where_they_came_fr
     assert run(home, "add", "smith", str(given["fax.md"]), str(given["notes.md"])) == 0
     assert "added" in capsys.readouterr().out
     given["fax.md"].write_text("Changed after it was added.", encoding="utf-8")  # the copy in Bond stays as added
-    bond = home.open("smith")
+    bond = Bond(home.open("smith"))
     assert [d.name for d in bond.documents()] == ["fax.md", "notes.md"]
     fax = bond.find("fax.md")
     assert fax is not None and bond.blob(fax.head) == b"# Fax\n\nCeiling leak for six weeks.\n"
@@ -91,7 +92,7 @@ def test_add_refuses_a_taken_name_unless_told_how_to_treat_it(home, tmp_path, ca
     assert run(home, "add", "smith", str(first), "--update") == 0
     assert run(home, "add", "smith", str(first), "--update") == 0  # the same bytes again: nothing new
     assert "nothing added" in capsys.readouterr().out
-    bond = home.open("smith")
+    bond = Bond(home.open("smith"))
     assert [d.name for d in bond.documents()] == ["fax-2.md", "fax.md"]
     assert len(bond.history("fax.md")) == 2
 
@@ -105,7 +106,7 @@ def test_add_checks_every_file_before_adding_any(home, tmp_path, capsys):
     assert "not a file" in capsys.readouterr().err
     assert run(home, "add", "smith", str(given["fax.md"]), str(given["fax.md"]), "--as", "x.md") == 1
     assert "--as names one file" in capsys.readouterr().err
-    bond = home.open("smith")
+    bond = Bond(home.open("smith"))
     assert bond.documents() == []
 
 
@@ -161,11 +162,11 @@ def test_mcp_serves_workspaces_by_name_with_what_they_link_to(home, tmp_path):
     run(home, "link", "smith", "--to", "criteria")
     served = mcp_workspaces(parse(["mcp", "--workspace", "smith", "--workspace", "jones", "--home", str(home.root)]))
     assert served.names() == ["smith", "jones"]
-    [criteria] = served.open("smith").links()
-    assert criteria.workspace.name == "criteria" and served.open("jones").links() == []
-    assert [d.name for d in criteria.documents()] == ["mp112.md"]
+    [criteria] = Bond(served.open("smith")).links()
+    assert criteria.workspace.name == "criteria" and Bond(served.open("jones")).links() == []
+    assert [d.name for d in Bond(criteria).documents()] == ["mp112.md"]
     run(home, "link", "jones", "--to", "criteria")  # a link made while serving counts from the next call
-    assert [b.workspace.name for b in served.open("jones").links()] == ["criteria"]
+    assert [b.workspace.name for b in Bond(served.open("jones")).links()] == ["criteria"]
 
 
 def test_mcp_never_creates_a_workspace_by_name(home, capsys):
@@ -177,7 +178,7 @@ def test_mcp_never_creates_a_workspace_by_name(home, capsys):
 def test_mcp_opens_a_workspace_once_however_often_it_is_named(home, tmp_path):
     run(home, "new", "smith")
     served = mcp_workspaces(parse(["mcp", "--workspace", "smith", "--link", "smith", "--home", str(home.root)]))
-    assert served.open("smith").links() == []  # never linked to itself
+    assert Bond(served.open("smith")).links() == []  # never linked to itself
     with pytest.raises(BondError, match="two workspaces given are named 'smith'"):
         mcp_workspaces(parse(["mcp", "--workspace", "smith", "--workspace", "smith", "--home", str(home.root)]))
 
@@ -190,7 +191,7 @@ def test_bond_grant_lets_a_configuration_work_in_a_workspace_until_revoked(home,
     capsys.readouterr()
     assert run(home, "workspaces") == 0 and capsys.readouterr().out == "smith  (granted to: desktop)\n"
     served = mcp_workspaces(parse(["mcp", "--grants", "desktop", "--home", str(home.root)]))
-    assert served.names() == ["smith"] and served.open("smith").workspace.name == "smith"
+    assert served.names() == ["smith"] and Bond(served.open("smith")).workspace.name == "smith"
     served = mcp_workspaces(parse(["mcp", "--grants", "claude-code", "--home", str(home.root)]))
     assert served.names() == []
     assert run(home, "grant", "smith", "--to", "desktop", "--remove") == 0
@@ -223,6 +224,6 @@ def test_bond_transcribe_reads_a_pdfs_text_layer_or_writes_a_producers_output(ho
     assert "name the producer with --with" in capsys.readouterr().err
     assert run(home, "transcribe", "smith", "fax_case_001.pdf.pypdf") == 1
     assert "which has text of its own" in capsys.readouterr().err
-    smith = home.open("smith")
+    smith = Bond(home.open("smith"))
     assert [d.name for d in smith.documents()] == [
         "fax_case_001.pdf", "fax_case_001.pdf.pypdf", "fax_case_001.pdf.reducto"]

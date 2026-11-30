@@ -8,11 +8,11 @@ from typing import Any
 from mcp import Client
 from mcp_types import TextContent
 
-from bond import Bond, CitationKind, Ref, VersionLocator, details
-from bond.authoring import Tools
+from bond import CitationKind, Ref, VersionLocator
 from bond.mcp.server import create_server
-from bond.workspaces import Fixed, Workspaces
-from conftest import folder, local, written
+from bond.sync import Bond, Tools, details
+from bond.workspaces import Workspaces
+from conftest import fixed, folder, local, written
 
 FINDING = "No significant damage to other rooms."
 CASE = "case-001"  # the name the server serves the bond fixture under
@@ -33,7 +33,7 @@ def session(
 ) -> Any:
     """Run steps against a server over one workspace, served as CASE, linked to sources."""
     bond.set_links(list(sources.values()))
-    return serve(Fixed({CASE: bond}), steps)
+    return serve(fixed({CASE: bond}), steps)
 
 
 async def call(client: Client, tool: str, **arguments: Any) -> Any:
@@ -86,7 +86,7 @@ def test_the_instructions_list_each_workspace_and_its_links_or_that_there_are_no
     async def steps(client: Client):
         return client.instructions, await error(client, "documents", workspace=CASE)
 
-    instructions, refused = serve(Fixed({}), steps)
+    instructions, refused = serve(fixed({}), steps)
     assert instructions is not None and "No workspaces are available to you yet." in instructions
     assert f"{CASE!r} isn't a workspace you can work in (you can in: none yet)" in refused
 
@@ -148,7 +148,7 @@ def test_one_server_serves_several_workspaces_by_name_and_citing_stays_within_on
         return client.instructions, here, there, other, elsewhere, unknown, listed
 
     instructions, here, there, other, elsewhere, unknown, listed = serve(
-        Fixed({"case-001": one, "case-002": two}), steps)
+        fixed({"case-001": one, "case-002": two}), steps)
     assert instructions is not None and "- 'case-001'\n- 'case-002'\n" in instructions
     assert here["status"] == "written" and here["support"] == "supported"
     # A handle from one workspace names nothing in the other, so a write there can't cite it.
@@ -170,7 +170,7 @@ def test_workspaces_are_looked_up_on_each_call_so_one_granted_later_is_served(bo
         after = await call(client, "documents", workspace=CASE)
         return before, after
 
-    before, after = serve(Fixed(workspaces), steps)
+    before, after = serve(fixed(workspaces), steps)
     assert "isn't a workspace you can work in" in before
     assert {"document": "fax_case_001.reducto", "format": "json"} in after
 
@@ -238,7 +238,7 @@ def test_a_workspace_that_isnt_linked_cant_be_read_naming_the_linked_ones(bond, 
             await error(client, "search", workspace="case-002", phrases=["gait"], from_workspace="policies"),
         )
 
-    unlinked, unlisted, no_links = serve(Fixed({CASE: bond, "case-002": other}), steps)
+    unlinked, unlisted, no_links = serve(fixed({CASE: bond, "case-002": other}), steps)
     assert "this workspace doesn't link to 'case-002' (it links to: 'policies')" in unlinked
     assert "(it links to: 'policies')" in unlisted
     assert "doesn't link to 'policies' (it links to: none)" in no_links

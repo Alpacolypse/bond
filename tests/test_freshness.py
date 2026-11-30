@@ -14,7 +14,8 @@ from bond import (
     TextLocator,
     VersionLocator,
 )
-from bond.authoring import AGENT_POLICY, Tools
+from bond.authoring import AGENT_POLICY
+from bond.sync import Tools
 from conftest import FIXTURES, Versioned, planned_issues, transcribe, written
 
 NOTE = "Six weeks of written notice."

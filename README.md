@@ -48,8 +48,9 @@ The agent gets the authoring tools (`documents`, `read`, `search`, `trace`, `wri
 ```python
 from bond import Citation, CitationKind, Ref, TextLocator, VersionLocator
 from bond.folder import Folder
+from bond.sync import Bond                                 # Bond is async; bond.sync runs each call for scripts
 
-bond = Folder("./cases/case-001").bond()                   # a folder of files, as a workspace
+bond = Bond(Folder("./cases/case-001").bond())             # a folder of files, as a workspace
 bond.ingest("policy.md", "fixtures/policy_ip112.md")       # a source, filed as "policy.md"
 [hit] = bond.search("at least 6 weeks of written notice")
 

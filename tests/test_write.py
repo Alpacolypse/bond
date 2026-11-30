@@ -16,12 +16,12 @@ from bond import (
     VersionId,
     VersionLocator,
     WriteError,
-    details,
 )
 from bond import (
     IssueCode as E,
 )
 from bond.ids import citation_id
+from bond.sync import details
 from case_001 import SUMMARY, build_citations, claim_locator
 from conftest import local, planned_issues
 

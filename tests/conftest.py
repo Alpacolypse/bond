@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
@@ -8,7 +9,7 @@ from typing import Any
 import pytest
 
 import case_001
-from bond import Bond, Citation, Format, VersionId, WriteError
+from bond import Citation, Format, VersionId, WriteError, api
 from bond.api import Links
 from bond.authoring import Outcome, Refused, Written
 from bond.folder import Folder
@@ -18,6 +19,8 @@ from bond.manifest import NewVersion, now
 from bond.models import Content, Issue, Workspace, WriteResult
 from bond.parsers import JsonDoc, Malformed
 from bond.plans import FilingChange, WritePlan
+from bond.sync import Bond
+from bond.workspaces import Fixed
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "fixtures"
@@ -26,7 +29,7 @@ FIXTURES = ROOT / "fixtures"
 def local(root: Path, links: Links = ()) -> Bond:
     """A workspace on the folder at root, made if missing."""
     root.mkdir(parents=True, exist_ok=True)
-    return Folder(root).bond(links)
+    return Bond(Folder(root).bond([b._inner for b in links]))
 
 
 def folder(bond: Bond) -> Folder:
@@ -52,15 +55,15 @@ class Versioned:
         self.docs: dict[str, Document] = {}
 
     def bond(self, links: Links = ()) -> Bond:
-        return Bond(self, self.workspace, keep=self.keep, links=links)
+        return Bond(api.Bond(self, self.workspace, keep=self.keep, links=[getattr(b, "_inner", b) for b in links]))
 
-    def names(self) -> list[str]:
+    async def names(self) -> list[str]:
         return list(self.docs)
 
-    def documents(self, names: Sequence[str]) -> Mapping[str, Document]:
+    async def documents(self, names: Sequence[str]) -> Mapping[str, Document]:
         return {n: self.docs[n] for n in names if n in self.docs}
 
-    def contents(self, ids: Sequence[str]) -> Mapping[str, Content]:
+    async def contents(self, ids: Sequence[str]) -> Mapping[str, Content]:
         wanted = set(ids)
         found: dict[str, Content] = {}
         for d in self.docs.values():
@@ -69,13 +72,13 @@ class Versioned:
                     found.setdefault(c.id, c)  # the same bytes held in two formats: the first document's
         return found
 
-    def read(self, sha256s: Sequence[str]) -> Mapping[str, bytes]:
+    async def read(self, sha256s: Sequence[str]) -> Mapping[str, bytes]:
         return {h: self.data[h] for h in sha256s if h in self.data}
 
-    def manifests(self, versions: Sequence[VersionId]) -> Mapping[VersionId, bytes]:
+    async def manifests(self, versions: Sequence[VersionId]) -> Mapping[VersionId, bytes]:
         return {v: self.stored[v] for v in versions if v in self.stored}
 
-    def keep(self, plan: WritePlan) -> bool:
+    async def keep(self, plan: WritePlan) -> bool:
         f = plan.filing
         doc = self.docs.get(f.document)
         if conflict := filing_problem(doc.head.id if doc else None, f.document, f.base, f.version):
@@ -134,7 +137,7 @@ def store_unchecked(bond: Bond, content: str, citations: list[Citation], documen
     new = NewVersion(version, hash_bytes(data), Format.MARKDOWN, data, citations)
     host = bond._source.resolver
     assert isinstance(host, Folder | Versioned)
-    host.keep(WritePlan(bond.workspace.id, new, FilingChange(document, new.content, None)))
+    asyncio.run(host.keep(WritePlan(bond.workspace.id, new, FilingChange(document, new.content, None))))
     return version
 
 
@@ -177,3 +180,24 @@ def transcribe(bond: Bond, document: str) -> WriteResult:
     name = f"{document}.pypdf"
     existing = bond.find(name)  # this helper is the only writer of its transcriptions
     return bond.write_document(name, output, cited, format=Format.JSON, base=existing.head if existing else None)
+
+
+def fixed(workspaces: Mapping[str, Bond | api.Bond]) -> Fixed:
+    """Workspaces a server is given: the async Bonds the test's sync ones wrap, read from workspaces as it is
+    then (a test grants and revokes while the server runs)."""
+    return Fixed(_Unwrapped(workspaces))
+
+
+class _Unwrapped(Mapping[str, api.Bond]):
+    def __init__(self, workspaces: Mapping[str, Bond | api.Bond]):
+        self.workspaces = workspaces
+
+    def __getitem__(self, name: str) -> api.Bond:
+        b = self.workspaces[name]
+        return getattr(b, "_inner", b)
+
+    def __iter__(self):
+        return iter(self.workspaces)
+
+    def __len__(self) -> int:
+        return len(self.workspaces)

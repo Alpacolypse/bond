@@ -5,12 +5,13 @@ from pathlib import Path
 import pytest
 import seed
 
-from bond import ALLOW_GAPS, Bond, Citation, CitationKind, Format, Ref, SelfRef, VersionId, VersionLocator, details
-from bond.authoring import Edit, Tools
+from bond import ALLOW_GAPS, Citation, CitationKind, Format, Ref, SelfRef, VersionId, VersionLocator
+from bond.authoring import Edit
 from bond.authoring.handles import Handle, format_handle, parse_handle
 from bond.authoring.markup import Unrenderable
 from bond.authoring.tablemarkup import canonical, compile, render
 from bond.locators import CsvLocator
+from bond.sync import Bond, Tools, details
 from conftest import local, refused, written
 
 

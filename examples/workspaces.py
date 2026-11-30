@@ -21,10 +21,11 @@ import shutil
 import sys
 from pathlib import Path
 
-from bond import Bond, Ref, SupportStatus, VersionId, VersionLocator, details
-from bond.authoring import Tools, Written
+from bond import Ref, SupportStatus, VersionId, VersionLocator
+from bond.authoring import Written
 from bond.folder import Folder
 from bond.importers.reducto import import_reducto
+from bond.sync import Bond, Tools, call, details
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 CRITERION_TEXT = "A needed repair still not made after at least 6 weeks of written notice to the landlord."
@@ -39,7 +40,7 @@ CASES = {
 
 def build_policies(root: Path) -> Bond:
     """The policies workspace: two policies, and a criteria summary that quotes IP-112."""
-    policies = Folder(_made(root / "policies")).bond()
+    policies = Bond(Folder(_made(root / "policies")).bond())
     policies.ingest("policy/IP-112", FIXTURES / "policy_ip112.md")
     policies.ingest("policy/IP-140", FIXTURES / "policy_ip140.md")
     tools = Tools(policies)
@@ -54,8 +55,8 @@ def build_policies(root: Path) -> Bond:
 def build_case(root: Path, name: str, policies: Bond) -> tuple[Bond, VersionId]:
     """A case's workspace, linked to policies, and an agent's determination in it; the determination's version."""
     fax, notice, verdict = CASES[name]
-    case = Folder(_made(root / name)).bond(links=[policies])
-    import_reducto(case, (FIXTURES / f"{fax}.pdf").read_bytes(), (FIXTURES / f"{fax}.reducto.json").read_bytes(), fax)
+    case = Bond(Folder(_made(root / name)).bond(links=[policies._inner]))
+    call(import_reducto, case, (FIXTURES / f"{fax}.pdf").read_bytes(), (FIXTURES / f"{fax}.reducto.json").read_bytes(), fax)
     tools = Tools(case)
 
     # Every match comes back with its support status; an OCR parse also holds unsourced copies of its text.

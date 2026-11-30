@@ -5,7 +5,7 @@ Bond is an engine. It checks writes, searches, traces and verifies. It doesn't n
 | The host gives | What it is | Required |
 |---|---|---|
 | a `Resolver` | one workspace's documents, as the caller may read them: batched point lookups | yes |
-| `keep` | how the host keeps a write Bond accepted: its bytes and its [manifest](#the-manifest) | to write |
+| `keep` | how the host keeps a write Bond accepted: its bytes and its [manifest](#the-manifest); a coroutine | to write |
 
 ```python
 from bond import Bond
@@ -19,7 +19,7 @@ A host never computes a Bond id. Content people put in the system of record (a *
 
 ## The Resolver
 
-`bond.host.Resolver` is five lookups. Every one but `names` takes a batch and answers for what the host has, leaving the rest out, so a host answers each with one query (one `SELECT … WHERE id IN`, one `BatchGetItem`, one gather of object reads):
+`bond.host.Resolver` is five lookups, each a coroutine. Every one but `names` takes a batch and answers for what the host has, leaving the rest out, so a host answers each with one query (one `SELECT … WHERE id IN`, one `BatchGetItem`, one gather of object reads):
 
 | Method | Gives |
 |---|---|
@@ -33,16 +33,7 @@ That is all Bond requires to read. What the host leaves out can't be found or ci
 
 **Bond reads what an operation needs, in batches.** Within one operation (a write, a search, a trace), each thing is asked of the host once. A write reads the versions it cites together: their manifests (or, for sources, their contents), then their bytes. A support walk or trace reads one batch per level of the chain. Bond lists the workspace (`names`, then `documents` of all of them) only to list or search it, and to find which documents hold a version (where a search hit is filed, whether a cited version was superseded): that asks for documents, never for their bytes. Reading or editing one document asks for it by name.
 
-**An async host** (a network store, an async database driver) implements `bond.host.AsyncResolver`, the same five lookups as coroutines, and opens Bond on `blocking(resolver, loop)` with its event loop. Bond's engine is synchronous: run it off the loop, and each lookup is awaited on the loop while the engine waits in its thread.
-
-```python
-from bond.host import blocking
-
-bond = Bond(blocking(resolver, asyncio.get_running_loop()), workspace, keep=keep)
-hits = await asyncio.to_thread(bond.search, "written notice")   # Bond in a thread; its reads on the loop
-```
-
-Called on the loop itself, a lookup would wait for itself, so it raises `RuntimeError` instead.
+**Everything is async.** `keep` is a coroutine too (`async def keep(plan) -> bool`), and Bond's own methods are awaited (`await bond.search(...)`). A host whose store is local (a folder, an in-memory map) just writes its lookups as `async def`. Sync callers use `bond.sync` ([python-api.md](python-api.md#async-and-sync)).
 
 A `Document` is the host's name for its content:
 
@@ -143,6 +134,7 @@ A host never has to use Bond's ids as its own keys, or compute one.
 from bond.folder import Folder
 
 case = Folder("./case-001").bond()          # the folder's files are its documents; writes land there as files
+                                            # (bond.sync.Bond(case) for sync code)
 ```
 
 ```

@@ -2,12 +2,17 @@
 
 A `Bond` is one workspace. See [Concepts](concepts.md) for what versions, citations and locators are.
 
+Bond is async: it reads its host by awaiting it ([hosts.md](hosts.md)), so every method that reads or writes is a
+coroutine, awaited where the caller has an event loop (an agent, a web server). Scripts, notebooks, tests and command
+lines use `bond.sync`, the same API with each call run to its result; the examples here use it.
+
 ```python
 from bond import Citation, CitationKind, Ref, TextLocator, VersionLocator
 from bond.folder import Folder
+from bond.sync import Bond
 
-bond = Folder("./cases/case-001").bond()  # a folder of files, as a workspace; any other host: Bond(resolver, workspace,
-                                          # keep=...), see hosts.md
+bond = Bond(Folder("./cases/case-001").bond())  # a folder of files, as a workspace; any other host:
+                                                # bond.api.Bond(resolver, workspace, keep=...), see hosts.md
 
 policy = bond.ingest("policy", "policy.md", title="Policy IP-112")   # a source throughout, filed as "policy"
 [hit] = bond.search("at least 6 weeks of written notice")     # discovery and citing in one
@@ -42,7 +47,16 @@ bond.write_document("note", edited, [Citation(CitationKind.PARAPHRASE, TextLocat
 | `verify(version, policy=STRICT)` | Check a version and every version beneath it: recompute their hashes and ids, and run the write checks again on each as it was written. Returns the issues found, each naming its version (none if intact). |
 | `blob(version)`, `text(ref)` | A version's raw bytes; the text a reference addresses (`Ref(v, VersionLocator())` for all of it). A version whose stored bytes are missing or malformed raises `CorruptVersion`; `verify` reports it instead. |
 
-Lower-level reads for tools built on Bond (version records, the documents a version is filed in, where a span is and the text around it, claim units, JSON Pointers) are functions in `bond.details`.
+Lower-level reads for tools built on Bond (version records, the documents a version is filed in, where a span is and the text around it, claim units, JSON Pointers) are functions in `bond.details` (`bond.sync.details` from sync code).
+
+### Async and sync
+
+| Where | Use |
+|---|---|
+| Code with an event loop: an agent's tools, a web server, an MCP server | `bond.api.Bond` and `bond.authoring.Tools`: `await bond.search(...)`, `await tools.write(...)` |
+| Scripts, notebooks, tests, command lines | `bond.sync.Bond(engine)`, `bond.sync.Tools(bond)`, `bond.sync.details`, and `bond.sync.call(fn, ...)` for any other of Bond's coroutine functions (`import_reducto`, say): each runs to its result on an event loop of its own. Not for use inside a running loop, which awaits Bond itself. |
+
+Within one call, Bond reads each thing it needs from its host once, in batches, however many lookups the call makes; concurrent calls (`asyncio.gather`) each read in their own view.
 
 Bond tells you when there is newer evidence, and never decides for you. A citation names an exact version, so it stays exactly as true when its document moves on, and citing an older version is often right (the text a decision was made on). So search hits and traces name what is newer (`Hit.newer` and `Trace.newer` map each document that moved past a version to its head now), and a write (or plan) that cites a version no document holds as its head any more goes through with a `cites_superseded` warning in `WriteResult.warnings` (and `WritePlan.warnings`) naming the citation and support. Whether to cite the newer version instead, or to look again at what rests on an older one, is the application's call: `cited_by` and `newer` answer "what in this case rests on a version that has since moved on".
 
@@ -67,8 +81,9 @@ A write files its version in a document by name, which must not be blank (`inval
 Everything above happens inside one workspace: a write stores and files in it, and search finds its documents. A workspace can also link to others, as its deployment decides: its citations can then rest on their versions where they are, with nothing copied. A case links to a shared policy library and quotes it:
 
 ```python
-policies = Folder("./policies").bond()                     # shared: the office's intake policies
-case = Folder("./cases/case-001").bond(links=[policies])   # one case; its name is its folder's
+policies = Bond(Folder("./policies").bond())               # shared: the office's intake policies
+case = Bond(Folder("./cases/case-001").bond())             # one case; its name is its folder's
+case.set_links([policies])
 
 [hit] = policies.search("at least 6 weeks", documents=["policy/IP-112"])
 case.write_document("note", "at least 6 weeks", [Citation(CitationKind.QUOTE, TextLocator(0, 16), [hit.ref])])

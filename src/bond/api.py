@@ -14,18 +14,17 @@ from __future__ import annotations
 
 import functools
 import os
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Iterable, Sequence
 from contextlib import ExitStack
 from dataclasses import dataclass, replace
-from functools import lru_cache
 from pathlib import Path
-from typing import Concatenate
+from typing import Any, Concatenate
 
 from . import derived, kinds
 from .formats import from_suffix, parse, sniff, spec
 from .host import Keep, Reads, Resolver, filing_problem
 from .ids import citation_id, hash_bytes, version_id
-from .locators import VersionLocator, contains, overlaps
+from .locators import CsvLocator, JsonLocator, Locator, PdfLocator, TextLocator, VersionLocator, contains, overlaps
 from .manifest import NewVersion, Record
 from .models import (
     BondError,
@@ -59,20 +58,19 @@ from .plans import FilingChange, WritePlan
 from .policies import STRICT, Policy
 from .support import check_support, partition, walk
 
-# Parsed documents kept in memory by default. Versions are immutable, so any eviction is safe.
-DEFAULT_PARSED_CACHE_SIZE = 256
 
-
-def _one_view[**P, R](method: Callable[Concatenate[Bond, P], R]) -> Callable[Concatenate[Bond, P], R]:
+def _one_view[**P, R](
+    method: Callable[Concatenate[Bond, P], Awaitable[R]],
+) -> Callable[Concatenate[Bond, P], Coroutine[Any, Any, R]]:
     """Run a query against one read of the workspace (and those it links to): each thing it needs is read from its
     host once, however many lookups it makes."""
 
     @functools.wraps(method)
-    def wrapper(self: Bond, *args: P.args, **kwargs: P.kwargs) -> R:
+    async def wrapper(self: Bond, *args: P.args, **kwargs: P.kwargs) -> R:
         with ExitStack() as views:
             for b in (self, *self.reachable()):
                 views.enter_context(b._source.view())
-            return method(self, *args, **kwargs)
+            return await method(self, *args, **kwargs)
 
     return wrapper
 
@@ -89,31 +87,30 @@ class Bond:
 
     def __init__(
         self, resolver: Resolver, workspace: Workspace, *, keep: Keep | None = None,
-        links: Links = (), parsed_cache_size: int = DEFAULT_PARSED_CACHE_SIZE,
+        links: Links = (),
     ):
         """The engine on a host's workspace: it reads what resolver gives it, and commit hands each plan to keep.
 
         workspace names the host's workspace (plans are made in its id). Without keep, Bond checks and plans
         writes but commit refuses: the host keeps each plan its own way. links are the workspaces this one
-        links to (see set_links). Up to parsed_cache_size parsed versions are kept in memory."""
+        links to (see set_links)."""
         self.workspace = workspace
         self._source = Reads(resolver)  # what the engine reads: the host's resolver, and what follows from it
         self._keep = keep  # how the host keeps what the engine accepted
         self.set_links(links)
         # Per instance, so the cache doesn't keep this Bond alive.
-        self._load = lru_cache(maxsize=parsed_cache_size)(self._load_version)
 
-    def _record(self, version: VersionId) -> Record | None:
+    async def _record(self, version: VersionId) -> Record | None:
         """The record held here under version; raises BondError if it names another (a corrupt store)."""
-        record = self._source.record(version)
+        record = await self._source.record(version)
         if record is not None and record.stored_id != version:
             raise BondError(f"the manifest under version {version[:12]}… is version {record.stored_id[:12]}…'s; "
                             "the workspace is corrupt")
         return record
 
-    def _citations_here(self, version: VersionId) -> list[StoredCitation]:
+    async def _citations_here(self, version: VersionId) -> list[StoredCitation]:
         """The citations a version held here was written with, in id order; none if it isn't held here."""
-        record = self._record(version)
+        record = await self._record(version)
         return [] if record is None else list(record.citations)
 
     # --- links ---------------------------------------------------------------
@@ -149,41 +146,44 @@ class Bond:
             level = following
         return found
 
-    def _owner(self, version: VersionId) -> Bond | None:
+    async def _owner(self, version: VersionId) -> Bond | None:
         """The workspace a version is read from: this one if it holds it, else the nearest reachable one that
         does; None if none does."""
-        if self._source.record(version) is not None:
+        if await self._source.record(version) is not None:
             return self
-        return next((b for b in self.reachable() if b._source.record(version) is not None), None)
+        for b in self.reachable():
+            if await b._source.record(version) is not None:
+                return b
+        return None
 
-    def _prefetch(self, versions: Iterable[VersionId], *, blobs: bool = False) -> None:
+    async def _prefetch(self, versions: Iterable[VersionId], *, blobs: bool = False) -> None:
         """Read what versions need from their hosts in one batch per workspace, nearest first: their records, and
         with blobs their bytes. For a view's later lookups; outside one, it reads nothing that stays."""
         left = list(dict.fromkeys(versions))
         for b in (self, *self.reachable()):
             if not left:
                 return
-            b._source.prefetch(left)
-            held = [v for v in left if b._source.record(v) is not None]
+            await b._source.prefetch(left)
+            held = [v for v in left if await b._source.record(v) is not None]
             if blobs and held:
-                b._source.prefetch(held, blobs=True)
+                await b._source.prefetch(held, blobs=True)
             left = [v for v in left if v not in held]
 
-    def _held(self, version: VersionId) -> Bond:
+    async def _held(self, version: VersionId) -> Bond:
         """The workspace a version is read from; raises UnknownVersion if none reachable holds it."""
-        owner = self._owner(version)
+        owner = await self._owner(version)
         if owner is None:
             raise UnknownVersion(version)
         return owner
 
-    def _citations_of(self, version: VersionId) -> list[StoredCitation]:
+    async def _citations_of(self, version: VersionId) -> list[StoredCitation]:
         """The citations a version was written with, wherever it is held; none if it is unreachable."""
-        owner = self._owner(version)
-        return [] if owner is None else owner._citations_here(version)
+        owner = await self._owner(version)
+        return [] if owner is None else await owner._citations_here(version)
 
     # --- ingest --------------------------------------------------------------
 
-    def ingest(
+    async def ingest(
         self, document: str, source: bytes | str | os.PathLike[str], *,
         format: Format | None = None, base: VersionId | None = None, title: str | None = None,
     ) -> WriteResult:
@@ -198,10 +198,10 @@ class Bond:
         Where the file came from (a path on someone's disk, say) isn't recorded: such a path can name a person,
         and Bond keeps no free text it doesn't need.
         """
-        return self.commit(self.plan_ingest(document, source, format=format, base=base, title=title))
+        return await self.commit(await self.plan_ingest(document, source, format=format, base=base, title=title))
 
     @_one_view
-    def plan_ingest(
+    async def plan_ingest(
         self, document: str, source: bytes | str | os.PathLike[str], *,
         format: Format | None = None, base: VersionId | None = None, title: str | None = None,
     ) -> WritePlan:
@@ -214,32 +214,32 @@ class Bond:
             fmt = format or from_suffix(path.suffix) or sniff(data)
         whole = [Citation(CitationKind.SOURCE, VersionLocator(), [])]
         version = version_id(hash_bytes(data), fmt, whole)
-        if self._record(version) is not None:  # stored already: only filing it is left, so skip parsing it again
-            return self._plan_filing(None, FilingChange(document, Content(hash_bytes(data), fmt), base, title))
-        return self._plan_written(data, fmt, document, whole, base, STRICT, title)
+        if await self._record(version) is not None:  # stored already: only filing it is left, so skip parsing it again
+            return await self._plan_filing(None, FilingChange(document, Content(hash_bytes(data), fmt), base, title))
+        return await self._plan_written(data, fmt, document, whole, base, STRICT, title)
 
     # --- reading versions -----------------------------------------------------
 
-    def blob(self, version: VersionId) -> bytes:
+    async def blob(self, version: VersionId) -> bytes:
         """A version's raw bytes, in any format; raises CorruptVersion if they are missing."""
-        owner = self._held(version)
-        data = owner._source.blob(owner._version(version).content_hash)
+        owner = await self._held(version)
+        data = await owner._source.blob((await owner._version(version)).content_hash)
         if data is None:
             raise CorruptVersion(version, "its blob is missing")
         return data
 
-    def text(self, ref: Ref) -> str | None:
+    async def text(self, ref: Ref) -> str | None:
         """The text a reference addresses (a VersionLocator for the whole), or None if it addresses none, like
         a PDF region. Raises ValueError if the locator isn't valid in its version.
         """
-        self._check_ref(ref)
-        return self._doc(ref.version).text(ref.locator)
+        await self._check_ref(ref)
+        return (await self._doc(ref.version)).text(ref.locator)
 
-    def _version(self, version: VersionId) -> Version:
+    async def _version(self, version: VersionId) -> Version:
         """A version's record, here or in a reachable workspace; raises UnknownVersion if there is none."""
-        record = self._record(version)
+        record = await self._record(version)
         if record is None:
-            record = self._held(version)._record(version)
+            record = await (await self._held(version))._record(version)
         if record is None:
             raise UnknownVersion(version)
         return record.version
@@ -247,7 +247,7 @@ class Bond:
     # --- search --------------------------------------------------------------
 
     @_one_view
-    def search(
+    async def search(
         self, phrase: str, *, documents: list[str] | None = None, within: Ref | None = None, limit: int = 50,
     ) -> list[Hit]:
         """Find a phrase in the current versions of documents and pin each match to a locator.
@@ -265,11 +265,11 @@ class Bond:
         if documents is not None and within is not None:
             raise ValueError("search takes documents or within, not both: within is inside one version already")
         hits: list[Hit] = []
-        scope = [v for v in self._search_scope(documents, within) if spec(v.format).has_text]
-        self._prefetch((v.id for v in scope), blobs=True)  # every version searched, in one batch per workspace
+        scope = [v for v in await self._search_scope(documents, within) if spec(v.format).has_text]
+        await self._prefetch((v.id for v in scope), blobs=True)  # every version searched, in one batch per workspace
         for version in scope:
             try:
-                found = self._search_version(version, phrase)
+                found = await self._search_version(version, phrase)
             except CorruptVersion:  # the host no longer has its bytes: nothing to match
                 continue
             for hit in found:
@@ -280,48 +280,49 @@ class Bond:
                     return hits
         return hits
 
-    def _search_scope(self, documents: list[str] | None, within: Ref | None) -> list[Version]:
+    async def _search_scope(self, documents: list[str] | None, within: Ref | None) -> list[Version]:
         if within is not None:
-            return [self._version(within.version)]
+            return [await self._version(within.version)]
         if documents is not None:
-            return [self._version(v) for v in dict.fromkeys(self.document(d).head for d in documents)]
-        heads = {d.head for d in self._source.documents()}
-        return [v for v in self._source.versions() if v.id in heads]
+            heads = [(await self.document(d)).head for d in documents]
+            return [await self._version(v) for v in dict.fromkeys(heads)]
+        heads = {d.head for d in await self._source.documents()}
+        return [v for v in await self._source.versions() if v.id in heads]
 
-    def _search_version(self, version: Version, phrase: str) -> list[Hit]:
-        matches = self._doc(version.id).search(phrase)
+    async def _search_version(self, version: Version, phrase: str) -> list[Hit]:
+        matches = (await self._doc(version.id)).search(phrase)
         if not matches:
             return []
-        owner = self._held(version.id)
-        owned = owner._citations_here(version.id)
-        holding = owner._source.holding(version.id)
+        owner = await self._held(version.id)
+        owned = await owner._citations_here(version.id)
+        holding = await owner._source.holding(version.id)
         names = [d.name for d in holding]
         newer = {d.name: d.head for d in holding if d.head != version.id}
         return [
             Hit(Ref(version.id, m.locator), owner.workspace.name, list(names), version.format, m.snippet, m.context,
-                self._declarations(Ref(version.id, m.locator), owned), dict(newer))
+                await self._declarations(Ref(version.id, m.locator), owned), dict(newer))
             for m in matches
         ]
 
     @_one_view
-    def declarations(self, ref: Ref) -> Declarations:
+    async def declarations(self, ref: Ref) -> Declarations:
         """Declarations overlapping a valid selection, with exact undeclared gaps.
 
         Citations retain their original subject spans. No recursive judgment is made. Text follows
         format coverage rules; PDF selections use geometric coverage rather than text extraction.
         """
-        self._check_ref(ref)
-        return self._declarations(ref, self._citations_of(ref.version))
+        await self._check_ref(ref)
+        return await self._declarations(ref, await self._citations_of(ref.version))
 
-    def _declarations(self, ref: Ref, citations: list[StoredCitation]) -> Declarations:
+    async def _declarations(self, ref: Ref, citations: list[StoredCitation]) -> Declarations:
         selected = tuple(c for c in citations if overlaps(c.claim, ref.locator))
-        doc = self._doc(ref.version)
+        doc = await self._doc(ref.version)
         gaps = [part for part in partition(doc, ref.locator, [c.claim for c in selected])
                 if not any(contains(c.claim, part) for c in selected)]
         return Declarations(ref, selected, tuple(Ref(ref.version, gap) for gap in gaps))
 
     @_one_view
-    def check_support(self, ref: Ref, *, max_depth: int | None = None, limit: int = 1000) -> SupportReport:
+    async def check_support(self, ref: Ref, *, max_depth: int | None = None, limit: int = 1000) -> SupportReport:
         """Check every selected declaration's ancestry to declared sources, with region-level outcomes.
 
         All dependencies must pass. Missing versions and budgets yield UNKNOWN, never support. The limit
@@ -329,12 +330,12 @@ class Bond:
         integrity recheck is performed; verify() is the separate integrity operation. Outcomes are
         recomputed on every call, with shared ancestry memoized only within that call.
         """
-        self._check_ref(ref)
-        return check_support(_Graph(self), ref, max_depth, limit)
+        await self._check_ref(ref)
+        return await check_support(_Graph(self), ref, max_depth, limit)
 
     # --- write_document ------------------------------------------------------
 
-    def write_document(
+    async def write_document(
         self,
         document: str,
         content: bytes | str,
@@ -367,11 +368,11 @@ class Bond:
         A caller that expects refusals, like an agent's tools, plans first: plan_write raises the same WriteError
         and stores nothing, and commit does the write it planned.
         """
-        return self.commit(self.plan_write(document, content, citations, format=format, base=base, policy=policy,
+        return await self.commit(await self.plan_write(document, content, citations, format=format, base=base, policy=policy,
                                            title=title))
 
     @_one_view
-    def plan_write(
+    async def plan_write(
         self,
         document: str,
         content: bytes | str,
@@ -385,46 +386,46 @@ class Bond:
         """The plan write_document commits: checked now, against the workspace as it is, or WriteError with every
         issue. Stores nothing; commit(plan) does the write. See bond.plans."""
         data, fmt = _encoded(content, format)
-        return self._plan_written(data, fmt, document, citations, base, policy, title)
+        return await self._plan_written(data, fmt, document, citations, base, policy, title)
 
-    def _issues(
+    async def _issues(
         self, content: bytes, format: Format, document: str, citations: Sequence[Citation], base: VersionId | None,
         policy: Policy, title: str | None,
     ) -> list[Issue]:
-        issues = _label_issues(document, title) + self._check(content, format, citations, policy, frozenset())
+        issues = _label_issues(document, title) + await self._check(content, format, citations, policy, frozenset())
         version = version_id(hash_bytes(content), format, list(citations))
-        if conflict := filing_problem(self._head(document), document, base, version):
+        if conflict := filing_problem(await self._head(document), document, base, version):
             issues.append(conflict.issue())
         return issues
 
-    def _plan_written(
+    async def _plan_written(
         self, content: bytes, format: Format, document: str, citations: Sequence[Citation], base: VersionId | None,
         policy: Policy, title: str | None,
     ) -> WritePlan:
-        self._prefetch((s.version for c in citations for s in c.supports if isinstance(s, Ref)), blobs=True)
-        if issues := self._issues(content, format, document, citations, base, policy, title):
+        await self._prefetch((s.version for c in citations for s in c.supports if isinstance(s, Ref)), blobs=True)
+        if issues := await self._issues(content, format, document, citations, base, policy, title):
             raise WriteError(issues)
         content_hash = hash_bytes(content)
         version = version_id(content_hash, format, list(citations))
         new = NewVersion(version, content_hash, format, content, list(citations))
         return WritePlan(self.workspace.id, new, FilingChange(document, new.content, base, title),
-                         tuple(self._superseded(citations)), _SEAL)
+                         tuple(await self._superseded(citations)), _SEAL)
 
-    def _head(self, document: str) -> VersionId | None:
-        doc = self._source.document(document)
+    async def _head(self, document: str) -> VersionId | None:
+        doc = await self._source.document(document)
         return None if doc is None else doc.head
 
-    def _plan_filing(self, new: NewVersion | None, filing: FilingChange) -> WritePlan:
+    async def _plan_filing(self, new: NewVersion | None, filing: FilingChange) -> WritePlan:
         """A plan that files a version stored already, checked for its label and filing."""
         issues = _label_issues(filing.document, filing.title)
-        conflict = filing_problem(self._head(filing.document), filing.document, filing.base, filing.version)
+        conflict = filing_problem(await self._head(filing.document), filing.document, filing.base, filing.version)
         if conflict:
             issues.append(conflict.issue())
         if issues:
             raise WriteError(issues)
         return WritePlan(self.workspace.id, new, filing, _seal=_SEAL)
 
-    def commit(self, plan: WritePlan) -> WriteResult:
+    async def commit(self, plan: WritePlan) -> WriteResult:
         """Do a planned write: hand it to the host's keep, which stores its version and files it, and say what
         changed. Raises
         WriteError(stale_base) if the document moved since the plan was made, having filed nothing; BondError on a
@@ -447,11 +448,11 @@ class Bond:
             raise BondError("this Bond was opened without keep, so it stores nothing: keep the plan in the host's "
                             "store, where its resolver finds it")
         try:
-            return WriteResult(plan.filing.version, self._keep(plan), plan.warnings)
+            return WriteResult(plan.filing.version, await self._keep(plan), plan.warnings)
         finally:
             self._source.changed()
 
-    def _check(
+    async def _check(
         self, content: bytes, format: Format, citations: Sequence[Citation], policy: Policy,
         unchecked: frozenset[VersionId],
     ) -> list[Issue]:
@@ -470,12 +471,12 @@ class Bond:
         # A citation whose locators are invalid is left out of the loop check and covers nothing.
         located: list[tuple[int, Citation]] = []
         for i, c in enumerate(citations):
-            locator_issues = self._check_locators(i, c, doc, unchecked)
+            locator_issues = await self._check_locators(i, c, doc, unchecked)
             issues += locator_issues
             if locator_issues:
                 continue
             if doc is not None and not any(isinstance(s, Ref) and s.version in unchecked for s in c.supports):
-                issues += self._check_kind(i, c, doc)
+                issues += await self._check_kind(i, c, doc)
             located.append((i, c))
         issues += _circular_support_errors(located)
 
@@ -483,7 +484,7 @@ class Bond:
             issues += policy.issues(doc, located)
         return issues
 
-    def _check_locators(
+    async def _check_locators(
         self, i: int, c: Citation, doc: ParsedDoc | None, unchecked: frozenset[VersionId],
     ) -> list[Issue]:
         """Problems with where citation i's claim and supports point; supports into unchecked are not looked at."""
@@ -496,7 +497,7 @@ class Bond:
                     problem = doc.check(support.locator) if doc is not None else None
                 case Ref() if support.version in unchecked:
                     continue
-                case Ref() if self._owner(support.version) is None:
+                case Ref() if await self._owner(support.version) is None:
                     errors.append(Issue(
                         IssueCode.UNKNOWN_VERSION, f"version {support.version!r} isn't in this workspace or any it "
                         "links to", citation_index=i, support_index=j, locator=support.locator,
@@ -504,70 +505,71 @@ class Bond:
                     ))
                     continue
                 case Ref():
-                    problem = self._locator_problem(support)
+                    problem = await self._locator_problem(support)
             if problem:
                 errors.append(Issue(IssueCode.BAD_LOCATOR, problem, citation_index=i, support_index=j,
                                     locator=support.locator))
         return errors
 
-    def _check_kind(self, i: int, c: Citation, doc: ParsedDoc) -> list[Issue]:
+    async def _check_kind(self, i: int, c: Citation, doc: ParsedDoc) -> list[Issue]:
         """Problems citation i's kind finds with it."""
+        cited = {s.version: await self._doc(s.version) for s in c.supports if isinstance(s, Ref)}
+
         def text_at(support: Support) -> str | None:
-            return (doc if isinstance(support, SelfRef) else self._doc(support.version)).text(support.locator)
+            return (doc if isinstance(support, SelfRef) else cited[support.version]).text(support.locator)
 
         return kinds.validate_citation(c, i, text_at)
 
     # --- filing --------------------------------------------------------------
 
-    def document(self, name: str) -> DocumentRef:
+    async def document(self, name: str) -> DocumentRef:
         """The document with this name, with its head; raises UnknownDocument if there is none (find doesn't)."""
-        doc = self._source.document(name)
+        doc = await self._source.document(name)
         if doc is None:
             raise UnknownDocument(name)
         return doc
 
-    def find(self, name: str) -> DocumentRef | None:
+    async def find(self, name: str) -> DocumentRef | None:
         """The document with this name, with its head; None if there is none."""
-        return self._source.document(name)
+        return await self._source.document(name)
 
-    def retitle(self, name: str, title: str) -> DocumentRef:
+    async def retitle(self, name: str, title: str) -> DocumentRef:
         """Give a document a new title for people to read it by, changing no version or provenance: its head is
         filed again, with the title, and the latest title wins. Raises UnknownDocument; ValueError for a blank
         title."""
         if not title.strip():
             raise ValueError("a document's title must be a non-empty string")
-        head = self.document(name).head
-        record = self._record(head)
+        head = (await self.document(name)).head
+        record = await self._record(head)
         if record is None:
             raise UnknownVersion(head)
         content = Content(record.version.content_hash, record.version.format,
                           None if record.version.id == record.version.content_hash else head)
-        self.commit(self._plan_filing(None, FilingChange(name, content, head, title)))
-        return self.document(name)
+        await self.commit(await self._plan_filing(None, FilingChange(name, content, head, title)))
+        return await self.document(name)
 
     @_one_view
-    def documents(self) -> list[DocumentRef]:
+    async def documents(self) -> list[DocumentRef]:
         """Every document, oldest first."""
-        return self._source.documents()
+        return await self._source.documents()
 
-    def history(self, name: str) -> list[VersionId]:
+    async def history(self, name: str) -> list[VersionId]:
         """The versions a document held, each once at its latest place, oldest first: its head is last. Its head alone
         if the host keeps no earlier versions."""
-        return self.document(name).history()
+        return (await self.document(name)).history()
 
     # --- citations / trace ---------------------------------------------------
 
-    def citations(self, version: VersionId) -> list[StoredCitation]:
+    async def citations(self, version: VersionId) -> list[StoredCitation]:
         """The citations a version was written with, in reading order of their claims (ties by id).
 
         A version's citations are a set; this order is only for showing them.
         """
-        self._version(version)
-        doc = self._doc(version)
-        return sorted(self._citations_of(version), key=lambda c: (doc.position(c.claim), c.id))
+        await self._version(version)
+        return sorted(await self._citations_of(version), key=lambda c: (_reading_order(c.claim), c.id))
 
     @_one_view
-    def trace(self, ref: Ref, max_depth: int | None = None, limit: int = 1000) -> Trace:
+    async def trace(self, ref: Ref, max_depth: int | None = None, limit: int = 1000) -> Trace:
         """Follow provenance from ref down to its sources, as a DAG, and say whether it is supported: one walk.
 
         A node (V, L) has an edge for every citation owned by V whose claim
@@ -580,51 +582,51 @@ class Bond:
         The trace's support is check_support's report of the same walk. Raises
         ValueError if ref's locator isn't valid in its version.
         """
-        self._check_ref(ref)
-        walked = walk(_Graph(self), ref, max_depth, limit)
+        await self._check_ref(ref)
+        walked = await walk(_Graph(self), ref, max_depth, limit)
         nodes, edges, complete = walked.nodes, walked.edges, walked.complete
-        owners = {v: self._owner(v) for v in dict.fromkeys(n.version for n in nodes)}
+        owners = {v: await self._owner(v) for v in dict.fromkeys(n.version for n in nodes)}
         unreachable = frozenset(v for v, owner in owners.items() if owner is None)
         newer: dict[VersionId, dict[str, VersionId]] = {}
         for v, held in owners.items():
-            if held is not None and (moved := {d.name: d.head for d in held._source.holding(v) if d.head != v}):
+            if held is not None and (moved := {d.name: d.head for d in await held._source.holding(v) if d.head != v}):
                 newer[v] = moved
         return Trace(ref, nodes, edges, complete, unreachable, newer, walked.report)
 
     @_one_view
-    def cited_by(self, ref: Ref) -> list[StoredCitation]:
+    async def cited_by(self, ref: Ref) -> list[StoredCitation]:
         """Citations, from any version in this workspace, with a support in ref.version that overlaps ref.locator.
 
         The reverse of one hop of trace, within this workspace: what cites a version of a linked workspace is
         asked here, never there (a library can't list the cases that cite it). A VersionLocator matches every support
         in the version. Raises ValueError if ref's locator isn't valid in its version.
         """
-        self._check_ref(ref)
+        await self._check_ref(ref)
         return [
-            c for c in self._source.supported_by(ref.version)
+            c for c in await self._source.supported_by(ref.version)
             if any(s.version == ref.version and overlaps(s.locator, ref.locator) for s in c.supports)
         ]
 
     @_one_view
-    def transcriptions_of(self, version: VersionId) -> list[TranscriptionOf]:
+    async def transcriptions_of(self, version: VersionId) -> list[TranscriptionOf]:
         """Versions whose TRANSCRIPTION citations rest on version: its transcriptions, found by what they cite,
         never by their names, in the workspace that holds version. Each with where it is filed.
         Raises UnknownVersion."""
-        if (owner := self._held(version)) is not self:
-            return owner.transcriptions_of(version)
+        if (owner := await self._held(version)) is not self:
+            return await owner.transcriptions_of(version)
         found = dict.fromkeys(
-            c.owner_version for c in self.cited_by(Ref(version, VersionLocator()))
+            c.owner_version for c in await self.cited_by(Ref(version, VersionLocator()))
             if c.kind is CitationKind.TRANSCRIPTION
         )
         transcriptions = []
         for v in found:
-            holding = self._source.holding(v)
+            holding = await self._source.holding(v)
             transcriptions.append(TranscriptionOf(v, [d.name for d in holding],
                                                   [d.name for d in holding if d.head == v]))
         return transcriptions
 
     @_one_view
-    def _superseded(self, citations: Sequence[Citation]) -> list[Issue]:
+    async def _superseded(self, citations: Sequence[Citation]) -> list[Issue]:
         """A CITES_SUPERSEDED warning for each support, in a version this workspace can read and valid in it, that
         is filed and that no document holding it has as its head any more: there may be newer evidence to look at.
 
@@ -634,9 +636,9 @@ class Bond:
         found: list[Issue] = []
         for i, c in enumerate(citations):
             for j, s in enumerate(c.supports):
-                if not isinstance(s, Ref) or (owner := self._owner(s.version)) is None or self._locator_problem(s):
+                if not isinstance(s, Ref) or (owner := await self._owner(s.version)) is None or await self._locator_problem(s):
                     continue
-                holding = owner._source.holding(s.version)
+                holding = await owner._source.holding(s.version)
                 if holding and all(d.head != s.version for d in holding):
                     moved = "; ".join(f"{d.name!r} has moved past it to {d.head[:12]}…" for d in holding)
                     found.append(Issue(
@@ -649,7 +651,7 @@ class Bond:
     # --- verify --------------------------------------------------------------
 
     @_one_view
-    def verify(self, version: VersionId, policy: Policy = STRICT) -> list[Issue]:
+    async def verify(self, version: VersionId, policy: Policy = STRICT) -> list[Issue]:
         """Check a version and every version its provenance rests on; returns the issues found, each with its version.
 
         For each version: its blob is there and hashes to its content hash, and
@@ -671,7 +673,7 @@ class Bond:
         beneath version was checked. Raises UnknownVersion if version itself
         isn't in this workspace or one it links to.
         """
-        if self._owner(version) is None:
+        if await self._owner(version) is None:
             raise UnknownVersion(version)
         issues: list[Issue] = []
         seen: set[VersionId] = set()
@@ -682,15 +684,15 @@ class Bond:
             if v in seen:
                 continue
             seen.add(v)
-            owner = self._owner(v)
-            record = None if owner is None else owner._source.record(v)  # checked against v, whatever it names
+            owner = await self._owner(v)
+            record = None if owner is None else await owner._source.record(v)  # checked against v, whatever it names
             if owner is None or record is None:
                 unreachable[v] = None
                 continue
             stored, cited = record.version, record.citations
             beneath = [s.version for c in cited for s in c.supports if s.version != v]
-            unchecked = frozenset(s for s in set(beneath) if not self._intact(s))
-            issues += [replace(i, version=v) for i in self._verify_one(owner, stored, cited, policy, unchecked)]
+            unchecked = frozenset([s for s in set(beneath) if not await self._intact(s)])
+            issues += [replace(i, version=v) for i in await self._verify_one(owner, stored, cited, policy, unchecked)]
             stack += beneath
         return issues + [
             Issue(IssueCode.UNREACHABLE, "this version is in neither this workspace nor any it links to, so what "
@@ -698,7 +700,7 @@ class Bond:
             for v in unreachable
         ]
 
-    def _verify_one(
+    async def _verify_one(
         self, owner: Bond, version: Version, cited: list[StoredCitation], policy: Policy,
         unchecked: frozenset[VersionId],
     ) -> list[Issue]:
@@ -711,69 +713,55 @@ class Bond:
                 issues.append(Issue(IssueCode.ID_MISMATCH, f"citation {c.id[:12]}… does not hash to its id"))
         if version_id(version.content_hash, version.format, written) != v:
             issues.append(Issue(IssueCode.ID_MISMATCH, "its content hash, format and citations do not hash to its id"))
-        content = owner._source.blob(version.content_hash)
+        content = await owner._source.blob(version.content_hash)
         if content is None:
             return issues + [Issue(IssueCode.BLOB_MISSING, "its blob is missing")]
         if hash_bytes(content) != version.content_hash:
             issues.append(Issue(IssueCode.BLOB_MISMATCH, "its blob does not match its content hash"))
-        return issues + self._check(content, version.format, written, policy, unchecked)
+        return issues + await self._check(content, version.format, written, policy, unchecked)
 
-    def _intact(self, version: VersionId) -> bool:
+    async def _intact(self, version: VersionId) -> bool:
         """Whether what rests on a version can be checked against it: it is reachable, and its bytes are there,
         hash to its content hash and are well-formed."""
-        owner = self._owner(version)
-        record = None if owner is None else owner._source.record(version)
+        owner = await self._owner(version)
+        record = None if owner is None else await owner._source.record(version)
         if owner is None or record is None or record.stored_id != version:
             return False
         stored = record.version
-        data = owner._source.blob(stored.content_hash)
+        data = await owner._source.blob(stored.content_hash)
         return (data is not None and hash_bytes(data) == stored.content_hash
-                and not isinstance(self._loaded(version), Malformed))
+                and not isinstance(await self._loaded(version), Malformed))
 
     # --- helpers -------------------------------------------------------------
 
-    def _load_version(self, version: VersionId) -> ParsedDoc | Malformed:
-        """A stored version, parsed, or what is wrong with its bytes. Read through the self._load cache, which can't
-        go stale: versions are immutable. The parse itself is shared by every engine in the process, by the bytes'
-        sha256 (bond.derived), and bytes that don't hash to it are malformed. Bytes the host doesn't have raise
-        _BytesGone, which isn't cached, since the host may have them again later (a file put back)."""
-        owner = self._held(version)
-        stored = owner._version(version)
-        loaded = derived.parsed(stored.content_hash, stored.format, lambda: owner._source.blob(stored.content_hash))
-        if loaded is None:
-            raise _BytesGone
-        return loaded
+    async def _loaded(self, version: VersionId) -> ParsedDoc | Malformed:
+        """A version, parsed, or what is wrong with its bytes (missing, or malformed). The bytes are read from the
+        host each time (once per view), so content the host no longer has is missing; the parse is shared by every
+        engine in the process, by the bytes' sha256 (bond.derived), and bytes that don't hash to it are malformed."""
+        owner = await self._held(version)
+        stored = await owner._version(version)
+        loaded = derived.parsed(stored.content_hash, stored.format, await owner._source.blob(stored.content_hash))
+        return Malformed("its blob is missing") if loaded is None else loaded
 
-    def _loaded(self, version: VersionId) -> ParsedDoc | Malformed:
-        """A version, parsed, or what is wrong with its bytes (missing, or malformed)."""
-        try:
-            return self._load(version)
-        except _BytesGone:
-            return Malformed("its blob is missing")
-
-    def _doc(self, version: VersionId) -> ParsedDoc:
+    async def _doc(self, version: VersionId) -> ParsedDoc:
         """A stored version, parsed; raises CorruptVersion if its bytes are missing or malformed."""
-        loaded = self._loaded(version)
+        loaded = await self._loaded(version)
         if isinstance(loaded, Malformed):
             raise CorruptVersion(version, loaded.reason)
         return loaded
 
-    def _check_ref(self, ref: Ref) -> None:
+    async def _check_ref(self, ref: Ref) -> None:
         """Raise UnknownVersion if ref's version doesn't exist, or ValueError if its locator isn't valid in it."""
-        self._version(ref.version)
-        if problem := self._locator_problem(ref):
+        await self._version(ref.version)
+        if problem := await self._locator_problem(ref):
             raise ValueError(problem)
 
-    def _locator_problem(self, ref: Ref) -> str | None:
+    async def _locator_problem(self, ref: Ref) -> str | None:
         """Why ref's locator isn't valid in its version, which must exist; None if it is. The whole version is
         valid whatever its bytes, so naming it needs none (a version whose bytes are gone can still be a base)."""
         if isinstance(ref.locator, VersionLocator):
             return None
-        return self._doc(ref.version).check(ref.locator)
-
-
-class _BytesGone(Exception):
-    """A version's bytes aren't at its host now: never cached, unlike what is parsed from bytes that are there."""
+        return (await self._doc(ref.version)).check(ref.locator)
 
 
 @dataclass(frozen=True)
@@ -782,14 +770,21 @@ class _Graph:
 
     bond: Bond
 
-    def parsed(self, version: VersionId) -> ParsedDoc | None:
-        return None if self.bond._owner(version) is None else self.bond._doc(version)
+    async def parsed(self, version: VersionId) -> ParsedDoc | None:
+        """None for a version no reachable workspace holds, or whose bytes its host no longer has (a folder keeps
+        no earlier versions): what rests on it is unknown, not a failure of the walk."""
+        if await self.bond._owner(version) is None:
+            return None
+        try:
+            return await self.bond._doc(version)
+        except CorruptVersion:
+            return None
 
-    def citations(self, version: VersionId) -> list[StoredCitation]:
-        return self.bond.citations(version)
+    async def citations(self, version: VersionId) -> list[StoredCitation]:
+        return await self.bond.citations(version)
 
-    def prefetch(self, versions: Sequence[VersionId]) -> None:
-        self.bond._prefetch(versions, blobs=True)
+    async def prefetch(self, versions: Sequence[VersionId]) -> None:
+        await self.bond._prefetch(versions, blobs=True)
 
 
 # What commit checks a plan was made by Bond's checks: only this module sets it (see bond.plans).
@@ -797,6 +792,24 @@ _SEAL = object()
 
 # The workspaces a workspace links to: opened workspaces, or a function giving them now (see Bond.set_links).
 Links = Iterable[Bond] | Callable[[], Iterable[Bond]]
+
+
+def _reading_order(locator: Locator) -> tuple[float, ...]:
+    """Where a claim starts, in reading order, from its locator alone (so a version's citations are ordered without
+    its bytes): the whole version first. A JSON value's stored path is its place in the document, in order."""
+    match locator:
+        case TextLocator():
+            return (locator.start, -locator.end)
+        case JsonLocator():
+            span = locator.span or (0, -1)
+            return (*locator.path, -0.5, span[0], -span[1])  # a value before what it holds
+        case CsvLocator():
+            span = locator.span or (-1, 0)
+            return (-1 if locator.row is None else locator.row, -1 if locator.column is None else locator.column,
+                    span[0], -span[1])
+        case PdfLocator():
+            return (locator.page, locator.bbox[1], locator.bbox[0])
+    return (-1,)
 
 
 def _encoded(content: bytes | str, format: Format | None) -> tuple[bytes, Format]:

@@ -11,9 +11,10 @@ from bond import (
     Ref,
     TextLocator,
     VersionLocator,
-    details,
 )
 from bond.http import viewer
+from bond.sync import _Sync as Summaries
+from bond.sync import call, details
 from case_001 import SUMMARY, build_citations, claim_locator
 
 
@@ -23,14 +24,14 @@ def summary(bond, case) -> str:
 
 
 def test_annotations(bond, case, summary):
-    units = viewer.claim_annotations(bond, summary)["units"]
+    units = call(viewer.claim_annotations, bond, summary)["units"]
     assert len(units) == 13 and all(u["locator"]["type"] == "text" for u in units)
     assert all(u["kinds"] and "source" not in u["kinds"] for u in units)
     assert units[2]["text"] == "Findings" and units[2]["kinds"] == ["unsourced"]
     assert units[1]["text"] == "Request: repair and deduct for a bathroom ceiling leak (HC 12.4), referred by Riverside Tenants Union."
-    assert all(u["kinds"] == ["source"] for u in viewer.claim_annotations(bond, case["policy"])["units"])
-    assert viewer.claim_annotations(bond, case["pdf"]) == {"units": [], "gaps": []}
-    assert viewer.claim_annotations(bond, summary)["gaps"] == []
+    assert all(u["kinds"] == ["source"] for u in call(viewer.claim_annotations, bond, case["policy"])["units"])
+    assert call(viewer.claim_annotations, bond, case["pdf"]) == {"units": [], "gaps": []}
+    assert call(viewer.claim_annotations, bond, summary)["gaps"] == []
 
 
 def test_annotations_report_exact_gaps(bond, case):
@@ -45,11 +46,11 @@ def test_annotations_report_exact_gaps(bond, case):
         format=Format.MARKDOWN,
         policy=ALLOW_GAPS,
     ).version
-    [unit] = viewer.claim_annotations(bond, v)["units"]
+    [unit] = call(viewer.claim_annotations, bond, v)["units"]
     assert unit["kinds"] == ["quote"]  # the unit is partly cited...
     # ...and the rest of it is a gap, which the viewer marks as uncited.
-    assert viewer.claim_annotations(bond, v)["gaps"] == [{"type": "text", "start": 14, "end": len(first)}]
-    fax = {u["locator"]["pointer"]: u["kinds"] for u in viewer.claim_annotations(bond, case["fax"])["units"]}
+    assert call(viewer.claim_annotations, bond, v)["gaps"] == [{"type": "text", "start": 14, "end": len(first)}]
+    fax = {u["locator"]["pointer"]: u["kinds"] for u in call(viewer.claim_annotations, bond, case["fax"])["units"]}
     assert fax["/job_id"] == ["unsourced"]
     assert fax["/result/chunks/0/blocks/0/content"] == ["transcription"]
 
@@ -67,7 +68,7 @@ def test_trace_nodes_carry_display_data(bond, case):
     ],
         format=Format.MARKDOWN,
     ).version
-    g = viewer.trace(bond, Ref(v, VersionLocator()))
+    g = call(viewer.trace, bond, Ref(v, VersionLocator()))
     ids = [n["id"] for n in g["nodes"]]
     assert len(ids) == len(set(ids)) and g["root"] == ids[0]
     [a, b] = [e for e in g["edges"] if e["from"] == g["root"]]
@@ -83,13 +84,13 @@ def test_trace_nodes_carry_display_data(bond, case):
 
 def test_trace_of_a_confidence_reaches_the_transcribed_text(bond, case):
     block = "/result/chunks/0/blocks/0"
-    g = viewer.trace(bond, details.locate_pointer(bond, case["fax"], f"{block}/confidence"), max_depth=1)
+    g = call(viewer.trace, bond, details.locate_pointer(bond, case["fax"], f"{block}/confidence"), max_depth=1)
     [judged] = [n for n in g["nodes"] if n["locator"].get("pointer") == f"{block}/content"]
     assert judged["kinds"] == ["transcription"] and judged["text"] == "FAX COVER SHEET"
 
 
 def test_graph(bond, case, summary):
-    g = viewer.graph(bond)
+    g = call(viewer.graph, bond)
     nodes = {n["version"]: n for n in g["nodes"]}
     assert list(nodes) == [v.id for v in details.versions(bond)]
     assert nodes[case["pdf"]]["is_source"] and nodes[case["policy"]]["is_source"]
@@ -123,7 +124,7 @@ def test_graph_counts_a_citation_once_per_cited_version(bond, case):
     ],
         format=Format.MARKDOWN,
     ).version
-    edges = {(e["from"], e["to"]): e for e in viewer.graph(bond)["edges"]}
+    edges = {(e["from"], e["to"]): e for e in call(viewer.graph, bond)["edges"]}
     assert edges[(v, case["fax"])]["count"] == 1 and edges[(v, case["policy"])]["count"] == 1
 
 
@@ -133,7 +134,7 @@ def test_summaries_follow_the_home_documents_history(versioned):
     v2 = bond.ingest("note", b"Two.", base=v1).version
     assert bond.ingest("note", b"One.", base=v2).version == v1  # a revert: the same bytes are the same version
     bond.ingest("elsewhere", b"Two.")  # the same version, filed in a second document
-    s = viewer.Summaries(bond)
+    s = Summaries(viewer.Summaries(bond._inner))
     one, two = s.summary(details.version(bond, v1)), s.summary(details.version(bond, v2))
     # Each version counts once, at its latest entry: after the revert, v1 is last and latest.
     assert (one["version_index"], one["version_count"], one["latest"]) == (2, 2, True)
@@ -158,11 +159,11 @@ def test_a_hub_doesnt_fill_a_neighborhood_with_its_other_citers(bond):
             format=Format.MARKDOWN,
         ).version)
     # From one summary, two hops out: the policy, and at most fanout of the policy's other citers.
-    near = viewer.neighborhood(bond, summaries[0], depth=2, fanout=10)
+    near = call(viewer.neighborhood, bond, summaries[0], depth=2, fanout=10)
     ids = [n["version"] for n in near["nodes"]]
     assert ids[:2] == [summaries[0], policy] and len(ids) == 12 and near["truncated"]
     # From the hub itself, everything next to it is shown, up to the limit.
-    hub = viewer.neighborhood(bond, policy, depth=1, fanout=10)
+    hub = call(viewer.neighborhood, bond, policy, depth=1, fanout=10)
     assert len(hub["nodes"]) == 41 and not hub["truncated"]
-    capped = viewer.neighborhood(bond, policy, depth=1, limit=20)
+    capped = call(viewer.neighborhood, bond, policy, depth=1, limit=20)
     assert len(capped["nodes"]) == 20 and capped["truncated"]

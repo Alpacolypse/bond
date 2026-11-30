@@ -11,14 +11,14 @@ from typing import Any
 
 import pytest
 
-from bond import Bond, BondError, Citation, CitationKind, Format, Ref, TextLocator, VersionLocator, WriteError
-from bond.authoring import Edit, ToolError, Tools
-from bond.details import citation_counts, citation_edges
+from bond import BondError, Citation, CitationKind, Format, Ref, TextLocator, VersionLocator, WriteError, api
+from bond.authoring import Edit, ToolError
 from bond.folder import Folder
 from bond.ids import hash_bytes
 from bond.importers import reducto
 from bond.manifest import from_manifest, manifest
 from bond.models import IssueCode, SupportStatus
+from bond.sync import Bond, Tools, call, details
 from conftest import FIXTURES, local, refused, written
 
 POLICY = (FIXTURES / "policy_ip112.md").read_bytes()
@@ -40,10 +40,9 @@ def scenario(bond: Bond, policy_name: str = "policy", fax_name: str = "fax") -> 
     draft = (f'# <bond:cite kind="unsourced">Summary</bond:cite>\n\n'
              f'<bond:cite kind="quote" from="{hits[0].handle}">{hits[0].text}</bond:cite>\n')
     first = written(tools.write("summary.md", draft))
-    summary = bond.document("summary.md").head
-    whole = Ref(summary, VersionLocator())
-
     second = written(tools.edit("summary.md", [Edit("Summary", "Notice")], first.base))
+    # The head: a folder keeps no earlier version's bytes, so what Bond reads of the first is gone with them.
+    whole = Ref(bond.document("summary.md").head, VersionLocator())
     race = refused(tools.write("summary.md", draft.replace("Summary", "Overview"), first.base))
     uncited = refused(tools.write("other.md", "Words nobody cited.\n"))
 
@@ -60,8 +59,8 @@ def scenario(bond: Bond, policy_name: str = "policy", fax_name: str = "fax") -> 
         "verify": bond.verify(bond.document("summary.md").head),
         "transcriptions": [(t.version, t.documents) for t in bond.transcriptions_of(fax)],
         "cited_by": sorted(c.id for c in bond.cited_by(Ref(policy, VersionLocator()))),
-        "counts": citation_counts(bond),
-        "edges": sorted(map(repr, citation_edges(bond))),
+        "counts": details.citation_counts(bond),
+        "edges": sorted(map(repr, details.citation_edges(bond))),
     }
 
 
@@ -76,7 +75,7 @@ def cite_policy(bond: Bond, document: str = "notes/summary.md") -> str:
 def with_policy(root: Path) -> Bond:
     (root / "policies").mkdir()
     (root / "policies" / "ip112.md").write_bytes(POLICY)  # put there by a person, not through Bond
-    return Folder(root).bond()
+    return Bond(Folder(root).bond())
 
 
 def test_an_agent_works_end_to_end_in_a_folder(tmp_path: Path):
@@ -95,7 +94,7 @@ def test_an_agent_works_end_to_end_in_a_folder(tmp_path: Path):
 def test_everything_bond_knows_is_in_the_folder(tmp_path: Path):
     bond = with_policy(tmp_path)
     summary = bond.document(cite_policy(bond)).head
-    again = Folder(tmp_path).bond()  # a fresh engine: no state but the folder's
+    again = Bond(Folder(tmp_path).bond())  # a fresh engine: no state but the folder's
     assert again.workspace == bond.workspace
     assert again.verify(summary) == []
     assert again.check_support(Ref(summary, VersionLocator())).status is SupportStatus.SUPPORTED
@@ -122,11 +121,11 @@ def test_a_source_changed_or_removed_after_it_was_cited_is_reported_never_truste
     policy = bond.document("policies/ip112.md").head
     source = tmp_path / "policies" / "ip112.md"
     source.write_bytes(POLICY.replace(b"6 weeks", b"8 weeks"))
-    fresh = Folder(tmp_path).bond()  # Bond keeps no copy: the version the summary cites is gone with the edit
+    fresh = Bond(Folder(tmp_path).bond())  # Bond keeps no copy: the version the summary cites is gone with the edit
     assert fresh.search("8 weeks of written notice")  # the folder's file is the document now
     assert {(i.code, i.version) for i in fresh.verify(summary)} == {(IssueCode.BLOB_MISSING, policy)}
     source.unlink()  # gone from the folder, so from the workspace: what cited it can't be checked here
-    assert {(i.code, i.version) for i in Folder(tmp_path).bond().verify(summary)} == {(IssueCode.UNREACHABLE, policy)}
+    assert {(i.code, i.version) for i in Bond(Folder(tmp_path).bond()).verify(summary)} == {(IssueCode.UNREACHABLE, policy)}
 
 
 def test_an_output_never_passes_for_a_source(tmp_path: Path):
@@ -136,7 +135,7 @@ def test_an_output_never_passes_for_a_source(tmp_path: Path):
     (tmp_path / name).write_text("Edited by hand: no citations at all.\n")
     folder = Folder(tmp_path)
     assert folder.drift() == [name]
-    again = folder.bond()
+    again = Bond(folder.bond())
     assert again.document(name).head == summary  # still the version Bond wrote, never the edit as a source
     assert {(i.code, i.version) for i in again.verify(summary)} == {(IssueCode.BLOB_MISSING, summary)}
     assert again.search("written notice") and not again.search("Edited by hand")  # one edit breaks no search
@@ -181,7 +180,7 @@ def test_two_writers_from_one_base_cant_both_win(tmp_path: Path):
     bond = with_policy(tmp_path)
     name = cite_policy(bond)
     base = bond.document(name).head
-    other = Folder(tmp_path).bond()  # another process on the same folder
+    other = Bond(Folder(tmp_path).bond())  # another process on the same folder
     unsourced = [Citation(CitationKind.UNSOURCED, TextLocator(0, 9), [])]
     one = bond.plan_write(name, "Draft one", unsourced, base=base)
     two = other.plan_write(name, "Draft two", unsourced, base=base)  # both planned from the same head
@@ -197,12 +196,12 @@ def test_two_writers_from_one_base_cant_both_win(tmp_path: Path):
 
 def test_without_keep_the_engine_plans_but_stores_nothing(tmp_path: Path):
     folder = Folder(tmp_path)
-    bond = Bond(folder, folder.workspace)
+    bond = Bond(api.Bond(folder, folder.workspace))
     plan = bond.plan_ingest("policy.md", POLICY)
     assert plan.new is not None and bond.documents() == []
     with pytest.raises(BondError, match="opened without keep"):
         bond.commit(plan)
-    folder.keep(plan)  # the host keeps it its own way, and the engine reads it from there
+    call(folder.keep, plan)  # the host keeps it its own way, and the engine reads it from there
     assert bond.document("policy.md").head == plan.new.id
     assert bond.search("written notice")
 
@@ -235,7 +234,7 @@ def test_an_agent_recovers_a_document_a_person_edited_by_writing_it_again(tmp_pa
     bond = with_policy(tmp_path)
     name = cite_policy(bond)
     (tmp_path / name).write_text("Edited by hand.\n")
-    tools = Tools(Folder(tmp_path).bond())  # a fresh engine: Bond's checked version can't be read now
+    tools = Tools(Bond(Folder(tmp_path).bond()))  # a fresh engine: Bond's checked version can't be read now
     with pytest.raises(ToolError) as told:
         tools.read(name, citations=True)
     base = str(told.value).rsplit("base=", 1)[1].strip("'")  # read names the base to write from

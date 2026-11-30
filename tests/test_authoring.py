@@ -8,7 +8,6 @@ import seed
 
 from bond import (
     ALLOW_GAPS,
-    Bond,
     CitationKind,
     Format,
     Ref,
@@ -17,12 +16,12 @@ from bond import (
     TextLocator,
     VersionId,
     VersionLocator,
-    details,
 )
-from bond.authoring import AGENT_POLICY, Checked, Edit, Shortfall, ToolError, Tools
+from bond.authoring import AGENT_POLICY, Checked, Edit, Shortfall, ToolError
 from bond.authoring.markup import Unrenderable, parse, render
 from bond.authoring.tools import TRACE_TEXT
 from bond.models import Citation, SupportReason
+from bond.sync import Bond, Tools, details
 from conftest import local, refused, written
 
 FIRST = "Water leaking through the bathroom ceiling for 8 weeks."

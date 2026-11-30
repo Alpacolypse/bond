@@ -17,7 +17,6 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from bond import (
-    Bond,
     Citation,
     CitationKind,
     Format,
@@ -30,13 +29,12 @@ from bond import (
     TextLocator,
     VersionId,
     VersionLocator,
-    details,
 )
-from bond.authoring import Tools
 from bond.folder import Folder
 from bond.importers.reducto import import_reducto
 from bond.locators import CsvLocator, Span
 from bond.models import Support, Trace
+from bond.sync import Bond, Tools, call, details
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 
@@ -263,7 +261,7 @@ def ingest(bond: Bond) -> dict[str, VersionId]:
     """Ingest case 001's sources and import the fax's OCR output. Returns document -> version."""
     pdf = (FIXTURES / "fax_case_001.pdf").read_bytes()
     ocr = (FIXTURES / "fax_case_001.reducto.json").read_bytes()
-    imported = import_reducto(bond, pdf, ocr, "fax_case_001")
+    imported = call(import_reducto, bond, pdf, ocr, "fax_case_001")
     policy = bond.ingest("policy_ip112", FIXTURES / "policy_ip112.md")
     return {"pdf": imported.pdf.version, "fax": imported.parse.version, "policy": policy.version}
 
@@ -337,7 +335,7 @@ def print_trace(bond: Bond, trace: Trace, node: Ref | None = None, indent: int =
 
 def main() -> int:
     with tempfile.TemporaryDirectory() as root:
-        bond = Folder(root).bond()
+        bond = Bond(Folder(root).bond())
         docs = ingest(bond)
         result = bond.write_document("summary_case_001", SUMMARY.encode(), build_citations(bond, docs), format=Format.MARKDOWN)
         print(f"wrote summary {result.version[:12]}… with {len(bond.citations(result.version))} citations, "

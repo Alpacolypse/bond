@@ -5,9 +5,10 @@ from collections import Counter
 import pytest
 import seed
 
-from bond import ALLOW_GAPS, CitationKind, Format, PdfLocator, Ref, VersionLocator, details
+from bond import ALLOW_GAPS, CitationKind, Format, PdfLocator, Ref, VersionLocator
 from bond.local import Home
 from bond.locators import CsvLocator
+from bond.sync import Bond, details
 
 
 @pytest.fixture(scope="module")
@@ -20,8 +21,8 @@ def root(tmp_path_factory: pytest.TempPathFactory):
 @pytest.fixture(scope="module")
 def seeded(root):
     home = Home(root)
-    policies = home.open("policies")
-    cases = {name: home.open(name, links=[policies]) for name in seed.DEMO_WORKSPACES if name != "policies"}
+    policies = Bond(home.open("policies"))
+    cases = {name: Bond(home.open(name, links=[policies._inner])) for name in seed.DEMO_WORKSPACES if name != "policies"}
     return {**cases, "policies": policies}
 
 
@@ -158,6 +159,6 @@ def test_clients_are_isolated_and_only_the_policy_is_shared(seeded, root):
     policy = policies.document("policy_ip112").head
     assert len(policies.documents()) == 1
     for bond in (a, b):
-        assert bond.find("policy_ip112") is None and details.owner(bond, policy) is policies
+        assert bond.find("policy_ip112") is None and details.owner(bond, policy) is policies._inner
         assert any(policy in {s.version for c in bond.citations(d.head) for s in c.supports} for d in bond.documents())
         assert all(not bond.verify(doc.head, policy=ALLOW_GAPS) for doc in bond.documents())

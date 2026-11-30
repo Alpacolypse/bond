@@ -3,11 +3,12 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from bond import Bond, Citation, CitationKind, Format, Ref, TextLocator, details
+from bond import Citation, CitationKind, Format, Ref, TextLocator
 from bond.http.server import create_app
+from bond.sync import Bond, details
 from bond.workspaces import Fixed
 from case_001 import SUMMARY, build_citations, claim_locator
-from conftest import local, written
+from conftest import fixed, local, written
 
 
 @pytest.fixture
@@ -25,7 +26,7 @@ def client(bond, docs):
 
 def offered(*bonds: Bond) -> Fixed:
     """These workspaces, offered by their names."""
-    return Fixed({b.workspace.name: b for b in bonds})
+    return fixed({b.workspace.name: b for b in bonds})
 
 
 def loc(d: dict) -> str:
@@ -309,7 +310,7 @@ def test_a_workspace_shows_what_it_cites_in_linked_workspaces_and_what_is_unreac
 
 
 def test_provenance_api_uses_display_refs_in_search_and_provenance(bond):
-    from bond.authoring import Tools
+    from bond.sync import Tools
 
     tools = Tools(bond)
     source = bond.ingest("source", b'{"x":"alpha beta"}', format=Format.JSON)
@@ -403,7 +404,7 @@ def test_what_is_offered_is_read_on_every_request(tmp_path):
     a = local(tmp_path / "case-a")
     b = local(tmp_path / "case-b")
     offering: dict[str, Bond] = {"case-a": a}
-    with TestClient(create_app(Fixed(offering), static_dir=None)) as client:
+    with TestClient(create_app(fixed(offering), static_dir=None)) as client:
         before = client.get("/api/overview", params={"workspace": "case-b"}).status_code
         offering["case-b"] = b  # granted while the app runs
         listed = [w["name"] for w in client.get("/api/workspaces").json()]
