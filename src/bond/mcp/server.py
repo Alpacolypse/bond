@@ -90,11 +90,11 @@ part of a string is tagged as above, with single-quoted attributes. CSV and TSV 
 tags in its cells: a wrapping tag cites part of a cell, a self-closing tag cites its cell, or with on='row' \
 or on='column' its row or column.
 
-SRG drafts (policies in the symbolic-reasoning language, .srg) are the policy tagged as in Markdown. What it \
-says needs a tag: its strings (questions, descriptions, labels, context), values, each define's expression, \
-each path's steps, and comments; keywords, ids and punctuation don't, so a tag around a whole declaration \
-covers it. Cite with these tags, not SRG's own citation blocks and cite: properties: to Bond those are \
-ordinary policy text, tagged like the rest. A draft that isn't valid SRG is refused with the parser's error.
+SRG drafts (policies in the symbolic-reasoning language, .srg) are the policy tagged as in Markdown: wrap \
+each declaration (predicate, outcome, define, path, citation, policy_context) whole, properties and all, in \
+one tag citing the passage it encodes, and tag comments between declarations too. Cite with these tags, not \
+SRG's own citation blocks and cite: properties: to Bond those are ordinary policy text. A draft that isn't \
+valid SRG is refused with the parser's error.
 """
 
 LINKS = """

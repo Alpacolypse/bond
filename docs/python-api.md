@@ -117,7 +117,7 @@ Everything Bond knows about a format is one entry in the format registry (`forma
 | Markdown | every block of text: paragraphs, list items, headings, table rows, code and HTML blocks, front matter, any other line | line number and heading path |
 | JSON | non-null leaf values | its JSON path |
 | CSV, TSV | non-empty cells with a word character | row and column, from 1 |
-| SRG | what a [symbolic-reasoning](https://github.com/anteriorai/symbolic-reasoning) policy says: its strings and values, each define's expression, each path's steps, and comments; keywords, ids, property names and `cite` references are syntax; SRG's own `citation` blocks are content, not provenance | line number and the declaration it is in |
+| SRG | each declaration of a [symbolic-reasoning](https://github.com/anteriorai/symbolic-reasoning) policy, whole, as its parser spans it, and each line of text between them (comments); SRG's own `citation` blocks are content, not provenance | line number and the declaration it is in |
 | PDF | none: a PDF holds no text claims; its text is a document that transcribes it | its page |
 
 Bytes are sniffed as JSON only when the top level is an object or array, so a note that is just `42` stays Markdown. Tables are never sniffed: CSV and TSV are named by suffix (`.csv`; `.tsv`, `.tab`) or by the writer, and the delimiter is fixed by the format. Nor is SRG, since plain text can parse as a policy: it is named by `.srg` or by the writer, and is well-formed when symbolic-reasoning's parser accepts it (whether every name a path uses is declared is the compiler's question, not Bond's).

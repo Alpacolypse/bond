@@ -56,11 +56,12 @@ A quote's text must match its support, so the full stop sits outside the tag: pu
 "<bond:cite kind='quote' from='2c1394cc:r4:c5'/>R300","<bond:cite kind='quote' from='2c1394cc:r4:c6@0-7'>Ceiling</bond:cite> repair"
 ```
 
-**SRG** policies ([symbolic-reasoning](https://github.com/anteriorai/symbolic-reasoning)'s `.srg`) are written as the policy text, tagged as Markdown is. What the policy says needs a tag: its strings (questions, descriptions, labels, context, doc), values, each define's expression, each path's steps, and comments. Keywords, ids, property names and punctuation don't, so one tag around a whole declaration covers it, and a rule can cite exactly the guideline passage it encodes. Bond's tags are the provenance: SRG's own `citation` blocks and `cite:` properties mean nothing to Bond and are ordinary policy text, tagged like the rest, so a policy needn't have them. A draft symbolic-reasoning's parser rejects is refused with its error.
+**SRG** policies ([symbolic-reasoning](https://github.com/anteriorai/symbolic-reasoning)'s `.srg`) are written as the policy text, tagged as Markdown is. A declaration (`predicate`, `outcome`, `define`, `path`, `citation`, `policy_context`) is cited whole: one tag around it, properties and all, citing the passage the rule encodes. Comments between declarations are tagged too. Where each declaration starts and ends is what symbolic-reasoning's parser says, so Bond keeps no SRG grammar of its own. Bond's tags are the provenance: SRG's own `citation` blocks and `cite:` properties mean nothing to Bond and are ordinary policy text, so a policy needn't have them. A draft symbolic-reasoning's parser rejects is refused with its error.
 
 ```
-<bond:cite kind="paraphrase" from="9f2c41aa0d7e@412-498">predicate unrepaired: "Is a needed repair still not made after at least 6 weeks of written notice?"</bond:cite>
-path accept: <bond:cite kind="paraphrase" from="9f2c41aa0d7e@120-187">any(emergency, unrepaired) => accepted</bond:cite>
+<bond:cite kind="paraphrase" from="9f2c41aa0d7e@412-498">predicate unrepaired: "Is a needed repair still not made after at least 6 weeks of written notice?"
+  label: "Notice ignored"</bond:cite>
+<bond:cite kind="paraphrase" from="9f2c41aa0d7e@120-187">path accept: any(emergency, unrepaired) => accepted</bond:cite>
 ```
 
 ## Rules the layer keeps

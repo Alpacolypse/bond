@@ -17,7 +17,7 @@ import csv
 import io
 import json
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from typing import Protocol
@@ -393,64 +393,50 @@ class MarkdownDoc(TextDoc):
 
 # --- SRG ---------------------------------------------------------------------
 
-# An SRG's tokens. Whitespace and the arrows' and brackets' punctuation are syntax; the rest is scanned below.
-_SRG_TOKEN = re.compile(r"""
-    (?P<space>[\s﻿]+)
-  | (?P<comment>\#[^\r\n]*)
-  | (?P<arrow>!?=>)
-  | (?P<punct>[:,{}\[\]()])
-  | (?P<string>\"\"\"(?:\\.|[^\\])*?\"\"\"|"(?:\\.|[^"\\])*")
-  | (?P<ident>[A-Za-z_][A-Za-z0-9_]*)
-  | (?P<number>[0-9]+(?:\.[0-9]+)?)
-""", re.S | re.X)
-_SRG_DECLARATIONS = frozenset({"predicate", "outcome", "define", "citation", "path"})
-_SRG_PROPERTIES = frozenset({"label", "doc", "cite", "metadata", "context"})
-_SRG_CLOSE = {"(": ")", "[": "]", "{": "}"}
+# Bond knows no SRG syntax of its own: symbolic-reasoning's parser says whether text is SRG and where each declaration
+# is, and a declaration is what a citation covers.
 
 
-@dataclass(frozen=True)
-class _SrgToken:
-    kind: str
-    start: int
-    end: int
+def _code_points(text: str) -> Callable[[int], int]:
+    """The code point index of each UTF-16 offset in text: the parser counts UTF-16 units, as JavaScript does."""
+    if all(ord(c) <= 0xFFFF for c in text):
+        return lambda offset: offset
+    index: dict[int, int] = {}
+    units = 0
+    for i, c in enumerate(text):
+        index[units] = i
+        units += 2 if ord(c) > 0xFFFF else 1
+    index[units] = len(text)
+    return index.__getitem__
 
 
-def _srg_tokens(text: str) -> list[_SrgToken]:
-    """The tokens of well-formed SRG, comments included, whitespace left out."""
-    tokens: list[_SrgToken] = []
-    pos = 0
-    while pos < len(text) and (m := _SRG_TOKEN.match(text, pos)) is not None and m.end() > pos:
-        if m.lastgroup != "space":
-            tokens.append(_SrgToken(m.lastgroup or "", m.start(), m.end()))
-        pos = m.end()
-    return tokens
-
-
-def _check_srg(text: str) -> Malformed | None:
-    """Why text isn't well-formed SRG, as symbolic-reasoning's own parser says, or None if it is.
-
-    Only the syntax and the rules the parser checks: whether every name an expression uses is declared is the
-    compiler's question, and a policy part-way through being written may not answer it yet.
-    """
+def _srg_declarations(text: str) -> list[tuple[int, int, str]] | Malformed:
+    """Each declaration's [start, end) in text and what it is (e.g. "predicate emergency"), as symbolic-reasoning's
+    parser finds them; or why text isn't SRG. Only what the parser checks: whether every name an expression uses is
+    declared is the compiler's question, and a policy part-way through being written may not answer it yet."""
     from symbolic_reasoning.compiler.parser import ParseError, parse_srg
 
     try:
-        parse_srg(text)
+        parsed = parse_srg(text)
     except ParseError as e:
         at = f" at line {e.loc.start.line + 1}, column {e.loc.start.column + 1}" if e.loc is not None else ""
         return Malformed(f"invalid SRG: {e}{at}")
     except RecursionError:
         return Malformed("invalid SRG: it nests too deep to parse")
-    return None
+    at = _code_points(text)
+    declarations: list[tuple[int, int, str]] = []
+    for definition in parsed.definitions:
+        d = definition.root
+        name = " ".join(filter(None, [d.type.removesuffix("_definition"), getattr(d, "id", None)]))
+        declarations.append((at(d.loc.start.offset), at(d.loc.end.offset), name))
+    return declarations
 
 
 class SrgDoc(TextDoc):
     """A symbolic reasoning graph (.srg): a policy as predicates, outcomes, defines, citations and paths.
 
-    Claim units are what a policy says: each string (a question, a description, a label, context, doc,
-    policy_context, a citation's fields, metadata), each number or boolean value, each define's expression and
-    each path's chain of steps, and each comment's text. Declaration keywords, ids, property names, `cite`
-    references and punctuation are syntax and need no citation. A match's context is the declaration it is in.
+    Claim units are its declarations, each whole as the parser spans it (properties and comments inside included),
+    and the text of each line between them (comments). A match's context is the declaration it is in.
     """
 
     name = "srg"
@@ -460,92 +446,20 @@ class SrgDoc(TextDoc):
         text = decode(data)
         if isinstance(text, Malformed):
             return text
-        return _check_srg(text) or cls(text)
+        declarations = _srg_declarations(text)
+        return declarations if isinstance(declarations, Malformed) else cls(text, declarations)
 
-    def __init__(self, text: str):
+    def __init__(self, text: str, declarations: Sequence[tuple[int, int, str]]):
         super().__init__(text)
-        self._tokens = _srg_tokens(text)
-        units: list[TextLocator] = []
-        tokens, n = self._tokens, len(self._tokens)
-
-        def word(i: int) -> str:
-            return text[tokens[i].start:tokens[i].end] if i < n else ""
-
-        def kind(i: int) -> str:
-            return tokens[i].kind if i < n else ""
-
-        def scalar(t: _SrgToken) -> None:
-            if t.kind == "string":
-                quote = 3 if text.startswith('"""', t.start) else 1
-                start, end = t.start + quote, t.end - quote
-                while start < end and text[start].isspace():
-                    start += 1
-                while end > start and text[end - 1].isspace():
-                    end -= 1
-                if end > start:
-                    units.append(TextLocator(start, end))
-            elif t.kind == "number" or (t.kind == "ident" and text[t.start:t.end] in ("true", "false")):
-                units.append(TextLocator(t.start, t.end))
-
-        def closing(i: int) -> int:
-            """The index of the bracket closing the one at i."""
-            depth = 0
-            for j in range(i, n):
-                if kind(j) == "punct" and word(j) in "([{":
-                    depth += 1
-                elif kind(j) == "punct" and word(j) in ")]}":
-                    depth -= 1
-                    if depth == 0:
-                        return j
-            return n - 1
-
-        def value(i: int) -> int:
-            """Note a value's units; the index after it. Identifiers in a value are keys or references."""
-            if kind(i) == "punct" and word(i) in "[{":
-                end = closing(i)
-                for t in tokens[i:end]:
-                    scalar(t)
-                return end + 1
-            if i < n:
-                scalar(tokens[i])
-            return i + 1
-
-        def expression(i: int) -> tuple[int, int]:
-            """An expression's end in the text, and the index after it."""
-            if kind(i + 1) == "punct" and word(i + 1) == "(":
-                j = closing(i + 1)
-                return tokens[j].end, j + 1
-            return tokens[i].end if i < n else len(text), i + 1
-
-        i = 0
-        while i < n:
-            t, w = tokens[i], word(i)
-            if t.kind == "comment":
-                start = t.start + 1
-                while start < t.end and text[start].isspace():
-                    start += 1
-                if start < t.end:
-                    units.append(TextLocator(start, len(text[:t.end].rstrip())))
-                i += 1
-            elif w == "policy_context" and word(i + 1) == ":":
-                self._headings.append((self._line_of(t.start), 1, w))
-                i = value(i + 2)
-            elif w in _SRG_DECLARATIONS and kind(i + 1) == "ident":
-                self._headings.append((self._line_of(t.start), 1, f"{w} {word(i + 1)}"))
-                i += 3  # the keyword, its id and the colon
-                if w in ("define", "path"):
-                    start = tokens[i].start if i < n else len(text)
-                    end, i = expression(i)
-                    while w == "path" and kind(i) == "arrow":
-                        end, i = expression(i + 1)
-                    units.append(TextLocator(start, end))
-                else:
-                    i = value(i)
-            elif w in _SRG_PROPERTIES and word(i + 1) == ":":
-                i = value(i + 2)
-            else:
-                i += 1
+        units = [TextLocator(start, end) for start, end, _ in declarations]
+        between = [0, *(x for start, end, _ in declarations for x in (start, end)), len(text)]
+        for gap_start, gap_end in zip(between[::2], between[1::2], strict=True):
+            for line in re.finditer(r"[^\r\n]+", text[gap_start:gap_end]):
+                if (unit := line.group().strip()) and _WORD.search(unit):
+                    start = gap_start + line.start() + line.group().index(unit)
+                    units.append(TextLocator(start, start + len(unit)))
         self._units = sorted(units, key=lambda u: u.start)
+        self._headings = [(self._line_of(start), 1, name) for start, _, name in declarations]
 
 
 # --- JSON --------------------------------------------------------------------
