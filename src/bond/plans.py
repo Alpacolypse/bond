@@ -15,11 +15,16 @@ the plan's own content and versions already stored (unless the deployment stops 
 in between). The one thing that can change is the document it files in, so commit checks the base again,
 atomically, and refuses with stale_base if another write moved the document first. Committing a plan again is
 harmless: its version is stored already and filing the head again is a no-op.
+
+host_data is the host's own, carried from the write to its keep untouched: whatever the host records with a
+version that Bond doesn't (the version's type in the host's terms, who asked for the write). Every write takes it:
+write_document, ingest, retitle, their plans, and an agent's Tools.write and edit.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 from .manifest import NewVersion
 from .models import Content, Issue, VersionId
@@ -51,6 +56,8 @@ class WritePlan:
     new: NewVersion | None  # None when the version is stored already and only filing it is left
     filing: FilingChange
     warnings: tuple[Issue, ...] = ()  # what planning found that doesn't stop the write
+    host_data: Any = None  # what the writer passed for the host's keep (its own type for the version, say); Bond
+    # neither reads nor hashes it
     _seal: object = field(default=None, compare=False, repr=False)  # set by Bond's checks; see Bond.commit
 
     @property

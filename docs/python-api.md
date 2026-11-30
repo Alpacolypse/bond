@@ -101,7 +101,7 @@ result = bond.commit(plan)                       # stores it and files it; stale
 
 | Method | What it does |
 |---|---|
-| `plan_write(...)`, `plan_ingest(...)` | Take what `write_document` and `ingest` take, and return a `WritePlan` (`bond.plans`): the version to store (none if it is stored already), where to file it, and any `warnings`. Checked against the workspace and its links as they are, or `WriteError` with every issue; nothing is stored. Those two methods are `commit` of these. |
+| `plan_write(...)`, `plan_ingest(...)` | Take what `write_document` and `ingest` take, and return a `WritePlan` (`bond.plans`): the version to store (none if it is stored already), where to file it, any `warnings`, and the `host_data` the write was given for the host's `keep` (unread and unhashed by Bond). Checked against the workspace and its links as they are, or `WriteError` with every issue; nothing is stored. Those two methods are `commit` of these. |
 | `commit(plan)` | Hand a plan to the host's `keep`, which stores its version and files it. Refused with `stale_base` if the document moved since the plan was made, having filed nothing. Committing again is harmless. A `Bond` opened without `keep` refuses: its host keeps plans its own way ([hosts.md](hosts.md#keep)). |
 
 To check a write without doing it, plan it and don't commit: `plan_write` raises `WriteError` with every issue the write would have, filing included, and stores nothing. That is how the agent tools' `dry_run` works.
@@ -142,6 +142,19 @@ pdf = bond.document("fax.pdf").head
 output, cited = text_layer.transcribe(bond.blob(pdf), pdf)                          # Bond reads the text layer
 bond.write_document("fax.pdf.pypdf", output, cited, format=Format.JSON)
 bond.write_document("fax.pdf.reducto", parse, reducto.citations(parse, pdf), format=Format.JSON)  # Reducto's parse
+```
+
+A producer Bond doesn't know is a function its host writes. For JSON output it is a list of pointers: `cite_json(output, cited)` cites each `JsonCitation(kind, pointer, supports)` (a support is a `Ref`, or a pointer into the same output for a value resting on another, as a confidence rests on the text it judges) and every other non-empty value `unsourced`, raising `OutputError` if the output isn't JSON or a pointer names nothing.
+
+```python
+from bond.importers import JsonCitation, cite_json
+
+page = Ref(pdf, PdfLocator(0, (0.1, 0.2, 0.9, 0.3)))
+cited = cite_json(output, [
+    JsonCitation(CitationKind.TRANSCRIPTION, "/blocks/0/content", [page]),
+    JsonCitation(CitationKind.ASSESSMENT, "/blocks/0/confidence", ["/blocks/0/content"]),
+])
+bond.write_document("fax.pdf.parse", output, cited, format=Format.JSON, policy=PARSE_POLICY)
 ```
 
 | Function | Does |

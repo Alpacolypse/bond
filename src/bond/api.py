@@ -18,7 +18,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
-from typing import Concatenate
+from typing import Any, Concatenate
 
 from . import derived, kinds
 from .formats import from_suffix, parse, sniff, spec
@@ -168,7 +168,7 @@ class Bond:
 
     def ingest(
         self, document: str, source: bytes | str | os.PathLike[str], *,
-        format: Format | None = None, base: VersionId | None = None, title: str | None = None,
+        format: Format | None = None, base: VersionId | None = None, title: str | None = None, host_data: Any = None,
     ) -> WriteResult:
         """Store a file that is a source throughout, and file it in document.
 
@@ -181,11 +181,12 @@ class Bond:
         Where the file came from (a path on someone's disk, say) isn't recorded: such a path can name a person,
         and Bond keeps no free text it doesn't need.
         """
-        return self.commit(self.plan_ingest(document, source, format=format, base=base, title=title))
+        return self.commit(self.plan_ingest(document, source, format=format, base=base, title=title,
+                                            host_data=host_data))
 
     def plan_ingest(
         self, document: str, source: bytes | str | os.PathLike[str], *,
-        format: Format | None = None, base: VersionId | None = None, title: str | None = None,
+        format: Format | None = None, base: VersionId | None = None, title: str | None = None, host_data: Any = None,
     ) -> WritePlan:
         """The plan ingest commits; raises WriteError as ingest does. Stores nothing."""
         if isinstance(source, bytes):
@@ -197,8 +198,9 @@ class Bond:
         whole = [Citation(CitationKind.SOURCE, VersionLocator(), [])]
         version = version_id(hash_bytes(data), fmt, whole)
         if self._record(version) is not None:  # stored already: only filing it is left, so skip parsing it again
-            return self._plan_filing(None, FilingChange(document, Content(hash_bytes(data), fmt), base, title))
-        return self._plan_written(data, fmt, document, whole, base, STRICT, title)
+            return self._plan_filing(None, FilingChange(document, Content(hash_bytes(data), fmt), base, title),
+                                     host_data)
+        return self._plan_written(data, fmt, document, whole, base, STRICT, title, host_data)
 
     # --- reading versions -----------------------------------------------------
 
@@ -324,6 +326,7 @@ class Bond:
         base: VersionId | None = None,
         policy: Policy = STRICT,
         title: str | None = None,
+        host_data: Any = None,
     ) -> WriteResult:
         """Store a version with its citations and file it in document, or raise WriteError with every problem.
 
@@ -348,7 +351,7 @@ class Bond:
         and stores nothing, and commit does the write it planned.
         """
         return self.commit(self.plan_write(document, content, citations, format=format, base=base, policy=policy,
-                                           title=title))
+                                           title=title, host_data=host_data))
 
     def plan_write(
         self,
@@ -360,11 +363,12 @@ class Bond:
         base: VersionId | None = None,
         policy: Policy = STRICT,
         title: str | None = None,
+        host_data: Any = None,
     ) -> WritePlan:
         """The plan write_document commits: checked now, against the workspace as it is, or WriteError with every
         issue. Stores nothing; commit(plan) does the write. See bond.plans."""
         data, fmt = _encoded(content, format)
-        return self._plan_written(data, fmt, document, citations, base, policy, title)
+        return self._plan_written(data, fmt, document, citations, base, policy, title, host_data)
 
     def _issues(
         self, content: bytes, format: Format, document: str, citations: Sequence[Citation], base: VersionId | None,
@@ -378,7 +382,7 @@ class Bond:
 
     def _plan_written(
         self, content: bytes, format: Format, document: str, citations: Sequence[Citation], base: VersionId | None,
-        policy: Policy, title: str | None,
+        policy: Policy, title: str | None, host_data: Any = None,
     ) -> WritePlan:
         if issues := self._issues(content, format, document, citations, base, policy, title):
             raise WriteError(issues)
@@ -386,13 +390,13 @@ class Bond:
         version = version_id(content_hash, format, list(citations))
         new = NewVersion(version, content_hash, format, content, list(citations))
         return WritePlan(self.workspace.id, new, FilingChange(document, new.content, base, title),
-                         tuple(self._superseded(citations)), _SEAL)
+                         tuple(self._superseded(citations)), host_data, _SEAL)
 
     def _head(self, document: str) -> VersionId | None:
         doc = self._source.document(document)
         return None if doc is None else doc.head
 
-    def _plan_filing(self, new: NewVersion | None, filing: FilingChange) -> WritePlan:
+    def _plan_filing(self, new: NewVersion | None, filing: FilingChange, host_data: Any = None) -> WritePlan:
         """A plan that files a version stored already, checked for its label and filing."""
         issues = _label_issues(filing.document, filing.title)
         conflict = filing_problem(self._head(filing.document), filing.document, filing.base, filing.version)
@@ -400,7 +404,7 @@ class Bond:
             issues.append(conflict.issue())
         if issues:
             raise WriteError(issues)
-        return WritePlan(self.workspace.id, new, filing, _seal=_SEAL)
+        return WritePlan(self.workspace.id, new, filing, host_data=host_data, _seal=_SEAL)
 
     def commit(self, plan: WritePlan) -> WriteResult:
         """Do a planned write: hand it to the host's keep, which stores its version and files it, and say what
@@ -505,7 +509,7 @@ class Bond:
         """The document with this name, with its head; None if there is none."""
         return self._source.document(name)
 
-    def retitle(self, name: str, title: str) -> DocumentRef:
+    def retitle(self, name: str, title: str, *, host_data: Any = None) -> DocumentRef:
         """Give a document a new title for people to read it by, changing no version or provenance: its head is
         filed again, with the title, and the latest title wins. Raises UnknownDocument; ValueError for a blank
         title."""
@@ -517,7 +521,7 @@ class Bond:
             raise UnknownVersion(head)
         content = Content(record.version.content_hash, record.version.format,
                           None if record.version.id == record.version.content_hash else head)
-        self.commit(self._plan_filing(None, FilingChange(name, content, head, title)))
+        self.commit(self._plan_filing(None, FilingChange(name, content, head, title), host_data))
         return self.document(name)
 
     def documents(self) -> list[DocumentRef]:
