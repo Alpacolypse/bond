@@ -121,7 +121,7 @@ Everything Bond knows about a format is one entry in the format registry (`forma
 
 Bytes are sniffed as JSON only when the top level is an object or array, so a note that is just `42` stays Markdown. Tables are never sniffed: CSV and TSV are named by suffix (`.csv`; `.tsv`, `.tab`) or by the writer, and the delimiter is fixed by the format.
 
-Search matches literal phrases case-insensitively after folding whitespace, quote characters, ligatures and hyphenated line breaks, keeping a map back to the raw offsets, so a phrase copied from OCR text finds its source and the locator addresses the stored bytes. JSON is searched value by value, so escapes never shift locators; a number or boolean matches only whole, by its JSON text (`7.2`, `true`) or as the same number (`7.20`). Every match is returned; repeated text comes back once per occurrence.
+Search matches literal phrases case-insensitively after folding whitespace, quote characters, ligatures and hyphenated line breaks, keeping a map back to the raw offsets, so a phrase copied from OCR text finds its source and the locator addresses the stored bytes. JSON is searched value by value, so escapes never shift locators; a number or boolean matches only whole, as the document writes it (`7.20`, `true`). Numbers keep how they were written when read and when stored, so `7.20` is quoted, searched and written back as `7.20`, never as `7.2`. Every match is returned; repeated text comes back once per occurrence.
 
 ## Transcriptions
 

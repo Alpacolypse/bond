@@ -166,21 +166,24 @@ def test_an_uncited_value_is_named_by_its_path(bond, case):
 
 
 def test_an_agent_quotes_a_number_and_a_boolean_it_found(bond):
-    source = {"a1c": 7.2, "diabetic": True}
-    bond.write_document("labs", json.dumps(source).encode(), [Citation(CitationKind.SOURCE, JsonLocator(()), [])],
-                        format=Format.JSON)
+    bond.write_document("labs", b'{"a1c": 7.20, "diabetic": true}',
+                        [Citation(CitationKind.SOURCE, JsonLocator(()), [])], format=Format.JSON)
     tools = Tools(bond)
-    [a1c] = tools.search("7.2", document="labs")
+    [a1c] = tools.search("7.20", document="labs")
     [diabetic] = tools.search("true", document="labs")
-    assert (a1c.where, a1c.text, a1c.passage) == ("/a1c", "7.2", None)  # the value whole: there's no larger passage
+    assert (a1c.where, a1c.text, a1c.passage) == ("/a1c", "7.20", None)  # the value whole: there's no larger passage
 
-    def quoting(value, hit):
-        return {"$bond": {"cite": {"kind": "quote", "from": hit.handle}}, "value": value}
+    def draft(a1c_value: str) -> str:  # a1c_value as written: json.dumps can't write 7.20
+        def quoting(value, hit):
+            return {"$bond": {"cite": {"kind": "quote", "from": hit.handle}}, "value": value}
 
-    written(tools.write("summary", json.dumps({"a1c": quoting(7.2, a1c), "diabetic": quoting(True, diabetic)}),
-                        format=Format.JSON))
-    [wrong] = refused(tools.write("other", json.dumps({"a1c": quoting(8, a1c)}), format=Format.JSON, dry_run=True))
-    assert "quote claim '8' does not match its support '7.2'" in wrong
+        return json.dumps({"a1c": quoting("A1C", a1c), "diabetic": quoting(True, diabetic)}).replace('"A1C"', a1c_value)
+
+    written(tools.write("summary", draft("7.20"), format=Format.JSON))
+    assert content(bond, head(bond, "summary")) == '{\n  "a1c": 7.20,\n  "diabetic": true\n}\n'  # as quoted
+    for other in ["7.2", "8"]:  # the same number written otherwise isn't a quote of it
+        [wrong] = refused(tools.write("other", draft(other), format=Format.JSON, dry_run=True))
+        assert f"quote claim '{other}' does not match its support '7.20'" in wrong
 
 
 def test_a_json_document_laid_out_otherwise_is_reformatted_by_its_first_write(bond, case):
