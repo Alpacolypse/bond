@@ -119,8 +119,6 @@ def render(content: str, citations: Sequence[Citation], evidence: Callable[[Ref]
         obj["kind"] = c.kind.value
         if c.supports:
             obj["from"] = " ".join(sources(i))
-        if c.producer is not None:
-            obj["producer"] = c.producer
         return obj
 
     def string(path: Path, s: str) -> str:
@@ -252,7 +250,7 @@ def compile(draft: str) -> Compiled:
                 continue
             if (problem := markup.stray(tag, label)) is not None:
                 issues.append(problem)
-            entries.append(Entry(tag.kind, JsonLocator(at, tag.span), list(tag.sources), tag.producer, label,
+            entries.append(Entry(tag.kind, JsonLocator(at, tag.span), list(tag.sources), label,
                                  tag.id))
             if tag.id is not None:
                 ids.append(tag.id)
@@ -278,7 +276,6 @@ def _entry(path: Path, at: Position, obj: JsonValue, issues: list[str]) -> Entry
         return None
     fields = dict(obj)
     kind_name, sources, tag_id = fields.pop("kind", None), fields.pop("from", ""), fields.pop("id", None)
-    producer = fields.pop("producer", None)
     label = f"{CITE} at {where}" if tag_id is None else f'{CITE} "{tag_id}" at {where}'
     found = len(issues)
     if kind_name is None:
@@ -289,12 +286,10 @@ def _entry(path: Path, at: Position, obj: JsonValue, issues: list[str]) -> Entry
         issues.append(f'{label}: "from" must be a string of handles and #ids, separated by spaces')
     if tag_id is not None and (not isinstance(tag_id, str) or not tag_id):
         issues.append(f'{label}: "id" must be a non-empty string')
-    if producer is not None and not isinstance(producer, str):
-        issues.append(f'{label}: "producer" must be a tool\'s id, a string')
     if fields:
         issues.append(f"{label} has key(s) {', '.join(map(repr, sorted(fields)))}, which a citation object doesn't "
-                      'take (it takes "kind", "from", "id" and "producer")')
+                      'take (it takes "kind", "from" and "id")')
     if len(issues) > found or not isinstance(kind_name, str) or not isinstance(sources, str) \
-            or not (tag_id is None or isinstance(tag_id, str)) or not (producer is None or isinstance(producer, str)):
+            or not (tag_id is None or isinstance(tag_id, str)):
         return None
-    return Entry(_KINDS[kind_name], JsonLocator(at), sources.split(), producer, label, tag_id)
+    return Entry(_KINDS[kind_name], JsonLocator(at), sources.split(), label, tag_id)

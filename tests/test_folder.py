@@ -16,10 +16,9 @@ from bond.authoring import Edit, ToolError, Tools
 from bond.details import citation_counts, citation_edges
 from bond.folder import Folder
 from bond.ids import hash_bytes
-from bond.importers.reducto import REDUCTO
+from bond.importers import reducto
 from bond.manifest import from_manifest, manifest
 from bond.models import IssueCode, SupportStatus
-from bond.transcription import record
 from conftest import FIXTURES, local, refused, written
 
 POLICY = (FIXTURES / "policy_ip112.md").read_bytes()
@@ -33,8 +32,8 @@ def scenario(bond: Bond, policy_name: str = "policy", fax_name: str = "fax") -> 
     """Ingest a policy and a fax, record the fax's transcription, then write, refuse, edit and race as an agent."""
     tools = Tools(bond)
     bond.ingest(policy_name, POLICY)
-    bond.ingest(fax_name, FAX, format=Format.PDF)
-    record(bond, fax_name, REDUCTO, PARSE)
+    pdf = bond.ingest(fax_name, FAX, format=Format.PDF).version
+    bond.write_document(f"{fax_name}.reducto", PARSE, reducto.citations(PARSE, pdf), format=Format.JSON)
     policy, fax = bond.document(policy_name).head, bond.document(fax_name).head
 
     hits = tools.search("written notice to the landlord", document=policy_name)
@@ -59,7 +58,7 @@ def scenario(bond: Bond, policy_name: str = "policy", fax_name: str = "fax") -> 
         "support": bond.check_support(whole).status,
         "trace": (sorted(map(repr, trace.nodes)), len(trace.edges), trace.complete),
         "verify": bond.verify(bond.document("summary.md").head),
-        "transcriptions": [(t.version, t.producer, t.documents) for t in bond.transcriptions_of(fax)],
+        "transcriptions": [(t.version, t.documents) for t in bond.transcriptions_of(fax)],
         "cited_by": sorted(c.id for c in bond.cited_by(Ref(policy, VersionLocator()))),
         "counts": citation_counts(bond),
         "edges": sorted(map(repr, citation_edges(bond))),
@@ -227,9 +226,9 @@ def test_a_manifest_depends_on_its_version_alone(tmp_path: Path):
     plan = bond.plan_write("note.md", "A note.", [Citation(CitationKind.UNSOURCED, TextLocator(0, 7), [])])
     assert plan.new is not None
     assert manifest(plan.new) == manifest(plan.new)  # keeping one version twice gives the same bytes
-    assert json.loads(manifest(plan.new))["bond_manifest"] == 1 and "created_at" not in json.loads(manifest(plan.new))
-    with pytest.raises(BondError, match="format 2"):
-        from_manifest(manifest(plan.new).replace(b'"bond_manifest":1', b'"bond_manifest":2'))
+    assert json.loads(manifest(plan.new))["bond_manifest"] == 2 and "created_at" not in json.loads(manifest(plan.new))
+    with pytest.raises(BondError, match="format 3"):
+        from_manifest(manifest(plan.new).replace(b'"bond_manifest":2', b'"bond_manifest":3'))
 
 
 def test_an_agent_recovers_a_document_a_person_edited_by_writing_it_again(tmp_path: Path):

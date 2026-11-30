@@ -204,7 +204,7 @@ def test_grant_mode_takes_its_workspaces_from_grants_alone(home, capsys):
     assert "--link goes with --workspace" in capsys.readouterr().err
 
 
-def test_bond_transcribe_reads_a_pdfs_text_layer_or_records_a_producers_output(home, capsys):
+def test_bond_transcribe_reads_a_pdfs_text_layer_or_writes_a_producers_output(home, capsys):
     run(home, "new", "smith")
     run(home, "add", "smith", str(FIXTURES / "fax_case_001.pdf"))
     capsys.readouterr()
@@ -214,11 +214,11 @@ def test_bond_transcribe_reads_a_pdfs_text_layer_or_records_a_producers_output(h
         "transcribed 'fax_case_001.pdf' as 'fax_case_001.pdf.pypdf'",
         "'fax_case_001.pdf.pypdf' already is this transcription; nothing written"]
     assert run(home, "transcribe", "smith", "fax_case_001.pdf", "--with", "reducto") == 1
-    assert "Bond doesn't run reducto on pdf; run it, and record its output with --with reducto --output FILE" in capsys.readouterr().err
+    assert "Bond doesn't run Reducto: run it, and write its parse with --with reducto --output FILE" in capsys.readouterr().err
     assert run(home, "transcribe", "smith", "fax_case_001.pdf", "--with", "reducto", "--output",
                str(FIXTURES / "fax_case_001.reducto.json")) == 0
     assert run(home, "transcribe", "smith", "fax_case_001.pdf", "--with", "acme") == 1
-    assert "doesn't know producer 'acme'" in capsys.readouterr().err
+    assert "Bond knows producers pypdf and reducto, not 'acme'" in capsys.readouterr().err
     assert run(home, "transcribe", "smith", "fax_case_001.pdf", "--output", str(FIXTURES / "fax_case_001.reducto.json")) == 1
     assert "name the producer with --with" in capsys.readouterr().err
     assert run(home, "transcribe", "smith", "fax_case_001.pdf.pypdf") == 1

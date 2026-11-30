@@ -1,5 +1,5 @@
 """Manifests hold no content: what Bond keeps for versions and their citations is hashes, enums, numbers, positional
-locators and registered producer ids, whatever the documents say, and no file Bond names holds any text at all.
+locators, whatever the documents say, and no file Bond names holds any text at all.
 See docs/hosts.md, "The manifest".
 
 Document names and titles are filing, and may hold anything a person types; a folder keeps them in .bond/documents.
@@ -15,16 +15,13 @@ from typing import Any
 import pytest
 import seed
 
-from bond import Bond, Citation, CitationKind, Format, JsonLocator, PdfLocator, Ref, VersionLocator, WriteError, details
+from bond import Bond, CitationKind, Format, Ref, VersionLocator, details
 from bond.authoring import AGENT_POLICY, Tools
-from bond.importers.text_layer import TEXT_LAYER
 from bond.jsonvalue import JsonValue
 from bond.locators import locator_from_dict
-from bond.transcription import transcribe
-from conftest import folder, refused, written
+from conftest import folder, refused, transcribe, written
 
 HASH = re.compile(r"[0-9a-f]{64}")
-PRODUCERS = {"pypdf", "reducto"}  # the producers this workspace's transcriptions name
 
 # Words from the documents that must never reach a record. Each has a letter outside 0-9a-f, so no hash can hold
 # it by chance. The synthetic clients and reviewers of the fixtures and the seed, and an adversarial source's.
@@ -41,7 +38,7 @@ ROSTER = "Zelphine Quarrow,CL-QX7731\nWexmoor Tenants Union,1961-04-17\n"
 def store(bond: Bond, request) -> Bond:
     """The demo store, plus adversarial sources and an agent's writes about them."""
     seed.seed(bond, request.param)
-    written_by_pypdf = transcribe(bond, f"fax_case_{request.param}", TEXT_LAYER)  # the fax's own text layer, too
+    written_by_pypdf = transcribe(bond, f"fax_case_{request.param}")  # the fax's own text layer, too
     assert written_by_pypdf.advanced
     bond.ingest("intake/Zelphine Quarrow (CL-QX7731).json", json.dumps(INTAKE).encode(), format=Format.JSON)
     bond.ingest("roster/Wexmoor Tenants Union.csv", ROSTER.encode(), format=Format.CSV)
@@ -90,19 +87,10 @@ def assert_closed_locator(d: Mapping[str, JsonValue]) -> None:
 def test_words_offered_as_tag_attributes_are_refused(store):
     tools = Tools(store, AGENT_POLICY)
     for draft in ['<bond:cite kind="unsourced" reason="Zelphine Quarrow\'s birth date">Born</bond:cite>\n',
-                  '<bond:cite kind="unsourced" author="Dr. Lena Okoro">Noted</bond:cite>\n']:
+                  '<bond:cite kind="unsourced" author="Dr. Lena Okoro">Noted</bond:cite>\n',
+                  '<bond:cite kind="unsourced" producer="Zelphine Quarrow">Read</bond:cite>\n']:
         [issue] = refused(tools.write("attempts/attr.md", draft))
         assert "which a tag doesn't take" in issue
-    pdf = next(v.id for v in details.versions(store) if v.format is Format.PDF)
-    text = json.dumps({"text": "Jordan Avery"}).encode()
-    with pytest.raises(WriteError, match="a producer is a tool's id"):
-        store.write_document(
-            "attempts/ocr.json",
-            text,
-            [Citation(CitationKind.TRANSCRIPTION, JsonLocator((0,)), [Ref(pdf, PdfLocator(0, (0.1, 0.1, 0.5, 0.2)))],
-                      "Zelphine Quarrow")],
-            format=Format.JSON,
-        )
 
 
 def kept(bond: Bond, part: str) -> list[Any]:
@@ -124,13 +112,12 @@ def test_every_record_value_is_a_hash_an_enum_a_number_or_a_registered_id(store)
     assert records
     for r in records:
         assert set(r) == {"bond_manifest", "id", "content_hash", "format", "citations"}, "a field this check doesn't cover"
-        assert r["bond_manifest"] == 1
+        assert r["bond_manifest"] == 2
         assert HASH.fullmatch(r["id"]) and HASH.fullmatch(r["content_hash"]) and r["format"] in formats
         for c in r["citations"]:
-            assert set(c) == {"id", "kind", "claim", "producer", "supports"}, "a field this check doesn't cover"
+            assert set(c) == {"id", "kind", "claim", "supports"}, "a field this check doesn't cover"
             assert HASH.fullmatch(c["id"]) and c["kind"] in kinds
             assert_closed_locator(c["claim"])
-            assert c["producer"] is None or c["producer"] in PRODUCERS
             for version, locator in c["supports"]:
                 assert HASH.fullmatch(version)
                 assert_closed_locator(locator)

@@ -1,25 +1,24 @@
-"""How each producer's output is cited as a transcription (bond.transcription): one module per producer.
+"""Producers' outputs, cited: for each producer, a function that turns what it returned into citations of the source
+it read.
 
-- text_layer: a PDF's own text layer, read with pypdf. Bond runs it: it needs nothing but the PDF.
-- reducto: Reducto's parse. Bond reads it; whoever runs Reducto records it.
+A producer's output is written like any other document, with bond.write_document and the citations its function
+gives, under a policy that allows the kinds it uses (transcription, classification, assessment, description). An
+agent's draft is written the same way. Who wrote a version is the host's to record, not Bond's.
 
-A new producer is a module here with its Transcription (or Transcriber, if Bond can run it with nothing but the
-source's bytes), listed in TRANSCRIPTIONS by its producer id.
+Bond runs no producer that needs a network or credentials: whoever runs Reducto writes what it returned. It does
+read a PDF's own text layer, which needs nothing but the PDF.
+
+- text_layer: transcribe(pdf, version) reads a PDF's text layer with pypdf, and gives its output and citations.
+- reducto: citations(parse, pdf) cites a Reducto parse; import_reducto adds a PDF and its parse together.
 """
 
 from __future__ import annotations
 
-from ..models import Format
-from ..transcription import Transcriber, Transcription
-from .reducto import REDUCTO
-from .text_layer import TEXT_LAYER
-
-TRANSCRIPTIONS: dict[str, Transcription] = {t.producer: t for t in (TEXT_LAYER, REDUCTO)}
+from ..models import BondError
 
 
-def transcribers_for(fmt: Format) -> list[Transcriber]:
-    """The producers Bond can run itself on a source in fmt, in the order TRANSCRIPTIONS lists them."""
-    return [t for t in TRANSCRIPTIONS.values() if isinstance(t, Transcriber) and fmt in t.reads]
+class OutputError(BondError):
+    """A producer's output can't be read or cited as that producer's; nothing was written."""
 
 
-__all__ = ["TRANSCRIPTIONS", "transcribers_for"]
+__all__ = ["OutputError"]

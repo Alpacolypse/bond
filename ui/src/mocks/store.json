@@ -1,7 +1,7 @@
 {
  "versions": [
   {
-   "version": "c5fb4bad2dbe088a1d0b041c06568a16b507f376e50bfd70ab156f95b9f14ba8",
+   "version": "a4cdef3e478df636c0b013196c47f3a4bcb981a05d970a190e86bee57fe5c4ca",
    "content_hash": "cf353903aacdadfc5da558bc26e83c7a6017739cc5bdd5615fdce527688fc1a5",
    "name": "expense_history_case_001",
    "title": "Expense history: Jordan Avery",
@@ -55,7 +55,7 @@
    "gaps": []
   },
   {
-   "version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "content_hash": "07ab593989b3ab67e608290dc439bb320b38bf0ab49341f1baa288945b49c4a7",
    "name": "expense_rollup_case_001",
    "title": "Expense rollup: Jordan Avery",
@@ -688,7 +688,7 @@
    "gaps": []
   },
   {
-   "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "content_hash": "96c6be925c26bf06697077b9c6a259a8d4913f3d70c219524883538b545a070a",
    "name": "fax_case_001.reducto",
    "title": "Fax OCR: Jordan Avery",
@@ -1867,7 +1867,7 @@
    "gaps": []
   },
   {
-   "version": "515557e321eec791c3e1874b9d827d336a418915bb0269fdabb668c894bf1523",
+   "version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
    "content_hash": "857ea523397506b3bb0445b73d2183dc1313fd23f804672f1f04647408b656f8",
    "name": "summary_case_001",
    "title": "Intake summary: Jordan Avery",
@@ -1985,7 +1985,7 @@
    "gaps": []
   },
   {
-   "version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+   "version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
    "content_hash": "394820dcaf7c548b09cd583214a35da84534856e9931f069eb5576f2c4628b45",
    "name": "summary_case_001_reviewed",
    "title": "Intake summary, reviewed: Jordan Avery",
@@ -2135,8 +2135,8 @@
  ],
  "citations": [
   {
-   "id": "ada88024dc4ac623fcce9291fbec39fc389a4d3050295aefbfe18ef23da891da",
-   "owner_version": "c5fb4bad2dbe088a1d0b041c06568a16b507f376e50bfd70ab156f95b9f14ba8",
+   "id": "7cf3798b3b8f0ff815dd04b2a8c7757a9d2cbef7921c5eb6acb7db1a021c2f53",
+   "owner_version": "a4cdef3e478df636c0b013196c47f3a4bcb981a05d970a190e86bee57fe5c4ca",
    "kind": "unsourced",
    "claim": {
     "type": "text",
@@ -2144,12 +2144,11 @@
     "end": 31
    },
    "claim_text": "Expense history: Jordan Avery",
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "c86bc36b14972999f3aa88698dac1e65624765cd92dbfbd732b59ce1c7629dae",
-   "owner_version": "c5fb4bad2dbe088a1d0b041c06568a16b507f376e50bfd70ab156f95b9f14ba8",
+   "id": "0c2dbfc5fcde9d9d1b5ab5e3f6416fa1832a40484b0cd631ceff107c078d7323",
+   "owner_version": "a4cdef3e478df636c0b013196c47f3a4bcb981a05d970a190e86bee57fe5c4ca",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -2180,12 +2179,11 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "42b7f34a153ccb468d725964f9039972efbd2327fd403769fd0b30f422b92edd",
-   "owner_version": "c5fb4bad2dbe088a1d0b041c06568a16b507f376e50bfd70ab156f95b9f14ba8",
+   "id": "9cef9324d2dc3159f31321d99f21aa1f277de09406a4e46cad95599c3ae101cf",
+   "owner_version": "a4cdef3e478df636c0b013196c47f3a4bcb981a05d970a190e86bee57fe5c4ca",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -2216,12 +2214,11 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "cb278374e9068693fd6695722728ed7f67399268dfafec7a170518dd42eaf9e3",
-   "owner_version": "c5fb4bad2dbe088a1d0b041c06568a16b507f376e50bfd70ab156f95b9f14ba8",
+   "id": "8de8e4b180d40b7d2a80891b1c8cef0d6c2be5a8d99e7ba6f2bfea414a99cf9b",
+   "owner_version": "a4cdef3e478df636c0b013196c47f3a4bcb981a05d970a190e86bee57fe5c4ca",
    "kind": "quote",
    "claim": {
     "type": "text",
@@ -2244,12 +2241,11 @@
      "text": "no response",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "faac34f8bae99db748d411e619fff46d7a254c909f5a13382206c297a2141d67",
-   "owner_version": "c5fb4bad2dbe088a1d0b041c06568a16b507f376e50bfd70ab156f95b9f14ba8",
+   "id": "96709d394e4e0042fd0c9f43dcdcdbf0f9ff69c9fa9e8af6ad8c340653d4c142",
+   "owner_version": "a4cdef3e478df636c0b013196c47f3a4bcb981a05d970a190e86bee57fe5c4ca",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -2270,12 +2266,11 @@
      "text": "Leak traced to the unit above; \"no response\" from landlord",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "fda75d2f96c0819ecf33934de4422d44fa0b66b6fe43cca19c22cfaeab8a08d3",
-   "owner_version": "c5fb4bad2dbe088a1d0b041c06568a16b507f376e50bfd70ab156f95b9f14ba8",
+   "id": "4f8bd74c3127e6fc8c9275472c63d9755f668cd734c9766b35a3bba7272bd344",
+   "owner_version": "a4cdef3e478df636c0b013196c47f3a4bcb981a05d970a190e86bee57fe5c4ca",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -2295,12 +2290,11 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "a88dcbb16dd4d3a861de8567363cd9b8aa363eebebc78c46d5d52f851080e6d7",
-   "owner_version": "c5fb4bad2dbe088a1d0b041c06568a16b507f376e50bfd70ab156f95b9f14ba8",
+   "id": "446623913d1e10600de77523deb8e7f0e2349d69a318a0d4ef82c9086feee8d8",
+   "owner_version": "a4cdef3e478df636c0b013196c47f3a4bcb981a05d970a190e86bee57fe5c4ca",
    "kind": "quote",
    "claim": {
     "type": "text",
@@ -2321,12 +2315,11 @@
      "text": "Ceiling repair, bathroom",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "40c270a3f640faf33f8b5f4dcfa02e1d68484ccb9b29a3b17ec71958887c5ae0",
-   "owner_version": "c5fb4bad2dbe088a1d0b041c06568a16b507f376e50bfd70ab156f95b9f14ba8",
+   "id": "f0571ea9021a0ea3ae28a15ef328f864a144cd91102be4eac47470d9575061f7",
+   "owner_version": "a4cdef3e478df636c0b013196c47f3a4bcb981a05d970a190e86bee57fe5c4ca",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -2346,36 +2339,33 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "2c7584efcce5b5a33d29784bf0e82725a9ebf877ab53cb7d87f0cb1825e73cf8",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "89074270c31b7311a5827c84f2b98709ecb14d14ae339eab0b100942bcde6693",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "unsourced",
    "claim": {
     "type": "csv",
     "column": 0
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "b403efc69bf252e01bbdfe2efd67495d32d2c6410bf99eabccc7c4ad863ba85a",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "5eec0e9cf731fe482fdfb597d7d4b39c4df78c3e0490e6eebe17ab461e637dac",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "unsourced",
    "claim": {
     "type": "csv",
     "row": 0
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "93c2e699e87eac1edc8cf751a31e3c8c84bf91c1ce5a9a14617b14e9b01d4b09",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "512b9a2996aa8cc4685d7012d1275d5ff9e94e7215f45634e80824cfbaea80bb",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "quote",
    "claim": {
     "type": "csv",
@@ -2396,12 +2386,11 @@
      "text": "R100",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "b201f83499c06203939a9d0c135c822b15cb1638866875abbb410af28b0779c5",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "989647aea0945dda2b5267c1646a8f44cf41818aafc7607284860c6b8e5c0835",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "quote",
    "claim": {
     "type": "csv",
@@ -2422,12 +2411,11 @@
      "text": "Dehumidifier rental",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "d8d8bfa6895759bad9ded7ac9176cabba06511184f3b8adf8182fda81883bad2",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "089bce333f022ff9fbdfe9c16b3f9a4dea4bccf26c38b94c5174d14b8c6ed90a",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "quote",
    "claim": {
     "type": "csv",
@@ -2448,12 +2436,11 @@
      "text": "960.00",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "fd4903b6fc19cc574b3ec778cdcc8e86ecc810c5d265ec5b20af1bf8204283f1",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "fcc86d4f71f99ecb041a4034837b608b85c334fed953adc6406dd6dfc3922eb2",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "quote",
    "claim": {
     "type": "csv",
@@ -2474,12 +2461,11 @@
      "text": "paid",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "8b0b1adfddc43ab4765a042e8884378e93333b5c3f87801a8fd78f8cd49d4eea",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "8fb5104e3d7acb3a8ffafea7b41438a7cdf2a35027cf3ef5940c3c8b5a605972",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "paraphrase",
    "claim": {
     "type": "csv",
@@ -2499,12 +2485,11 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "6a75d7c6de1df3ba0d64af901d83b1793e0b5f3aba2e68a67868ee31a8d31d14",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "a4adeaad56f4e54ba17540179840e24b1f7ca7368f70a722552298a95185a93e",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "quote",
    "claim": {
     "type": "csv",
@@ -2525,12 +2510,11 @@
      "text": "R200",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "86e43159332096c1263b0df4c1d05e2135cd8a2c9f2eca1166f90f7421e67908",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "5b5f4447cc8d841d6b753dcf8ce49f5c59c3c388c53904a79b88dbd2a3f70899",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "quote",
    "claim": {
     "type": "csv",
@@ -2551,12 +2535,11 @@
      "text": "Plumber visit, leak diagnosis",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "5616719002ded3f2fa444a57ba2f8fbfa532835009d0a4ef35faf4a4f3d8824b",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "216dda498a5f7f377cb8e594ff3e73f6f33d5d1ee766964b968d5e60126d2e82",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "quote",
    "claim": {
     "type": "csv",
@@ -2577,12 +2560,11 @@
      "text": "145.00",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "8d8c2362a0ca00999ba60c760c15cdc87d3845ba2b7cd37cfcbdd30459311536",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "0abe9b3eeaaeadf62dfb56b31308774840996118f4d91a741cc0f591a20300c5",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "quote",
    "claim": {
     "type": "csv",
@@ -2603,12 +2585,11 @@
      "text": "paid",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "e6de1b0ee27b051ea8cc7ed93302c20e501b5e4a891c75c3ad64cd52815b9b49",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "4aebc3289adffacb8d782f57c38fd4f2bff6d1602ffdc4e17e4b0452cd6bc40a",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "paraphrase",
    "claim": {
     "type": "csv",
@@ -2631,12 +2612,11 @@
      "text": "Leak traced to the unit above; \"no response\" from landlord",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "f574e106c62843c23e38df2d7c24d314e8f468eb5f5b38e2f82d7a28809b4fe1",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "42a476b64e5221617f6a7c927f788c7c37b1598d9e8b273c05a255994cc58749",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "quote",
    "claim": {
     "type": "csv",
@@ -2661,12 +2641,11 @@
      "text": "no response",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "75429607f9013d68e30158ee9a19a6ab1ebf5f982fa20993a63952484ca7733b",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "d68e6040b884829c88bd20e5ac29ffeb0a6627af7c223426645c6687c63a2c86",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "paraphrase",
    "claim": {
     "type": "csv",
@@ -2691,12 +2670,11 @@
      "text": "from landlord",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "534bc027fd10d4841fda7f19ec98000cd9e645b89e38bacfccaf0128fc547631",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "b191c4923a3b0413d3bd1ef6b9626e9191b1f891fb68e7cc341e9a337787fdc4",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "quote",
    "claim": {
     "type": "csv",
@@ -2717,12 +2695,11 @@
      "text": "R300",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "bd5a380b3fc5dbda012f56d5136914bd24bd64194a285e594e4a392c62b35e30",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "6eaff282258597f11c4103f2046126b76cb92818357a983146925aca75e70ce2",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "quote",
    "claim": {
     "type": "csv",
@@ -2743,12 +2720,11 @@
      "text": "Ceiling repair, bathroom",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "a71d9ab446514cc0210a46ef7e3983dcbb89bf5ecbb313fc7fa9d987bce69271",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "dec3bfba0a692361b7c84f6cfcaaef8dc215c79782e524a50a4ec78fd1a33ef5",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "quote",
    "claim": {
     "type": "csv",
@@ -2769,12 +2745,11 @@
      "text": "1250.00",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "542814c1f097c8a502c19169ce7655071b0196e4d4709ec63448d387d1551416",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "7bc515e6eac3f7d592e9193b8e57cd28c6c03aa2fc3ba52793c2a012788cb820",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "quote",
    "claim": {
     "type": "csv",
@@ -2795,12 +2770,11 @@
      "text": "pending",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "87b28f08997ec4720a351e03da4d11cb2d1ac3f55ff2db6a74c08ac9daa04fe4",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "09aaeb00fa887c0c709abf65f35139d8baa22267076b77f42b038945c9687221",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "quote",
    "claim": {
     "type": "csv",
@@ -2825,12 +2799,11 @@
      "text": "Awaiting landlord response",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "e2c1c94367224bdac35912eb05a64f2e74c07afa65a91e92d553514d76a69b18",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "2a3259899d074477de272757d6fe1fedefd147edbbc58b6fb0db7c04ea5528eb",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "unsourced",
    "claim": {
     "type": "csv",
@@ -2838,12 +2811,11 @@
     "column": 1
    },
    "claim_text": "TOTAL",
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "18c1116340c6cb94525cbb0904687092a9004db235794585e7f55fd38aba7e26",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "2ee77d0c184b43550cd7524d902093deeaae77f757ed144e356c393a4a335051",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "paraphrase",
    "claim": {
     "type": "csv",
@@ -2853,7 +2825,7 @@
    "claim_text": "2355.00",
    "supports": [
     {
-     "version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+     "version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
      "locator": {
       "type": "csv",
       "row": 1,
@@ -2865,7 +2837,7 @@
      "unreachable": false
     },
     {
-     "version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+     "version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
      "locator": {
       "type": "csv",
       "row": 2,
@@ -2877,7 +2849,7 @@
      "unreachable": false
     },
     {
-     "version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+     "version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
      "locator": {
       "type": "csv",
       "row": 3,
@@ -2888,12 +2860,11 @@
      "text": "1250.00",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "8f79ab194eef3c879b0116859a0f407a9bbd43a2a2baf17f68b6f2d8a5619f46",
-   "owner_version": "5863bdaffdf327b8e8ef0ba42ca96089a415d6a2d7d6a90f45f1311ca675c4c9",
+   "id": "e590c7429c9123f4fe8f88b93db1d99ba42a45d46c6e2672870373c6e547f5b2",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
    "kind": "unsourced",
    "claim": {
     "type": "csv",
@@ -2901,106 +2872,97 @@
     "column": 5
    },
    "claim_text": "Sum of the amounts above",
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "0c2ce7f6e7df48ce73fc254623d05cdec93ccfcb0c3d7368ad662543196db3a1",
+   "id": "a2571245e05f11d22cdba4acd377e6a740235580effef096b201b0da837260da",
    "owner_version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
    "kind": "source",
    "claim": {
     "type": "version"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "0c2ce7f6e7df48ce73fc254623d05cdec93ccfcb0c3d7368ad662543196db3a1",
+   "id": "a2571245e05f11d22cdba4acd377e6a740235580effef096b201b0da837260da",
    "owner_version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
    "kind": "source",
    "claim": {
     "type": "version"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "a9641ad95f59a3860b08893e1940796877cfb89d6150a83c288b2c7fcd8cbe24",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "f702e4434d324f2efe85ec90447587567a4f83b1b9de96da064fa81e774bcfa8",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/job_id"
    },
    "claim_text": "synthetic-0001",
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "b3136a7a59c5f5af573b0dc7e832c388d921c19fb02d1efef2565ee80f0ec832",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "be1f796f068c800ecc074260730d5372fdc6b117551b6985bb19a57b3b87017e",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/duration"
    },
    "claim_text": "2.81",
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "2d2fa3ceecf96e923cd9278fb14dbdb9c122039b15e6898fb3f642e244d94c2b",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "fb86fc5871715de147c3852ab379edc034977dadcfd7d9e6cf3c73e36d79d310",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/type"
    },
    "claim_text": "full",
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "b972691aa9c2eb6e5a6e027d290013cd3a8e90393a6c06fa9e385cca47ea4e90",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "ae9729bddec6e897e3c4903ff748f0073d67e58b8514a9281a30910cda42359b",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/0/content"
    },
    "claim_text": "FAX COVER SHEET\n\nTo: Intake Unit, Northwind Legal Aid\n\nFrom: Riverside Tenants Union, Elena Marsh\n\nDate: 09/28/2026    Pages: 2\n\nRE: Request for representation, repair and deduct for a\nbathroom ceiling leak (HC 12.4)\n\nClient: Jordan Avery    Unit: 4B    Matter ID: NWL-4471902\n\nCONFIDENTIAL: This fax contains privileged information intended\nonly for the recipient named above.",
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "592a4669dca6d3897fcfb54c192fce2d03f6a038a4fd8bf36d08764ee64378c9",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "18512313fa0d610c0b1861b270a0d0546e0ef485b1783cfa4ad75b0cfce50433",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/0/embed"
    },
    "claim_text": "FAX COVER SHEET\n\nTo: Intake Unit, Northwind Legal Aid\n\nFrom: Riverside Tenants Union, Elena Marsh\n\nDate: 09/28/2026    Pages: 2\n\nRE: Request for representation, repair and deduct for a\nbathroom ceiling leak (HC 12.4)\n\nClient: Jordan Avery    Unit: 4B    Matter ID: NWL-4471902\n\nCONFIDENTIAL: This fax contains privileged information intended\nonly for the recipient named above.",
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "ea5efdff1b05ebee74e2770367a638dd11e6e6a5117b6eab2a1fbf8930bd29d8",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "3de724d43be86b4a509ee4744e9d4c0c4420a9e3f728c6a227705ae79e5f3ca6",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/0/enriched"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "d179363982cacf28d698892b5851418455b50468534c23d8a6bbe1b80de12095",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "779247e34712a4c0e5f2677042194f351bb61f9f8a1341f09786e424a3618650",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "classification",
    "claim": {
     "type": "json",
@@ -3025,24 +2987,22 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "0898b83fafd5e000746a7e415b5702e10551a40b2e60608d5977882c6c4fad5c",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "7dd5a8bec93fe33a68cf7c25c19012da146916d00b5fd4266f3b32aa0c4f9eca",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/0/blocks/0/bbox"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "fbe1f4131f045e68b534d66c326492a986fc45c7c120e8a240cacc6887922fe3",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "8a0f8bb006c608bc280be9452d839b06691a8910deba4f71c69b18ffba149c89",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "transcription",
    "claim": {
     "type": "json",
@@ -3067,12 +3027,11 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "481e9a4ebbb5569f2c393ea71bcf3cda463cd7e8e81e9feff793ec88ccf10e95",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "f67b5b934723f14eb73c3e2beff16f80a1b268e6f1c0f2231ed1446835fc7469",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "assessment",
    "claim": {
     "type": "json",
@@ -3081,7 +3040,7 @@
    "claim_text": "high",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/0/blocks/0/content"
@@ -3091,12 +3050,11 @@
      "text": "FAX COVER SHEET",
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "a2b3be02c7d25f065c228d60bc614c4bb0ad29072698f614fc9bfc279a7390c7",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "fb164ab8edba3e8e332ba445c1f02848f5909b36b4683c370e3aa464086893e8",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "classification",
    "claim": {
     "type": "json",
@@ -3121,24 +3079,22 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "0cfc7c097237a19bfd4b3a35f47902b0e4533eb56c2e978b488ea42b540760bd",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "91d11a6ce4151f9c70a875b9c4e4eb8aa0f15ef3f45faa260b6ffe0154bda2cc",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/0/blocks/1/bbox"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "e90ef0191411ca311423fd2658c5ea48c6cd3d54a1b815ea29e6fd0dab99e6dd",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "e3b6ce896c1d73a6d1f9b10f8d9b2f990caec258669fe3bcc3dc5f6430a8744c",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "transcription",
    "claim": {
     "type": "json",
@@ -3163,12 +3119,11 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "78097d2a0ddd559cabc1168dd7baa39c4d53d0212c08d5dd0006043a7e9da629",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "bd140f2317d99a6d7fd6eb6c391803f28e9696957e11165bbea67e069b8c2c75",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "assessment",
    "claim": {
     "type": "json",
@@ -3177,7 +3132,7 @@
    "claim_text": "high",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/0/blocks/1/content"
@@ -3187,12 +3142,11 @@
      "text": "To: Intake Unit, Northwind Legal Aid",
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "ce9cb011f6bbec2cc3d2287b4252d85c12534a74181e7a6650521ccc249094c0",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "7f1eef62a7f00b1b3467baaa3507fe24708f6fd266818878146d099d82f743f3",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "classification",
    "claim": {
     "type": "json",
@@ -3217,24 +3171,22 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "c32649b2077db6eba49802c41d72e12513bc6b35cab25fea68cf8a1d29eb7758",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "6f398905ebf53bc16e7e97d005f92918fa10c57582d0c7553d49d6564f527331",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/0/blocks/2/bbox"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "4dd3e704a883088cdb5835a17b422400f7576f2d2809149c10a3afff2a0af81e",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "9a15bd601aa80d94eb1d2b3217c35f0e1531d0eeae966f39d4fb415989937f7e",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "transcription",
    "claim": {
     "type": "json",
@@ -3259,12 +3211,11 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "e1fb9698678799da5a1e3ab87f93acbe42ee278a61664fa8b2410c44c54f1fad",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "c96a1971345fbfa123e29baab2a4ad4878881c3ec3282f1f200b6a2f4e25b69d",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "assessment",
    "claim": {
     "type": "json",
@@ -3273,7 +3224,7 @@
    "claim_text": "high",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/0/blocks/2/content"
@@ -3283,12 +3234,11 @@
      "text": "From: Riverside Tenants Union, Elena Marsh",
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "923ace8ff26162d64abe29ccbb805648bb714940560a0dbb1627d43927e45c48",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "a21a3c882b3be1f5b1ea52f0bf8d6fbe8fce9469723682164bcc6df84712687f",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "classification",
    "claim": {
     "type": "json",
@@ -3313,24 +3263,22 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "67a985c49ec33593a7cdb4cf97d81835d2444bc16824ad81f4e97aee2485658e",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "964125c8b6d32fb7888dea37e6cdd6935adade00b90fe414372d1549c946c328",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/0/blocks/3/bbox"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "06acd4827ac32930cc0b0f61ccb94dec1fbf3911e4ec7bd3f48301b43c122f19",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "1b9123f83527ab841a51d52c622c6d3c546c4608e9e7eaa52eea7eeccf349e4f",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "transcription",
    "claim": {
     "type": "json",
@@ -3355,12 +3303,11 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "f3f464748a8941b4a5df68b8fa049c9b8ea3c86e7f13974b3118dfef11bd2904",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "91da7c9bda5c1e2f1abc0eaa4c9ebca2b4216901024126bf673f297cc77e6006",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "assessment",
    "claim": {
     "type": "json",
@@ -3369,7 +3316,7 @@
    "claim_text": "high",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/0/blocks/3/content"
@@ -3379,12 +3326,11 @@
      "text": "Date: 09/28/2026    Pages: 2",
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "05c8f0849199a3bd53a40f717268dfafe4871297fe3b4e366a5b5b4c7e8c860a",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "824a74493af98e8a1246e6bb62df82f3b7e7b7f406fcca576514d84f96557aef",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "classification",
    "claim": {
     "type": "json",
@@ -3409,24 +3355,22 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "f682863599396760b4e90668de3591eb5b629914e8553d7928ac1949fae24849",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "0e2dfe54297dc037f8538015cbb75fb77f3bf4348b35d6f3def683f098d3ce64",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/0/blocks/4/bbox"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "274fded1a4fd82bd20d4a9e747582ed95060a272833e7517cd8e73df1a566087",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "38498b22dd962fb8a1426be695f8499c81f1776925770a9b926c6b70e4d38648",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "transcription",
    "claim": {
     "type": "json",
@@ -3451,12 +3395,11 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "8727b03f040015e546f9c8e96b51cf404878753d28958d088f6a3ce5d2693ca9",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "984fb99a39e7529faa5fc53c3f97b353af098598b9a39f59cd45988f891668d3",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "assessment",
    "claim": {
     "type": "json",
@@ -3465,7 +3408,7 @@
    "claim_text": "high",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/0/blocks/4/content"
@@ -3475,12 +3418,11 @@
      "text": "RE: Request for representation, repair and deduct for a\nbathroom ceiling leak (HC 12.4)",
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "b737260a64069a7b225447e79e9f506be65ad7e4672a1ed29aaf44c1f23222a7",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "45174449673e5f5c34a5b776f82b5a350e7a1b60e4c6d28cbad1dc3d7df00e73",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "classification",
    "claim": {
     "type": "json",
@@ -3505,24 +3447,22 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "c8914e37982bd8691d2098933b685788436199074d9358ef2af69821d55ab926",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "7f0cf9b1501b7ec50086eca2e25aa0325e5f832fc736e3fa44c952cb5648bb72",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/0/blocks/5/bbox"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "6964a34d1a2c9d58dffd61f6b9849d338ff1cbe2bedfd3b5940fa5c1103c923b",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "071ae928ec2f0842713d1bc9cd6cd10838d097db8eb160dc7d4a7a8f82eac751",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "transcription",
    "claim": {
     "type": "json",
@@ -3547,12 +3487,11 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "0db2fb0a3608ca33b2990f4271dc070ed7a9c5a7a05879b04b8d44f8ca0632c9",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "ac2cc70886057d089e617eb740da19ebf651f641e4fc61bef083f1aeb1e1e1ff",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "assessment",
    "claim": {
     "type": "json",
@@ -3561,7 +3500,7 @@
    "claim_text": "high",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/0/blocks/5/content"
@@ -3571,12 +3510,11 @@
      "text": "Client: Jordan Avery    Unit: 4B    Matter ID: NWL-4471902",
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "5a37ba8b5e147497e2d936559726d731332812b252edfb0aca9d2037e3d1d084",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "ada22bdbd610400d9b5beb51b0b58fce4d224ac4f0bbff6aab4ebb32ad95737e",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "classification",
    "claim": {
     "type": "json",
@@ -3601,24 +3539,22 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "e12ed901f155f58ca6e71e27e3df977631ed7dc5697dc3c8d2661bc97a4e1d5f",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "3a478e758deef9e08a7efaa9b4be99d352a04d979917deecded7bd2301900ed3",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/0/blocks/6/bbox"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "15536f93ffbb27698d87347ebca1e626b22ef1c1ea40c02e5be61d049dd21986",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "5df43de50e70f76085e4b47a76d1cf8e4cea1d5b6986f330abcbc257a46f3778",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "transcription",
    "claim": {
     "type": "json",
@@ -3643,12 +3579,11 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "005297a43d387719571e68c0b5a9cde19c75b28e4a320833fb3462b488f83f0f",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "bbb469a40eb8d4eb9bbf1ddd93b70250211fb6d8d5ef8bd749e6360965e46641",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "assessment",
    "claim": {
     "type": "json",
@@ -3657,7 +3592,7 @@
    "claim_text": "high",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/0/blocks/6/content"
@@ -3667,48 +3602,44 @@
      "text": "CONFIDENTIAL: This fax contains privileged information intended\nonly for the recipient named above.",
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "edfc36d3397daf9d88caf81176d0e409d77bd99441706ec8b13f9be9e3828de5",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "ad3f8d32b15cb379e7a5d6cd3fe7fbe7fffc52fe27c23dcf2500cc681e524de8",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/1/content"
    },
    "claim_text": "Intake Note - 09/26/2026\n\nProblem: Water leaking through the bathroom ceiling for 8 weeks.\n\nHistory: Tenant reports a progressive ceil-\ning leak in the bathroom with mold spreading over the wall\nbehind the toilet. The leak began after a storm on 08/01/2026.\n\nNotice given: Sent 6 weeks of written notice to the landlord\n(3 letters) and called the management office twice a week, with\n“no response.”\n\nInspection: Active drip from the bathroom ceiling light fixture.\nBlack mold over 4 square feet of the wall (photo 4/5). Floor\ndry. No signiﬁcant damage to other rooms.\n\nEmergencies: None. No gas leak, no sewage backup, no exposed\nwiring, no loss of heat.\n\nAssessment: Habitability defect, water intrusion (HC 12.4), not\nrepaired after written notice.\n\nPlan: Repair and deduct for the ceiling leak, or a demand letter\nto the landlord before filing in housing court.\n\nElectronically signed: Elena Marsh, Tenant Organizer",
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "2fe7ce2c93caa7e88dd3ad554551f650282cdded45aa2a02b8f255b2407948bd",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "52c1751b3380643fbd100bb5724d9db5e581eb0929f9b599ea1384af6d1f97f3",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/1/embed"
    },
    "claim_text": "Intake Note - 09/26/2026\n\nProblem: Water leaking through the bathroom ceiling for 8 weeks.\n\nHistory: Tenant reports a progressive ceil-\ning leak in the bathroom with mold spreading over the wall\nbehind the toilet. The leak began after a storm on 08/01/2026.\n\nNotice given: Sent 6 weeks of written notice to the landlord\n(3 letters) and called the management office twice a week, with\n“no response.”\n\nInspection: Active drip from the bathroom ceiling light fixture.\nBlack mold over 4 square feet of the wall (photo 4/5). Floor\ndry. No signiﬁcant damage to other rooms.\n\nEmergencies: None. No gas leak, no sewage backup, no exposed\nwiring, no loss of heat.\n\nAssessment: Habitability defect, water intrusion (HC 12.4), not\nrepaired after written notice.\n\nPlan: Repair and deduct for the ceiling leak, or a demand letter\nto the landlord before filing in housing court.\n\nElectronically signed: Elena Marsh, Tenant Organizer",
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "c6a017cdf177a1167adcf88e881c6df602c2a067805e8d0c2074aed6011ad7e7",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "650b3a4e57f7b9e542ac87be5feee728a0ffd51106e93f1892a427e5e8da2670",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/1/enriched"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "c902603f3d3ebf186f021d48ef4278be81c628d0c6221594ec5408a2a28fcea2",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "31674ac648a7c48d1063ba37d82054d22dffe4bf6af6e02030a172390eddbf84",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "classification",
    "claim": {
     "type": "json",
@@ -3733,24 +3664,22 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "50a5a94b3757c8363440f57eefa1d477d8826beedca42e3daa1cf01c6de968f2",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "fd4741dc4276fb619c584ada5fc8d966a7d469418eafceb50a17f81d2ae4a0a1",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/1/blocks/0/bbox"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "76b0093fccd04cb42623f758b7d608bb5f718280ebec6beec74e8ab31e363d7c",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "5ce3d436b4175a826739d11f6ff3cd3f571dd6682f276991c0d572f4ad8b4804",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "transcription",
    "claim": {
     "type": "json",
@@ -3775,12 +3704,11 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "d2b228ff00b3487794d338ee06a1410a4d0c2d64a5e6b2199dd230c3077c235e",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "b5cba2577dd13dc502161ccd88471b8aa1bb7c2f1301ecc4e6337217fe504e4f",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "assessment",
    "claim": {
     "type": "json",
@@ -3789,7 +3717,7 @@
    "claim_text": "high",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/0/content"
@@ -3799,12 +3727,11 @@
      "text": "Intake Note - 09/26/2026",
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "629d8daf12a02a3fe77618877159fb7db0d561c671b9210c91e862f9482120be",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "9e892713978a620b56ad7d38e6af6288f7337aa7510ca0cc4c96298d09f1228c",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "classification",
    "claim": {
     "type": "json",
@@ -3829,24 +3756,22 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "5942104822cd1ec793d2f1e5b69a1f170cc0cc5e0b731ef5d59dc051f08e9241",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "3367600fc8cd26f41cedca83f65fbda102c4ec85acc62ace3a423dfc29a6ef11",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/1/blocks/1/bbox"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "80197ad4ee2b260b38b1670bae428bbb55cab2520d17a487b42db93b7d806f0c",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "45dcc309c5e95d20d4f5e727f417b8a019fcd5fbb8a8bbaa97ae6fe41f2360a0",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "transcription",
    "claim": {
     "type": "json",
@@ -3871,12 +3796,11 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "900034966f670a281e9b597f7a652ef761aac836d883fe343c4a812b4c5cfe97",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "cdf3af7613627b34dcd3e96adbfe4a36c2983e8b1549b4527754fb415ded08a3",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "assessment",
    "claim": {
     "type": "json",
@@ -3885,7 +3809,7 @@
    "claim_text": "high",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/1/content"
@@ -3895,12 +3819,11 @@
      "text": "Problem: Water leaking through the bathroom ceiling for 8 weeks.",
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "229081be1c584b7e6db78584d8a54e33f51c62ea1bc214ef0aaa1d94b9f484fe",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "cb8110461e5b749f1a52f4cd3f30028c358c4d41b553ac2eb50b3885cb6d578c",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "classification",
    "claim": {
     "type": "json",
@@ -3925,24 +3848,22 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "7cf835a7c56bd9ac94517813602518d2360398d9de5513bef205d37152e7965c",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "fe624b50c1028efc48d67ed84a291845abbf8003a30276359b0b5c65893e984e",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/1/blocks/2/bbox"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "2b31dbde8150d7cd0b989cbbd3e3ca922ab3feeb2aeddaccea5e03c7c9c1405e",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "f6d3d514cad0aeb5c10e820a39292ebf53372d5500a4b2557ee5728db164fd9b",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "transcription",
    "claim": {
     "type": "json",
@@ -3967,12 +3888,11 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "d083d779fd3eedcd75eb24e7e2286da7639f6c0ce66c5ff5ed66c6d0fc596e43",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "ba1a065a611786918f847108cad4bff78fbd5161faa60e1473e415782b61eb83",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "assessment",
    "claim": {
     "type": "json",
@@ -3981,7 +3901,7 @@
    "claim_text": "high",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/2/content"
@@ -3991,12 +3911,11 @@
      "text": "History: Tenant reports a progressive ceil-\ning leak in the bathroom with mold spreading over the wall\nbehind the toilet. The leak began after a storm on 08/01/2026.",
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "aeb59877a7bdd43957c5b78e1d995e2ed80f53d3d6401808228080b98d61bc8c",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "3f7ff5fc89c89e696e1b1b629eb6835f2b14453df0acbb99dfaf10a404db6b99",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "classification",
    "claim": {
     "type": "json",
@@ -4021,24 +3940,22 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "3f8f810c442cc45f4b37a1fe49b8e573ca48895b80453da80d3ab0dbbe8edef3",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "579168298b6ba16ea79209a012fbfb32923a62997f0a067764d3c9533a325b2f",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/1/blocks/3/bbox"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "eb414efadaf33d96a118e013dd47e9aa0aca0c35152500da090dbdd204c4d4b2",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "28d81b7c61b3005e67a0dce571be5db14dde015e3e8ca0d73ad17f697cc06c70",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "transcription",
    "claim": {
     "type": "json",
@@ -4063,12 +3980,11 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "902992927302fe794fd319852d8a8aa2f1196a708baf4513b134d914ac47bf7d",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "643f1ad2d45231c9308e7e93c656c37fae40767998664da7c59643e7dc51e49c",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "assessment",
    "claim": {
     "type": "json",
@@ -4077,7 +3993,7 @@
    "claim_text": "high",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/3/content"
@@ -4087,12 +4003,11 @@
      "text": "Notice given: Sent 6 weeks of written notice to the landlord\n(3 letters) and called the management office twice a week, with\n“no response.”",
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "012697659a5d4e175e7c55ea5c30109e2c6d8958563f3517a437fbeaf064bbe7",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "6c3bf9293a49611086734f5325a00c427bee2e7497a9b8ac38348d886c2c265f",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "classification",
    "claim": {
     "type": "json",
@@ -4117,24 +4032,22 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "df83b367df3142055dc1749f2436ffb5a781598ef2d5d8eea8b58948943e5889",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "d379c9620984bd2f426b5d23b5c2a374ed57be715def1fe63633e565014a48c2",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/1/blocks/4/bbox"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "9e940ffee19366d44620c8c1aceabd216167d11356b91058b3c334d53fe33846",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "e06242e592046e87ab7362ef76e2acd0b498048b67f5b19ac9db07b2d1e59ad2",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "transcription",
    "claim": {
     "type": "json",
@@ -4159,12 +4072,11 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "7a00dbabeb95a376f723bb609d2a58df49b5a8f18147f308e4ddb6094e35fcd6",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "5bbdc9cdc8b1fff06f8f8d72e8208df5bfdcb3dfa6ee8dfb16d33fb1788205ed",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "assessment",
    "claim": {
     "type": "json",
@@ -4173,7 +4085,7 @@
    "claim_text": "high",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/4/content"
@@ -4183,12 +4095,11 @@
      "text": "Inspection: Active drip from the bathroom ceiling light fixture.\nBlack mold over 4 square feet of the wall (photo 4/5). Floor\ndry. No signiﬁcant damage to other rooms.",
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "b881764a97da28d6bd15ff12d4e60c7c567fbc34681c56742ed2bda2fcac9c02",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "ce5e73e2e2d5cf2c98b6b53daef8f30341d8bb13763390bf31e3bc86ceb84041",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "classification",
    "claim": {
     "type": "json",
@@ -4213,24 +4124,22 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "7c9655e27932c67e2c3bb18e0cb60fe06e15c4a7682d5004ecd9aeb58875b857",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "a0282a82efae078b7f3755f034fff63fc9a6c4712992ff9673c63920faa6bdb2",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/1/blocks/5/bbox"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "1e52f71e34119d441301b355b3f9a48e5f77d18cc1968fae918502986b130074",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "66485d508ddbc835349454c49a5e5faf2bc8b6054cfd16b14cb32d0fc5feb4f5",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "transcription",
    "claim": {
     "type": "json",
@@ -4255,12 +4164,11 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "b57f00119a4b807f5bfd1200380067e7c1d35202c0230c18728aa1790c2b036d",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "6b759a1fed74660d7a03ea4b87424ea9b994821186653ea343bb8a8914ae0d20",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "assessment",
    "claim": {
     "type": "json",
@@ -4269,7 +4177,7 @@
    "claim_text": "high",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/5/content"
@@ -4279,12 +4187,11 @@
      "text": "Emergencies: None. No gas leak, no sewage backup, no exposed\nwiring, no loss of heat.",
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "993c9f7fb5a95f575f85d20ea3448f7540ab1b1555d34c23e430914c4954904a",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "985088e93ca93b5033c3c93a2f1c1dd197b8b9d336b7f0293d7a49abc9a2311b",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "classification",
    "claim": {
     "type": "json",
@@ -4309,24 +4216,22 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "78c8f3bde4eed4f15a545a2ef5b88b620192b36581087664b9c2a25d80d4e309",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "1adc896d30fe2a48f123d2332703cb4552364e7c22099b6d488b72f3eb6a8cf6",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/1/blocks/6/bbox"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "22adcef7480195ebd3fa0171503e5548f5c0025c07d860cacbda65e7ef34db3b",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "508cf049fd15ed5179570015e97d22c4c55dab929a9d525124afeff15279198a",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "transcription",
    "claim": {
     "type": "json",
@@ -4351,12 +4256,11 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "c49332db14f99ba4040d1afee84640349f6d09fef2c06d8ba58e66134a1bcc5c",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "ceb01896e8f50996cc6a493677da7cbebb3b5254e03fbb712c9e628124fe32af",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "assessment",
    "claim": {
     "type": "json",
@@ -4365,7 +4269,7 @@
    "claim_text": "high",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/6/content"
@@ -4375,12 +4279,11 @@
      "text": "Assessment: Habitability defect, water intrusion (HC 12.4), not\nrepaired after written notice.",
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "f2c108e60471e720a5671f645ff79d4a162b0135f148b17514e96e4bc57074c7",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "4b41da89784e664b41629ab93e68a8d7e0d22dc93981f4a78ff9dd2e1325835a",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "classification",
    "claim": {
     "type": "json",
@@ -4405,24 +4308,22 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "dbd0629d352483bab061acc3c23e85b504c6ba810e0ad8bf6bbd528c39faa2b7",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "c633fe3aa29944f995db28199f381982df3127d2b40e71dcb2637588498f8f0a",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/1/blocks/7/bbox"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "19725a614f7d292445e0f0ddcad50bef865e09b5178ac767a9bacdd4124e272d",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "a38ff55625886e3bffb58fefb8aa28aad87f1e0fb8ccd67d27302a4094abc3af",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "transcription",
    "claim": {
     "type": "json",
@@ -4447,12 +4348,11 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "515bfcae85b4efd0224e20deee7d8fe26f2bce871afb11e5959bf00e9f78c39e",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "c00f5e2a66f7f97a58b31864e1474f67ce39ac07c4d1b5a29d9c87157949c7ed",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "assessment",
    "claim": {
     "type": "json",
@@ -4461,7 +4361,7 @@
    "claim_text": "high",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/7/content"
@@ -4471,12 +4371,11 @@
      "text": "Plan: Repair and deduct for the ceiling leak, or a demand letter\nto the landlord before filing in housing court.",
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "db309e3336b0a489644313af948ef3ef24ee11319f319b719ab89a56ee068bde",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "d55bbbf122727058e97c507e7312be1808b0d0c2deb6969a1d833fc108921b47",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "classification",
    "claim": {
     "type": "json",
@@ -4501,24 +4400,22 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "e261d32b8e1ddd76d3e76b85d16daeec04f0377b23bbf5f905837bab6ba0d01d",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "2bf77e9f7fa9c2dce103f4ab280fb31fa37af12ddcacbf22cef3fb119060c22b",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/result/chunks/1/blocks/8/bbox"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "eaacf99eee179d613ce46fd22f4a70d754c5b0498d12550aee91b411ebf335f8",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "823561f2bda33ed9a7af17e4553c8735f3ed86f7df2efb3b92588ca8636abae1",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "transcription",
    "claim": {
     "type": "json",
@@ -4543,12 +4440,11 @@
      "text": null,
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "58dd5ac0a9a402cf322f9434db7bf11b3e87701977a6c8da4d4b2b505bda7448",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "ad522d869260a1631f3acad75c73c58f446ca0ee07f6f8c53f96a8519d8ea012",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "assessment",
    "claim": {
     "type": "json",
@@ -4557,7 +4453,7 @@
    "claim_text": "high",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/8/content"
@@ -4567,35 +4463,32 @@
      "text": "Electronically signed: Elena Marsh, Tenant Organizer",
      "unreachable": false
     }
-   ],
-   "producer": "reducto"
+   ]
   },
   {
-   "id": "ab00a58e37e7e6f499874300a0f84ab6853f6b52a49bb8bcd1c8443b01110663",
-   "owner_version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+   "id": "803acdc8227da33199f7e8dfc084cca31c505468aba315c882eae538aa695ab7",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
    "kind": "unsourced",
    "claim": {
     "type": "json",
     "pointer": "/usage"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "0c2ce7f6e7df48ce73fc254623d05cdec93ccfcb0c3d7368ad662543196db3a1",
+   "id": "a2571245e05f11d22cdba4acd377e6a740235580effef096b201b0da837260da",
    "owner_version": "4a5a1bb5900aa29766ce2a91c5ed6837a512325ff5597f6e1180f3dad48f57a3",
    "kind": "source",
    "claim": {
     "type": "version"
    },
    "claim_text": null,
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "f539897df07adfe9d4726527d5be5f6762ec22fdb78ed7beecb3cfb699272868",
-   "owner_version": "515557e321eec791c3e1874b9d827d336a418915bb0269fdabb668c894bf1523",
+   "id": "a7ad30d945fe88a97dff330d6a53a34d585fecb21b51e385d8bb295573db6426",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -4605,7 +4498,7 @@
    "claim_text": "Intake summary: Jordan Avery",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/0/blocks/5/content"
@@ -4615,12 +4508,11 @@
      "text": "Client: Jordan Avery    Unit: 4B    Matter ID: NWL-4471902",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "81bdcd1cb2bfa9205f26f04b3fe9a398dbf96b5fdb5b42666327b5b6387680df",
-   "owner_version": "515557e321eec791c3e1874b9d827d336a418915bb0269fdabb668c894bf1523",
+   "id": "8169874a4fb8ec67f057771705cdfd5246e478fe7c2a13de5ffc46730031efe4",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -4641,7 +4533,7 @@
      "unreachable": false
     },
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/0/blocks/2/content"
@@ -4652,7 +4544,7 @@
      "unreachable": false
     },
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/0/blocks/4/content"
@@ -4662,12 +4554,11 @@
      "text": "RE: Request for representation, repair and deduct for a\nbathroom ceiling leak (HC 12.4)",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "9c91df536e383d3cdfe6a39ba41bcb7ea9234c000893b1d05fe0b4d3020f7d8a",
-   "owner_version": "515557e321eec791c3e1874b9d827d336a418915bb0269fdabb668c894bf1523",
+   "id": "ddd7d91f0d81c3e185e722b087aa865202278b2f2ecd6c3595bb198d9a32f66b",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
    "kind": "unsourced",
    "claim": {
     "type": "text",
@@ -4675,12 +4566,11 @@
     "end": 147
    },
    "claim_text": "Findings",
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "7b0ddc2c473618cfb46246edcd5d47313978d1f21d4d37e5250b7ce78ad5e620",
-   "owner_version": "515557e321eec791c3e1874b9d827d336a418915bb0269fdabb668c894bf1523",
+   "id": "58ceb2b74f3b79f829535b3aba051fe353413955706575e0daa108c712b42c02",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
    "kind": "quote",
    "claim": {
     "type": "text",
@@ -4690,7 +4580,7 @@
    "claim_text": "Water leaking through the bathroom ceiling for 8 weeks.",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/1/content",
@@ -4702,12 +4592,11 @@
      "text": "Water leaking through the bathroom ceiling for 8 weeks.",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "14131f25abd6e4e525a9a41cac4755d4a9d9297ff0dd50c22053aacd486469b1",
-   "owner_version": "515557e321eec791c3e1874b9d827d336a418915bb0269fdabb668c894bf1523",
+   "id": "4797af6b8ab7493c1e0779aac94e7f08e179dc1c9ca24b0d3fd8b0d6b7ce4ecb",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -4717,7 +4606,7 @@
    "claim_text": "The tenant reports a \"progressive ceiling leak in the bathroom\" with mold spreading over the wall behind the toilet.",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/2/content"
@@ -4727,12 +4616,11 @@
      "text": "History: Tenant reports a progressive ceil-\ning leak in the bathroom with mold spreading over the wall\nbehind the toilet. The leak began after a storm on 08/01/2026.",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "8400fa6d88cc33069c4188410c4b9474f38c928d3f3192b295ca094725096e5c",
-   "owner_version": "515557e321eec791c3e1874b9d827d336a418915bb0269fdabb668c894bf1523",
+   "id": "b0c1ac5877f0a8a883910425f1b17be0785d83ad168688f0e33f821d5ab48e17",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
    "kind": "quote",
    "claim": {
     "type": "text",
@@ -4742,7 +4630,7 @@
    "claim_text": "progressive ceiling leak in the bathroom",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/2/content",
@@ -4754,12 +4642,11 @@
      "text": "progressive ceil-\ning leak in the bathroom",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "7c044b68ea6046ec781e4a7a0a96559751c520c162e8d1d2b30fd46ed0acd18f",
-   "owner_version": "515557e321eec791c3e1874b9d827d336a418915bb0269fdabb668c894bf1523",
+   "id": "2f4e9046ff87aad78235404f3980b0875ce01212428868daca59617915b1ae4d",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
    "kind": "quote",
    "claim": {
     "type": "text",
@@ -4769,7 +4656,7 @@
    "claim_text": "Active drip from the bathroom ceiling light fixture.",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/4/content",
@@ -4781,12 +4668,11 @@
      "text": "Active drip from the bathroom ceiling light fixture.",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "e95f427db997d83d0648affd2375dfd6f8df7fd69cfa179917a0520b1d21eccc",
-   "owner_version": "515557e321eec791c3e1874b9d827d336a418915bb0269fdabb668c894bf1523",
+   "id": "bdbdc54d5d0956238dfc842318a2c7b3795f9e3591aaec6db80af10ee20640b2",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
    "kind": "quote",
    "claim": {
     "type": "text",
@@ -4796,7 +4682,7 @@
    "claim_text": "No significant damage to other rooms.",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/4/content",
@@ -4808,12 +4694,11 @@
      "text": "No signiﬁcant damage to other rooms.",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "3f68fd8fa206edcfca2d0c0ccc150393f676dbf3dcd8938b48292cf645a25f5f",
-   "owner_version": "515557e321eec791c3e1874b9d827d336a418915bb0269fdabb668c894bf1523",
+   "id": "5a4321997622486257f0d73df3bf36e426d818e1a66e1f205a26d5efc7a90f55",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
    "kind": "unsourced",
    "claim": {
     "type": "text",
@@ -4821,12 +4706,11 @@
     "end": 439
    },
    "claim_text": "Criteria check",
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "2db303f239e6802f16e399a2f61729e00af25fd3ee72154c55a8bc5137a10c15",
-   "owner_version": "515557e321eec791c3e1874b9d827d336a418915bb0269fdabb668c894bf1523",
+   "id": "753b6480b53e0f4c22553da7073039e0584ca9d487059cb3a4ccb5ed5e9bd6c4",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
    "kind": "unsourced",
    "claim": {
     "type": "text",
@@ -4834,12 +4718,11 @@
     "end": 463
    },
    "claim_text": "Criterion | Evidence",
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "b192770de6d38b0114569c615f63af9b5ff38c4242bd2bcb08506beee3a93e42",
-   "owner_version": "515557e321eec791c3e1874b9d827d336a418915bb0269fdabb668c894bf1523",
+   "id": "0bfa356d2a6ea3ca05cd799fe14501c7b14c2f6dcbd11204483f0be283eb3740",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -4860,12 +4743,11 @@
      "text": "A needed repair still not made",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "d828700a07e38fb1e2183815c0b57ec221eef2fde8b57b8c96a0f1f49b43a0ef",
-   "owner_version": "515557e321eec791c3e1874b9d827d336a418915bb0269fdabb668c894bf1523",
+   "id": "d8378abe1cfe9751d1e115ed2b3fd35b1bf49964d118d4e41e0c772a7df9d583",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
    "kind": "quote",
    "claim": {
     "type": "text",
@@ -4875,7 +4757,7 @@
    "claim_text": "Habitability defect, water intrusion (HC 12.4)",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/6/content",
@@ -4887,12 +4769,11 @@
      "text": "Habitability defect, water intrusion (HC 12.4)",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "0c142e6ed5a1e926196bb1b5835851c853644e94dedfc491e031cda6d47a9c3d",
-   "owner_version": "515557e321eec791c3e1874b9d827d336a418915bb0269fdabb668c894bf1523",
+   "id": "fc9a3b213f2c030c7dd077a84bacfe09f8c35cbb0be618864aa7f7ee3283d170",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -4913,12 +4794,11 @@
      "text": "after at least 6 weeks of written notice",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "c18fe0ef6ac5a09522ae63feda2caa80a723a140d9edf869e9311f0553f49f6c",
-   "owner_version": "515557e321eec791c3e1874b9d827d336a418915bb0269fdabb668c894bf1523",
+   "id": "4e702d8e27c102d80e7e0f9e84462c0bd29cad614d490061f7c9dba8520fb372",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -4928,7 +4808,7 @@
    "claim_text": "Six weeks of letters and calls, with no response",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/3/content"
@@ -4938,12 +4818,11 @@
      "text": "Notice given: Sent 6 weeks of written notice to the landlord\n(3 letters) and called the management office twice a week, with\n“no response.”",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "61c0d4d4ef2cb8dbf8fb15705f5356cb932b5bde134c1bc7a91b738bdc0325bd",
-   "owner_version": "515557e321eec791c3e1874b9d827d336a418915bb0269fdabb668c894bf1523",
+   "id": "7eaeae2b3455c40ca03f48e5c4b53836ef8629bffca4898c954cea6db47128e4",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -4964,12 +4843,11 @@
      "text": "Emergency conditions include a gas leak, sewage backup, and no heat when the outside temperature is below freezing.",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "94079eb302c8fef82dc1252233ad6075109e691c445ca0c228941011188f3e39",
-   "owner_version": "515557e321eec791c3e1874b9d827d336a418915bb0269fdabb668c894bf1523",
+   "id": "ccc3e8a61a0d0ef29b80754c98230a1fdabb161ab6824d4aee285e29089df976",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
    "kind": "quote",
    "claim": {
     "type": "text",
@@ -4979,7 +4857,7 @@
    "claim_text": "No gas leak, no sewage backup, no exposed wiring, no loss of heat.",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/5/content",
@@ -4991,12 +4869,11 @@
      "text": "No gas leak, no sewage backup, no exposed\nwiring, no loss of heat.",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "f3f7d4ada31c27db44f9c13bc22ac2571199df0b091a7cc809a22cb4cbb37e39",
-   "owner_version": "515557e321eec791c3e1874b9d827d336a418915bb0269fdabb668c894bf1523",
+   "id": "c638883126b1f3d4d72acffbb011ed21f6d3c98a2a450ef625571d500ef7fef2",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -5029,12 +4906,11 @@
      "text": "Written notice includes a letter, an email, or a message through a tenant portal",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "fa0f9447a269a72733f512af12c5b46d1213d4e1e56c8844ecd717ab84170def",
-   "owner_version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+   "id": "39b1b26d731f74d5bd92a4f9d2c4865eeba7c44ce3337daae93d7c6eaddf8214",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -5044,7 +4920,7 @@
    "claim_text": "Intake summary: Jordan Avery",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/0/blocks/5/content"
@@ -5054,12 +4930,11 @@
      "text": "Client: Jordan Avery    Unit: 4B    Matter ID: NWL-4471902",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "2f33897c9f5a860d832039b26ff7c7a6d65aaf23fc1a7cb518ef93eaa18d97d9",
-   "owner_version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+   "id": "3bcc6960f7c7a1970816259310bf0c1fd62306760abb43215235d89b33770d29",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -5069,7 +4944,7 @@
    "claim_text": "Request: repair and deduct for a bathroom ceiling leak (HC 12.4), referred by Riverside Tenants Union.",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/0/blocks/2/content"
@@ -5080,7 +4955,7 @@
      "unreachable": false
     },
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/0/blocks/4/content"
@@ -5090,12 +4965,11 @@
      "text": "RE: Request for representation, repair and deduct for a\nbathroom ceiling leak (HC 12.4)",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "2f9562dd1cd494c5ed4e58d6969bd441d295bd818fc7465064c789835913b871",
-   "owner_version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+   "id": "2be10387f8b20d678a227a8996fa3203c126d5f9ffc096f29f835c173a85ca4f",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
    "kind": "unsourced",
    "claim": {
     "type": "text",
@@ -5103,12 +4977,11 @@
     "end": 149
    },
    "claim_text": "Findings",
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "b29e5b873196268a3111f008f8a4ad01d266afb94e1486e48d03a0711a2aa0ef",
-   "owner_version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+   "id": "4fd06ab3df1669da6ea5f3546c50ca77234b4b21524454332fa0736d42c8f299",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
    "kind": "quote",
    "claim": {
     "type": "text",
@@ -5118,7 +4991,7 @@
    "claim_text": "Water leaking through the bathroom ceiling for 8 weeks.",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/1/content",
@@ -5130,12 +5003,11 @@
      "text": "Water leaking through the bathroom ceiling for 8 weeks.",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "1890afe4cf2a5a8416ba4883a38e07d03264494e0ae0e3985ba331bee4db9c64",
-   "owner_version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+   "id": "34b0237e3d458d19a4ebe3b55c5464b17f81546d05d637ca2548116bbb7ed27a",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -5145,7 +5017,7 @@
    "claim_text": "The tenant reports a \"progressive ceiling leak in the bathroom\" with mold spreading over the wall behind the toilet.",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/2/content"
@@ -5155,12 +5027,11 @@
      "text": "History: Tenant reports a progressive ceil-\ning leak in the bathroom with mold spreading over the wall\nbehind the toilet. The leak began after a storm on 08/01/2026.",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "6551437a9e551f77f7b239af09c823a040566e45cc5dcae38e436fe8a5395db8",
-   "owner_version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+   "id": "2ba27a75128f86d9d31444e7895c123aadb71c2d07001eb5dca5d096c91c2358",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
    "kind": "quote",
    "claim": {
     "type": "text",
@@ -5170,7 +5041,7 @@
    "claim_text": "progressive ceiling leak in the bathroom",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/2/content",
@@ -5182,12 +5053,11 @@
      "text": "progressive ceil-\ning leak in the bathroom",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "8503e072417be620894c8e24c5d3b60ee06a51689abfa8a4dcdb214158e83b88",
-   "owner_version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+   "id": "84abdb1b15a3b2c3b484404eeb704d83ce117a9edec762f060ab2974c4853d6c",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
    "kind": "quote",
    "claim": {
     "type": "text",
@@ -5197,7 +5067,7 @@
    "claim_text": "Active drip from the bathroom ceiling light fixture.",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/4/content",
@@ -5209,12 +5079,11 @@
      "text": "Active drip from the bathroom ceiling light fixture.",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "1dd18a19c492b6c66c0e46b7c44f04113117f5bbe7cc947d4873df7aff695800",
-   "owner_version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+   "id": "c26f586459fec506afa70a2d83fa37683a12afe1cd100770ef94d6db8903a6f5",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
    "kind": "quote",
    "claim": {
     "type": "text",
@@ -5224,7 +5093,7 @@
    "claim_text": "No significant damage to other rooms.",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/4/content",
@@ -5236,12 +5105,11 @@
      "text": "No signiﬁcant damage to other rooms.",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "97295e415fb4d5dca8f725cea8a583bf7eedbb443ae1efe38affecb09a0b5e6c",
-   "owner_version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+   "id": "a67bd4898cced5e3c48fb3fc0fbdd2b3636bcb41c7cd1f552ab106449857cf25",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
    "kind": "unsourced",
    "claim": {
     "type": "text",
@@ -5249,12 +5117,11 @@
     "end": 441
    },
    "claim_text": "Criteria check",
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "313003a19b7946ebf96f3e220cf872cd987ca18496644d755c8bf61167e616e8",
-   "owner_version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+   "id": "102fe9993507e495d7e081ac2ce6a35f8a393387b7603fc200e395b3cec2044e",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
    "kind": "unsourced",
    "claim": {
     "type": "text",
@@ -5262,12 +5129,11 @@
     "end": 465
    },
    "claim_text": "Criterion | Evidence",
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "b76bae7109efa22ee3e7e99bb82d1efe2d65aafd388a9b71ede9fe33ccec92fc",
-   "owner_version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+   "id": "738e580a705542cc0fefbe0db8a5bc67a4b3a32095f5596784039fb1ded777d7",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -5288,12 +5154,11 @@
      "text": "A needed repair still not made",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "484985fed264d7ce2f7745cea63459fcff8ebc835f33148479dea2130d506d42",
-   "owner_version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+   "id": "0f662ad8862c50882ce1cd85bf28046110e2d7c2c9f8558f97c49b2519fed522",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
    "kind": "quote",
    "claim": {
     "type": "text",
@@ -5303,7 +5168,7 @@
    "claim_text": "Habitability defect, water intrusion (HC 12.4)",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/6/content",
@@ -5315,12 +5180,11 @@
      "text": "Habitability defect, water intrusion (HC 12.4)",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "d68f99c7d52d4697a26bad3b8acdb8d8b2b44b9919cf7b0b90f76993c0cdef49",
-   "owner_version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+   "id": "d8f16763a1651ae0659518ba7fb42a8c7813685806982abf3ba75d5f42dc2d5f",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -5341,12 +5205,11 @@
      "text": "after at least 6 weeks of written notice",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "3f7df0eedeb5dc1f0d6b34ede0f267f75eacb76ee59d8f626d970af611c6d188",
-   "owner_version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+   "id": "4575a3c21ef8c4274d87dd3475c199e5e4f63c6c96b9df31dc3862fd61fbf90d",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -5356,7 +5219,7 @@
    "claim_text": "Six weeks of letters and calls, with no response",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/3/content"
@@ -5366,12 +5229,11 @@
      "text": "Notice given: Sent 6 weeks of written notice to the landlord\n(3 letters) and called the management office twice a week, with\n“no response.”",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "1c2703ac55a9d5b1c3034a1b8a2268cf1344dec9e2a0180c7031745d58e7edc9",
-   "owner_version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+   "id": "b3cc6412ded8a5b39d2f96342279256c7fc86e0c9a10b738cb98f61de5bc5197",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -5392,12 +5254,11 @@
      "text": "Emergency conditions include a gas leak, sewage backup, and no heat when the outside temperature is below freezing.",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "a9ac3b82866fba150bda917c3f0f37726e54b0562cedb1072159ee160172a197",
-   "owner_version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+   "id": "7c371370250ee7516241eaa0e2bbaac543df4a6f98b88ae8fba62c1e5dc744a1",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
    "kind": "quote",
    "claim": {
     "type": "text",
@@ -5407,7 +5268,7 @@
    "claim_text": "No gas leak, no sewage backup, no exposed wiring, no loss of heat.",
    "supports": [
     {
-     "version": "412dfde7c206917f17a4eadccc44b7e7f81a6706de511a7775f47fab48b017cd",
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
      "locator": {
       "type": "json",
       "pointer": "/result/chunks/1/blocks/5/content",
@@ -5419,12 +5280,11 @@
      "text": "No gas leak, no sewage backup, no exposed\nwiring, no loss of heat.",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "66e9fe0b710639e6d7510d9afa5ed66862052e66565572ba8bf215ccb1581174",
-   "owner_version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+   "id": "eaac65c0d7a949c0c6e5e009d32dd4711985eefc2e3e65674c8feb5ec6208243",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -5457,12 +5317,11 @@
      "text": "Written notice includes a letter, an email, or a message through a tenant portal",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "07504cbe52caa725f734353eb825383202227faf0dcd77b0b44ef80fedf62dbe",
-   "owner_version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+   "id": "1dda79b8ba9fe292496b8d04cdd0b057eb33225c6d90a0627e01018adcab03d7",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
    "kind": "unsourced",
    "claim": {
     "type": "text",
@@ -5470,12 +5329,11 @@
     "end": 899
    },
    "claim_text": "Decision",
-   "supports": [],
-   "producer": null
+   "supports": []
   },
   {
-   "id": "842c2df18bffd57dee364659bd92066ab0176e1d2bb38ca5094b6892f6058bee",
-   "owner_version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+   "id": "51006e1943fd191c462236a8bc7605e3e54b91bc0b305b56b896c82d4928d19e",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
    "kind": "paraphrase",
    "claim": {
     "type": "text",
@@ -5485,7 +5343,7 @@
    "claim_text": "All three criteria are met.",
    "supports": [
     {
-     "version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+     "version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
      "locator": {
       "type": "text",
       "start": 478,
@@ -5497,7 +5355,7 @@
      "unreachable": false
     },
     {
-     "version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+     "version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
      "locator": {
       "type": "text",
       "start": 547,
@@ -5509,7 +5367,7 @@
      "unreachable": false
     },
     {
-     "version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+     "version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
      "locator": {
       "type": "text",
       "start": 637,
@@ -5520,12 +5378,11 @@
      "text": "| No emergency |",
      "unreachable": false
     }
-   ],
-   "producer": null
+   ]
   },
   {
-   "id": "424ba976ad84248a96b63650dbf8a637b78490c1cb71be75fa1f9e68c8d71264",
-   "owner_version": "1e52744a21c9f672a4895a13bd04be160e67ad25c5c1338134014bbd500b4ac3",
+   "id": "c59685224547bc4b5c4615e94eafaca8c9a3100781808d51cf9e238ab69cd6f9",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
    "kind": "source",
    "claim": {
     "type": "text",
@@ -5533,8 +5390,7 @@
     "end": 999
    },
    "claim_text": "Reviewer note: repair and deduct is reasonable given the ongoing leak.",
-   "supports": [],
-   "producer": null
+   "supports": []
   }
  ]
 }

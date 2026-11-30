@@ -1,8 +1,8 @@
-"""A PDF's own text layer, read with pypdf, as its transcription (bond.transcription).
+"""A PDF's own text layer, read with pypdf, as its transcription (bond.importers).
 
 A PDF made from a document (a report, a letter, an export) carries its text; pypdf reads it with nothing but the
 PDF's bytes: no network, no vendor, nothing leaves the machine. A scan or a fax is a picture of pages with no text
-layer, so it has nothing to read here and needs an OCR transcriber; TEXT_LAYER refuses one rather than writing an
+layer, so it has nothing to read here and needs an OCR transcriber; transcribe refuses one rather than giving an
 empty transcription.
 
 The output is Bond's own JSON, one entry per page:
@@ -21,69 +21,69 @@ from __future__ import annotations
 import io
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass
 
 from ..jsonvalue import JsonValue
 from ..locators import JsonLocator, PdfLocator
-from ..models import Citation, CitationKind, Format, Ref, Version
-from ..parsers import JsonDoc, ParsedDoc
-from ..transcription import TranscriptionError
+from ..models import Citation, CitationKind, Ref, VersionId
+from ..parsers import JsonDoc, Malformed
+from . import OutputError
 
-PRODUCER = "pypdf"  # the producer its citations name
+PRODUCER = "pypdf"  # the transcriber its output names
 WHOLE_PAGE = (0.0, 0.0, 1.0, 1.0)
 
 
-@dataclass(frozen=True)
-class TextLayer:
-    """A Transcriber that reads a PDF's text layer with pypdf."""
+def transcribe(pdf: bytes, version: VersionId) -> tuple[bytes, list[Citation]]:
+    """Read a PDF's text layer: the output to write, and its citations of the PDF at version. Raises OutputError
+    for a PDF pypdf can't read, or one with no text layer (a scan or a fax)."""
+    import pypdf
+    from pypdf.errors import PyPdfError
 
-    producer: str = PRODUCER
-    reads: frozenset[Format] = frozenset({Format.PDF})
-    output: Format = Format.JSON
-
-    def transcribe(self, source: bytes, format: Format) -> bytes:
-        import pypdf
-        from pypdf.errors import PyPdfError
-
-        try:
-            reader = pypdf.PdfReader(io.BytesIO(source), strict=False)
-            texts = [page.extract_text() or "" for page in reader.pages]
-        except (PyPdfError, ValueError, KeyError, TypeError) as e:  # what pypdf raises for a damaged file
-            raise TranscriptionError(f"pypdf couldn't read the PDF: {e}") from None
-        if not any(text.strip() for text in texts):
-            raise TranscriptionError("the PDF has no text layer to read (a scan or a fax is a picture of its pages); "
-                                     "transcribe it with an OCR transcriber")
-        pages = [{"page": n, "text": text} for n, text in enumerate(texts, 1)]
-        output = {"transcriber": PRODUCER, "version": pypdf.__version__, "pages": pages}
-        return (json.dumps(output, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
-
-    def citations(self, output: ParsedDoc, source: Version) -> list[Citation]:
-        if not isinstance(output, JsonDoc):
-            raise ValueError(f"not {PRODUCER} output: it should be JSON")
-        pdf = source.id
-        doc = _object(output.value, "the output")
-        if doc.get("transcriber") != PRODUCER:
-            raise ValueError(f"not {PRODUCER} output: its transcriber should be {PRODUCER!r}")
-        cited = [Citation(CitationKind.UNSOURCED, JsonLocator((n,)), []) for n, key in enumerate(doc) if key != "pages"]
-        pages = doc.get("pages")
-        if not isinstance(pages, list):
-            raise ValueError(f"not {PRODUCER} output: pages should be an array")
-        pages_at = (list(doc).index("pages"),)
-        for i, value in enumerate(pages):
-            at, page = pages_at + (i,), _object(value, f"page entry {i}")
-            number, text = page.get("page"), page.get("text")
-            if not isinstance(number, int) or isinstance(number, bool) or number < 1 or not isinstance(text, str):
-                raise ValueError(f"not {PRODUCER} output: page entry {i} should have a page number from 1 and text")
-            for n, key in enumerate(page):
-                if key != "text":
-                    cited.append(Citation(CitationKind.UNSOURCED, JsonLocator(at + (n,)), []))
-                elif text.strip():  # an empty page has no text to read
-                    cited.append(Citation(CitationKind.TRANSCRIPTION, JsonLocator(at + (n,)),
-                                          [Ref(pdf, PdfLocator(number - 1, WHOLE_PAGE))], PRODUCER))
-        return cited
+    try:
+        reader = pypdf.PdfReader(io.BytesIO(pdf), strict=False)
+        texts = [page.extract_text() or "" for page in reader.pages]
+    except (PyPdfError, ValueError, KeyError, TypeError) as e:  # what pypdf raises for a damaged file
+        raise OutputError(f"pypdf couldn't read the PDF: {e}") from None
+    if not any(text.strip() for text in texts):
+        raise OutputError("the PDF has no text layer to read (a scan or a fax is a picture of its pages); "
+                          "transcribe it with an OCR transcriber")
+    pages = [{"page": n, "text": text} for n, text in enumerate(texts, 1)]
+    output = {"transcriber": PRODUCER, "version": pypdf.__version__, "pages": pages}
+    data = (json.dumps(output, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    return data, citations(data, version)
 
 
-TEXT_LAYER = TextLayer()
+def citations(output: bytes, pdf: VersionId) -> list[Citation]:
+    """The citations of a text-layer output of the PDF at version pdf. Raises OutputError if it isn't one."""
+    parsed = JsonDoc.from_bytes(output)
+    if isinstance(parsed, Malformed):
+        raise OutputError(f"not {PRODUCER} output: {parsed.reason}")
+    try:
+        return _citations(parsed, pdf)
+    except ValueError as e:
+        raise OutputError(str(e)) from None
+
+
+def _citations(output: JsonDoc, pdf: VersionId) -> list[Citation]:
+    doc = _object(output.value, "the output")
+    if doc.get("transcriber") != PRODUCER:
+        raise ValueError(f"not {PRODUCER} output: its transcriber should be {PRODUCER!r}")
+    cited = [Citation(CitationKind.UNSOURCED, JsonLocator((n,)), []) for n, key in enumerate(doc) if key != "pages"]
+    pages = doc.get("pages")
+    if not isinstance(pages, list):
+        raise ValueError(f"not {PRODUCER} output: pages should be an array")
+    pages_at = (list(doc).index("pages"),)
+    for i, value in enumerate(pages):
+        at, page = pages_at + (i,), _object(value, f"page entry {i}")
+        number, text = page.get("page"), page.get("text")
+        if not isinstance(number, int) or isinstance(number, bool) or number < 1 or not isinstance(text, str):
+            raise ValueError(f"not {PRODUCER} output: page entry {i} should have a page number from 1 and text")
+        for n, key in enumerate(page):
+            if key != "text":
+                cited.append(Citation(CitationKind.UNSOURCED, JsonLocator(at + (n,)), []))
+            elif text.strip():  # an empty page has no text to read
+                cited.append(Citation(CitationKind.TRANSCRIPTION, JsonLocator(at + (n,)),
+                                      [Ref(pdf, PdfLocator(number - 1, WHOLE_PAGE))]))
+    return cited
 
 
 def _object(value: JsonValue, what: str) -> Mapping[str, JsonValue]:

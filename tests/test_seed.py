@@ -44,7 +44,7 @@ def test_store_shape(seeded, case, count):
     versions = {details.version(bond, v) for v in docs.values()}
     assert len(versions) == count
     kinds = Counter(c.kind for version in versions for c in bond.citations(version.id))
-    assert set(kinds) == set(CitationKind)
+    assert set(kinds) == set(CitationKind) - {CitationKind.DESCRIPTION}  # the demo's faxes have no figures
     # One version per document, and one document per version, for a legible demo.
     assert all(len(bond.history(d.name)) == 1 for d in bond.documents())
     assert all(len(details.filed_in(bond, version.id)) == 1 for version in versions)

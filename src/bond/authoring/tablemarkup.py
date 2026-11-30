@@ -193,7 +193,7 @@ def compile(draft: str, delimiter: str) -> Compiled:
                     claim = located
                 if (problem := markup.stray(tag, label)) is not None:
                     issues.append(problem)
-                entries.append(Entry(tag.kind, claim, list(tag.sources), tag.producer, label, tag.id))
+                entries.append(Entry(tag.kind, claim, list(tag.sources), label, tag.id))
                 if tag.id is not None:
                     ids.append(tag.id)
                     names.setdefault(tag.id, claim)

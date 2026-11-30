@@ -142,7 +142,6 @@ class CitationView(TypedDict):
     claim: JsonObject
     claim_text: str | None
     supports: list[SupportView]
-    producer: str | None
 
 
 class UnitView(TypedDict):
@@ -162,7 +161,6 @@ class DeclaredCitation(TypedDict):
     kind: str
     claim: JsonObject
     supports: list[RefView]
-    producer: str | None
 
 
 class DeclarationsView(TypedDict):
@@ -369,7 +367,7 @@ def citations(bond: Bond, cited: list[StoredCitation]) -> list[CitationView]:
     return [
         {"id": c.id, "owner_version": c.owner_version, "kind": c.kind.value,
          "claim": shown(bond, Ref(c.owner_version, c.claim)), "claim_text": snippet(Ref(c.owner_version, c.claim)),
-         "supports": [support(s) for s in c.supports], "producer": c.producer}
+         "supports": [support(s) for s in c.supports]}
         for c in cited
     ]
 
@@ -503,7 +501,7 @@ def declarations(bond: Bond, ref: Ref) -> DeclarationsView:
     return {"ref": shown_ref(bond, ref), "undeclared": [shown_ref(bond, r) for r in p.undeclared],
             "citations": [{"id": c.id, "owner_version": c.owner_version, "kind": c.kind.value,
                            "claim": shown(bond, Ref(c.owner_version, c.claim)),
-                           "supports": [shown_ref(bond, r) for r in c.supports], "producer": c.producer}
+                           "supports": [shown_ref(bond, r) for r in c.supports]}
                           for c in p.citations]}
 
 
