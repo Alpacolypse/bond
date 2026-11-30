@@ -15,6 +15,7 @@ from __future__ import annotations
 import functools
 import os
 from collections.abc import Callable, Iterable, Sequence
+from contextlib import ExitStack
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
@@ -63,11 +64,14 @@ DEFAULT_PARSED_CACHE_SIZE = 256
 
 
 def _one_view[**P, R](method: Callable[Concatenate[Bond, P], R]) -> Callable[Concatenate[Bond, P], R]:
-    """Run a query against one read of the workspace's records, however many lookups it makes."""
+    """Run a query against one read of the workspace (and those it links to): each thing it needs is read from its
+    host once, however many lookups it makes."""
 
     @functools.wraps(method)
     def wrapper(self: Bond, *args: P.args, **kwargs: P.kwargs) -> R:
-        with self._source.view():
+        with ExitStack() as views:
+            for b in (self, *self.reachable()):
+                views.enter_context(b._source.view())
             return method(self, *args, **kwargs)
 
     return wrapper
@@ -152,6 +156,19 @@ class Bond:
             return self
         return next((b for b in self.reachable() if b._source.record(version) is not None), None)
 
+    def _prefetch(self, versions: Iterable[VersionId], *, blobs: bool = False) -> None:
+        """Read what versions need from their hosts in one batch per workspace, nearest first: their records, and
+        with blobs their bytes. For a view's later lookups; outside one, it reads nothing that stays."""
+        left = list(dict.fromkeys(versions))
+        for b in (self, *self.reachable()):
+            if not left:
+                return
+            b._source.prefetch(left)
+            held = [v for v in left if b._source.record(v) is not None]
+            if blobs and held:
+                b._source.prefetch(held, blobs=True)
+            left = [v for v in left if v not in held]
+
     def _held(self, version: VersionId) -> Bond:
         """The workspace a version is read from; raises UnknownVersion if none reachable holds it."""
         owner = self._owner(version)
@@ -183,6 +200,7 @@ class Bond:
         """
         return self.commit(self.plan_ingest(document, source, format=format, base=base, title=title))
 
+    @_one_view
     def plan_ingest(
         self, document: str, source: bytes | str | os.PathLike[str], *,
         format: Format | None = None, base: VersionId | None = None, title: str | None = None,
@@ -247,9 +265,9 @@ class Bond:
         if documents is not None and within is not None:
             raise ValueError("search takes documents or within, not both: within is inside one version already")
         hits: list[Hit] = []
-        for version in self._search_scope(documents, within):
-            if not spec(version.format).has_text:
-                continue
+        scope = [v for v in self._search_scope(documents, within) if spec(v.format).has_text]
+        self._prefetch((v.id for v in scope), blobs=True)  # every version searched, in one batch per workspace
+        for version in scope:
             try:
                 found = self._search_version(version, phrase)
             except CorruptVersion:  # the host no longer has its bytes: nothing to match
@@ -285,6 +303,7 @@ class Bond:
             for m in matches
         ]
 
+    @_one_view
     def declarations(self, ref: Ref) -> Declarations:
         """Declarations overlapping a valid selection, with exact undeclared gaps.
 
@@ -301,6 +320,7 @@ class Bond:
                 if not any(contains(c.claim, part) for c in selected)]
         return Declarations(ref, selected, tuple(Ref(ref.version, gap) for gap in gaps))
 
+    @_one_view
     def check_support(self, ref: Ref, *, max_depth: int | None = None, limit: int = 1000) -> SupportReport:
         """Check every selected declaration's ancestry to declared sources, with region-level outcomes.
 
@@ -350,6 +370,7 @@ class Bond:
         return self.commit(self.plan_write(document, content, citations, format=format, base=base, policy=policy,
                                            title=title))
 
+    @_one_view
     def plan_write(
         self,
         document: str,
@@ -380,6 +401,7 @@ class Bond:
         self, content: bytes, format: Format, document: str, citations: Sequence[Citation], base: VersionId | None,
         policy: Policy, title: str | None,
     ) -> WritePlan:
+        self._prefetch((s.version for c in citations for s in c.supports if isinstance(s, Ref)), blobs=True)
         if issues := self._issues(content, format, document, citations, base, policy, title):
             raise WriteError(issues)
         content_hash = hash_bytes(content)
@@ -424,7 +446,10 @@ class Bond:
         if self._keep is None:
             raise BondError("this Bond was opened without keep, so it stores nothing: keep the plan in the host's "
                             "store, where its resolver finds it")
-        return WriteResult(plan.filing.version, self._keep(plan), plan.warnings)
+        try:
+            return WriteResult(plan.filing.version, self._keep(plan), plan.warnings)
+        finally:
+            self._source.changed()
 
     def _check(
         self, content: bytes, format: Format, citations: Sequence[Citation], policy: Policy,
@@ -520,6 +545,7 @@ class Bond:
         self.commit(self._plan_filing(None, FilingChange(name, content, head, title)))
         return self.document(name)
 
+    @_one_view
     def documents(self) -> list[DocumentRef]:
         """Every document, oldest first."""
         return self._source.documents()
@@ -622,6 +648,7 @@ class Bond:
 
     # --- verify --------------------------------------------------------------
 
+    @_one_view
     def verify(self, version: VersionId, policy: Policy = STRICT) -> list[Issue]:
         """Check a version and every version its provenance rests on; returns the issues found, each with its version.
 
@@ -760,6 +787,9 @@ class _Graph:
 
     def citations(self, version: VersionId) -> list[StoredCitation]:
         return self.bond.citations(version)
+
+    def prefetch(self, versions: Sequence[VersionId]) -> None:
+        self.bond._prefetch(versions, blobs=True)
 
 
 # What commit checks a plan was made by Bond's checks: only this module sets it (see bond.plans).

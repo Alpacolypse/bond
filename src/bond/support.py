@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from itertools import pairwise
 from typing import Protocol
@@ -32,6 +33,10 @@ class Graph(Protocol):
 
     def citations(self, version: VersionId) -> list[StoredCitation]:
         """The citations a version the workspace can read was written with."""
+        ...
+
+    def prefetch(self, versions: Sequence[VersionId]) -> None:
+        """Read what these versions need in one batch, before the walk looks at them one by one."""
         ...
 
 
@@ -158,7 +163,12 @@ def walk(graph: Graph, root: Ref, max_depth: int | None, limit: int) -> Walk:
         if item not in issues:
             issues.append(item)
 
+    fetched: set[VersionId] = set()
     while pending:
+        if pending[0][0].version not in fetched:  # a new level: read every version waiting, in one batch
+            level = [r.version for r, _ in pending if r.version not in fetched]
+            graph.prefetch(level)
+            fetched.update(level)
         ref, depth = pending.popleft()
         node = nodes[ref]
         doc = graph.parsed(ref.version)

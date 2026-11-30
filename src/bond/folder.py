@@ -28,7 +28,7 @@ import json
 import os
 import time
 import uuid
-from collections.abc import Generator, Iterable
+from collections.abc import Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -84,7 +84,23 @@ class Folder:
 
     # --- the Resolver ---
 
-    def documents(self) -> list[Document]:
+    def names(self) -> list[str]:
+        return [d.name for d in self._documents()]
+
+    def documents(self, names: Sequence[str]) -> Mapping[str, Document]:
+        wanted = set(names)
+        return {d.name: d for d in self._documents() if d.name in wanted}
+
+    def contents(self, ids: Sequence[str]) -> Mapping[str, Content]:
+        wanted = set(ids)
+        found: dict[str, Content] = {}
+        for d in self._documents():
+            for c in (*(d.earlier or ()), d.head):
+                if c.id in wanted:
+                    found.setdefault(c.id, c)  # the same bytes held in two formats: the first document's
+        return found
+
+    def _documents(self) -> list[Document]:
         """Every file that is a document: one Bond wrote, its head the content Bond last filed (whatever the file
         holds now); any other, a source, its head the file's bytes now."""
         entries = self._entries()
@@ -105,17 +121,19 @@ class Folder:
             docs.append(Document(name, head, entry.title if entry else None, earlier))
         return docs
 
-    def read(self, sha256: str) -> bytes | None:
-        if not _is_hash(sha256):
-            return None
+    def read(self, sha256s: Sequence[str]) -> Mapping[str, bytes]:
+        wanted = {h for h in sha256s if _is_hash(h)}
+        found: dict[str, bytes] = {}
         for path in self._files():
-            if self._hash(path) == sha256 and (data := _read(path)) is not None and hash_bytes(data) == sha256:
-                return data
-        return None
+            if wanted and (sha := self._hash(path)) in wanted and (data := _read(path)) is not None \
+                    and hash_bytes(data) == sha:
+                found[sha] = data
+                wanted.discard(sha)
+        return found
 
-    def manifest(self, version: VersionId) -> bytes | None:
-        path = self.meta / "manifests" / f"{version}.json"
-        return path.read_bytes() if _is_hash(version) and path.is_file() else None
+    def manifests(self, versions: Sequence[VersionId]) -> Mapping[VersionId, bytes]:
+        paths = {v: self.meta / "manifests" / f"{v}.json" for v in versions if _is_hash(v)}
+        return {v: path.read_bytes() for v, path in paths.items() if path.is_file()}
 
     # --- keep ---
 
@@ -126,7 +144,7 @@ class Folder:
         f = plan.filing
         path = self._path(f.document)
         with self._lock():
-            docs = {d.name: d for d in self.documents()}
+            docs = {d.name: d for d in self._documents()}
             doc = docs.get(f.document)
             if conflict := filing_problem(doc.head.id if doc else None, f.document, f.base, f.version):
                 raise WriteError([conflict.issue()])
@@ -137,7 +155,7 @@ class Folder:
                 if (body := plan.new.manifest) is not None:
                     _create(self.meta / "manifests" / f"{f.version}.json", body)
             else:
-                found = self.read(f.content.sha256)
+                found = self.read([f.content.sha256]).get(f.content.sha256)
                 if found is None:
                     raise BondError(f"the folder holds no content {f.content.sha256[:12]}… to file")
                 data = found

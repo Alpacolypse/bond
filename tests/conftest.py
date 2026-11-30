@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +15,7 @@ from bond.folder import Folder
 from bond.host import Document, filing_problem
 from bond.ids import dumps, hash_bytes, version_id
 from bond.manifest import NewVersion, now
-from bond.models import Issue, Workspace, WriteResult
+from bond.models import Content, Issue, Workspace, WriteResult
 from bond.parsers import JsonDoc, Malformed
 from bond.plans import FilingChange, WritePlan
 
@@ -48,20 +48,32 @@ class Versioned:
     def __init__(self, name: str = "case"):
         self.workspace = Workspace("ws_" + hash_bytes(name.encode())[:32], name, now())
         self.data: dict[str, bytes] = {}  # bytes by their sha256
-        self.manifests: dict[VersionId, bytes] = {}
+        self.stored: dict[VersionId, bytes] = {}  # manifests by version
         self.docs: dict[str, Document] = {}
 
     def bond(self, links: Links = ()) -> Bond:
         return Bond(self, self.workspace, keep=self.keep, links=links)
 
-    def documents(self) -> list[Document]:
-        return list(self.docs.values())
+    def names(self) -> list[str]:
+        return list(self.docs)
 
-    def read(self, sha256: str) -> bytes | None:
-        return self.data.get(sha256)
+    def documents(self, names: Sequence[str]) -> Mapping[str, Document]:
+        return {n: self.docs[n] for n in names if n in self.docs}
 
-    def manifest(self, version: VersionId) -> bytes | None:
-        return self.manifests.get(version)
+    def contents(self, ids: Sequence[str]) -> Mapping[str, Content]:
+        wanted = set(ids)
+        found: dict[str, Content] = {}
+        for d in self.docs.values():
+            for c in (*(d.earlier or ()), d.head):
+                if c.id in wanted:
+                    found.setdefault(c.id, c)  # the same bytes held in two formats: the first document's
+        return found
+
+    def read(self, sha256s: Sequence[str]) -> Mapping[str, bytes]:
+        return {h: self.data[h] for h in sha256s if h in self.data}
+
+    def manifests(self, versions: Sequence[VersionId]) -> Mapping[VersionId, bytes]:
+        return {v: self.stored[v] for v in versions if v in self.stored}
 
     def keep(self, plan: WritePlan) -> bool:
         f = plan.filing
@@ -71,7 +83,7 @@ class Versioned:
         if plan.new is not None:
             self.data[plan.new.content_hash] = plan.new.data
             if (body := plan.new.manifest) is not None:
-                self.manifests.setdefault(plan.new.id, body)
+                self.stored.setdefault(plan.new.id, body)
         if doc is not None and doc.head.id == f.version:
             if f.title is not None:
                 self.docs[f.document] = Document(doc.name, doc.head, f.title, doc.earlier)
@@ -105,9 +117,9 @@ def rewrite_record(bond: Bond, version: VersionId, change: Callable[[dict[str, A
     """Change a version's manifest (its JSON, as bond.manifest writes it) behind Bond's back, on either host."""
     host = bond._source.resolver
     if isinstance(host, Versioned):
-        record = json.loads(host.manifests[version])
+        record = json.loads(host.stored[version])
         change(record)
-        host.manifests[version] = dumps(record).encode()
+        host.stored[version] = dumps(record).encode()
         return
     path = manifest_path(bond, version)
     record = json.loads(path.read_bytes())
