@@ -18,11 +18,12 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from pathlib import PurePosixPath
 from typing import Literal
 
 from .. import details
 from ..api import Bond
-from ..formats import spec
+from ..formats import from_suffix, spec
 from ..locators import Addresses, JsonLocator, Locator, VersionLocator, contains, overlaps
 from ..models import (
     BondError,
@@ -438,7 +439,8 @@ def write(
     version, starting from base.
 
     base is the handle read() returned for the document, or the base of the last write's outcome; leave it
-    out only to create a new document, in format (DEFAULT_FORMAT unless given). A document keeps its format.
+    out only to create a new document, in format (else the one its name's suffix names, if writable, else
+    DEFAULT_FORMAT). A document keeps its format.
     JSON is stored in one layout (see jsonmarkup.canonical), so a document laid out otherwise is reformatted
     by its first write. With dry_run, nothing is written: the issues are what a write would find.
     """
@@ -447,7 +449,8 @@ def write(
         if bond.find(document) is not None:
             return Refused([f"{document!r} already exists; pass the base read() returned for it, so your change is "
                             "based on it"])
-        fmt = format or DEFAULT_FORMAT
+        named = from_suffix(PurePosixPath(document).suffix)
+        fmt = format or (named if named in CODECS else DEFAULT_FORMAT)
     else:
         started = _whole_version(bond, base)
         if isinstance(started, Problem):

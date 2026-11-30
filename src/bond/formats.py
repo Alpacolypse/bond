@@ -13,7 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from .models import Format
-from .parsers import CsvDoc, JsonDoc, Malformed, MarkdownDoc, ParsedDoc, PdfDoc, decode, load_json
+from .parsers import CsvDoc, JsonDoc, Malformed, MarkdownDoc, ParsedDoc, PdfDoc, SrgDoc, decode, load_json
 
 
 @dataclass(frozen=True)
@@ -53,6 +53,9 @@ FORMATS: dict[Format, FormatSpec] = {spec.format: spec for spec in (
     FormatSpec(Format.CSV, "text/csv; charset=utf-8", (".csv",), CsvDoc.comma, _never, has_text=True),
     FormatSpec(Format.TSV, "text/tab-separated-values; charset=utf-8", (".tsv", ".tab"), CsvDoc.tab, _never,
                has_text=True),
+    # A policy in the SRG language (github.com/anteriorai/symbolic-reasoning): named by its suffix or its writer,
+    # since plain text can parse as SRG.
+    FormatSpec(Format.SRG, "text/x-srg; charset=utf-8", (".srg",), SrgDoc.from_bytes, _never, has_text=True),
     FormatSpec(Format.MARKDOWN, "text/markdown; charset=utf-8", (".md", ".markdown", ".txt"), MarkdownDoc.from_bytes,
                _always, has_text=True),
 )}

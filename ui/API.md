@@ -32,7 +32,7 @@ a 404), and where it appears it is marked `"unreachable": true` and only its id,
 
 **Ref**: `{"version": str, "locator": Locator}`.
 
-**Format**: `"markdown" | "json" | "csv" | "tsv" | "pdf"`.
+**Format**: `"markdown" | "json" | "csv" | "tsv" | "srg" | "pdf"`.
 
 **Kind**: `"transcription" | "quote" | "paraphrase" | "unsourced" | "source" | "classification" | "assessment"`.
 

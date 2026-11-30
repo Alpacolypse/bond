@@ -38,7 +38,7 @@ A `Document` is the host's name for its content:
 | `title` | optional, for people to read it by |
 | `earlier` | the content it held before, oldest first; `None` if the host keeps no such record |
 
-`Content` is what the host already knows: the sha256 of the bytes, their format (`markdown`, `json`, `csv`, `tsv`, `pdf`), and for content Bond wrote, the version id `keep` handed it (`plan.filing.content` is exactly this, ready to file). A source's id is its sha256; content Bond wrote is known by its version id. Without `earlier`, a document holds only its head, and the one thing lost is the warning that cited evidence was superseded once no document holds it.
+`Content` is what the host already knows: the sha256 of the bytes, their format (`markdown`, `json`, `csv`, `tsv`, `srg`, `pdf`), and for content Bond wrote, the version id `keep` handed it (`plan.filing.content` is exactly this, ready to file). A source's id is its sha256; content Bond wrote is known by its version id. Without `earlier`, a document holds only its head, and the one thing lost is the warning that cited evidence was superseded once no document holds it.
 
 **Durability is the host's.** Cited content should stay readable: citations point at versions, so content that disappears leaves what rests on it unverifiable. Bond never keeps a copy to prevent that; it reports it (`verify` says `blob_missing`, a support check says `unknown`). Bond is never a second copy of the system of record. In practice:
 
@@ -77,7 +77,7 @@ A manifest is a version's record without its content: canonical JSON (sorted key
 | `bond_manifest` | the manifest's format: 1. A manifest without it is format 1 |
 | `id` | the version's id (below) |
 | `content_hash` | sha256 of the version's bytes, hex |
-| `format` | `markdown`, `json`, `csv`, `tsv` or `pdf` |
+| `format` | `markdown`, `json`, `csv`, `tsv`, `srg` or `pdf` |
 | `citations` | each citation once, in id order: its `id`, `kind`, `claim` (a [locator](concepts.md#locators) in this version), `producer` (a registered producer's id, or null) and `supports`, as `[version, locator]` pairs |
 
 A support inside the version itself names the version's own id; a support in a source names its sha256. A manifest depends on its version alone: keeping one version twice gives the same bytes, so a step re-run by a host gives the same content-addressed reference. When a version was kept, and anything else a host wants to record beside it, is the host's.
@@ -131,7 +131,7 @@ case-001/.bond/documents/<sha256>.json      per document Bond filed or saw cited
 case-001/.bond/manifests/<version>.json     per version Bond filed or saw cited
 ```
 
-- **The files are the documents**, named by their paths. A file people put there is a source if Bond reads its suffix (`.md`, `.json`, `.csv`, `.tsv`, `.pdf`). Removing a file takes it out of what agents can read.
+- **The files are the documents**, named by their paths. A file people put there is a source if Bond reads its suffix (`.md`, `.json`, `.csv`, `.tsv`, `.srg`, `.pdf`). Removing a file takes it out of what agents can read.
 - **No copies.** The folder's files are the only bytes there are. A folder keeps no old versions, so once a cited source is edited or deleted, what cites it is reported unverifiable, never quietly trusted.
 - **History.** A source a person edits gets a new version, and `.bond/documents` remembers the versions it held, so a trace of what cites the old one says a newer one exists.
 - **Outputs never pass for sources.** If a person edits an output's file, the version Bond wrote can't be read any more, and Bond never takes the edit for a source: `drift()` names the document, search skips it, and an agent reading it is told it was changed outside Bond, until the next write to it.

@@ -63,6 +63,17 @@ export function DocumentViewer({ entry, format, sourceView }: { entry: NavEntry;
           sourceView={sourceView}
         />
       )}
+      {format === "srg" && content !== null && citations.data && (
+        // An SRG policy is plain text addressed by character ranges: shown as it is, like Markdown's source view.
+        <MarkdownDocument
+          content={content}
+          citations={citations.data}
+          annotations={marked}
+          target={target}
+          onMark={onMark}
+          sourceView
+        />
+      )}
       {format === "json" && content !== null && citations.data && (
         <JsonViewer content={content} citations={citations.data} annotations={marked} target={target} onMark={onMark} />
       )}

@@ -40,7 +40,7 @@ Version ids are typed `VersionId`, distinct from the plain `str` hash of a blob'
 
 | Format | Locator | Example |
 |---|---|---|
-| Markdown | Code-point range `[start, end)` | `{"type": "text", "start": 412, "end": 465}` |
+| Markdown, SRG | Code-point range `[start, end)` | `{"type": "text", "start": 412, "end": 465}` |
 | JSON | A value by position: the index of each step from the root, optionally with a range in a string | `{"type": "json", "path": [0, 12, 0], "start": 0, "end": 31}`, in Python `JsonLocator((0, 12, 0), (0, 31))` |
 | CSV, TSV | A cell, a whole row or a whole column (from 0); a cell optionally with a range in its value | `{"type": "csv", "row": 3, "column": 4}`, `{"type": "csv", "row": 3}`, in Python `CsvLocator(3, 4)`, `CsvLocator(row=3)`, `CsvLocator(3, 4, (0, 5))` |
 | PDF | Page (from 0) and bbox, normalized 0–1, top-left origin | `{"type": "pdf", "page": 1, "bbox": [0.12, 0.41, 0.64, 0.43]}` |

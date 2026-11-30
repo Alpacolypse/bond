@@ -353,7 +353,7 @@ def test_reading_errors_are_tool_errors(bond, case):
 def test_only_formats_with_a_codec_can_be_written_and_a_document_keeps_its_format(bond, case):
     tools = Tools(bond)
     [issue] = refused(tools.write("scan", "%PDF-1.4", format=Format.PDF))
-    assert issue == "pdf documents can't be written yet (only markdown, json, csv, tsv)"
+    assert issue == "pdf documents can't be written yet (only markdown, json, csv, tsv, srg)"
     out = written(tools.write("notes", summary(tools)))
     [issue] = refused(tools.write("notes", summary(tools), out.base, format=Format.JSON))
     assert issue == "'notes' is markdown; a document keeps its format"
