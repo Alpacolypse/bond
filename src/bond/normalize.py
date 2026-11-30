@@ -17,6 +17,7 @@ normalized text maps back to an exact range of the raw text.
 from __future__ import annotations
 
 import re
+from array import array
 from dataclasses import dataclass
 
 _QUOTES = {
@@ -35,11 +36,14 @@ _HYPHEN_BREAK = re.compile(r"(?<=[^\W\d_])-[ \t]*\r?\n\s*(?=[^\W\d_])")
 @dataclass(frozen=True)
 class Normalized:
     text: str
-    spans: list[tuple[int, int]]  # raw [start, end) for each normalized character
+    # The raw [start, end) each normalized character came from, as two arrays of 32-bit ints: 8 bytes a character,
+    # where a tuple a character costs several times that, so a document's normalized text is cheap to keep.
+    starts: array[int]
+    ends: array[int]
 
     def raw_range(self, start: int, end: int) -> tuple[int, int]:
         """Map a normalized range [start, end) back to a raw range."""
-        return self.spans[start][0], self.spans[end - 1][1]
+        return self.starts[start], self.ends[end - 1]
 
 
 def normalize(raw: str, fold_case: bool = True) -> Normalized:
@@ -49,7 +53,7 @@ def normalize(raw: str, fold_case: bool = True) -> Normalized:
             removed[i] = True
 
     out: list[str] = []
-    spans: list[tuple[int, int]] = []
+    starts, ends = array("i"), array("i")
     i = 0
     n = len(raw)
     while i < n:
@@ -62,7 +66,8 @@ def normalize(raw: str, fold_case: bool = True) -> Normalized:
             while j < n and (raw[j].isspace() or removed[j]):
                 j += 1
             out.append(" ")
-            spans.append((i, j))
+            starts.append(i)
+            ends.append(j)
             i = j
             continue
         rep = _QUOTES.get(c) or _LIGATURES.get(c) or c
@@ -70,7 +75,8 @@ def normalize(raw: str, fold_case: bool = True) -> Normalized:
             rep = rep.lower()
         for ch in rep:
             out.append(ch)
-            spans.append((i, i + 1))
+            starts.append(i)
+            ends.append(i + 1)
         i += 1
 
     # Trim the leading/trailing space produced by edge whitespace.
@@ -79,7 +85,7 @@ def normalize(raw: str, fold_case: bool = True) -> Normalized:
         start = 1
     if end > start and out[end - 1] == " ":
         end -= 1
-    return Normalized("".join(out[start:end]), spans[start:end])
+    return Normalized("".join(out[start:end]), starts[start:end], ends[start:end])
 
 
 def find_all(haystack: Normalized, needle: str) -> list[tuple[int, int]]:

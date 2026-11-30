@@ -20,7 +20,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Concatenate
 
-from . import kinds
+from . import derived, kinds
 from .formats import from_suffix, parse, sniff, spec
 from .host import Keep, Reads, Resolver, filing_problem
 from .ids import citation_id, hash_bytes, version_id
@@ -707,14 +707,15 @@ class Bond:
 
     def _load_version(self, version: VersionId) -> ParsedDoc | Malformed:
         """A stored version, parsed, or what is wrong with its bytes. Read through the self._load cache, which can't
-        go stale: versions are immutable. Bytes the host doesn't have raise _BytesGone, which isn't cached, since
-        the host may have them again later (a file put back)."""
+        go stale: versions are immutable. The parse itself is shared by every engine in the process, by the bytes'
+        sha256 (bond.derived), and bytes that don't hash to it are malformed. Bytes the host doesn't have raise
+        _BytesGone, which isn't cached, since the host may have them again later (a file put back)."""
         owner = self._held(version)
         stored = owner._version(version)
-        data = owner._source.blob(stored.content_hash)
-        if data is None:
+        loaded = derived.parsed(stored.content_hash, stored.format, lambda: owner._source.blob(stored.content_hash))
+        if loaded is None:
             raise _BytesGone
-        return parse(stored.format, data)
+        return loaded
 
     def _loaded(self, version: VersionId) -> ParsedDoc | Malformed:
         """A version, parsed, or what is wrong with its bytes (missing, or malformed)."""
