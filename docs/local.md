@@ -60,7 +60,7 @@ Command rules match by prefix, so they stop the obvious calls, not a determined 
 
 ## The viewer
 
-A graph of a workspace's versions, with Markdown, JSON, table (CSV and TSV) and PDF viewers where cited content links to what it cites. `bond view` (with the `view` extra) serves it read-only on localhost and opens a browser:
+A graph of a workspace's versions, with Markdown, JSON, table (CSV and TSV), SRG and PDF viewers where cited content links to what it cites. `bond view` (with the `view` extra) serves it read-only on localhost and opens a browser:
 
 ```bash
 bond view                                                   # every workspace in the Bond home

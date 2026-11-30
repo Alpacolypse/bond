@@ -16,6 +16,7 @@ class Format(Enum):
     JSON = "json"
     CSV = "csv"  # comma-separated
     TSV = "tsv"  # tab-separated
+    SRG = "srg"  # a symbolic reasoning graph: a policy as predicates, outcomes and paths
     PDF = "pdf"
 
 

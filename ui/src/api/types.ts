@@ -13,7 +13,7 @@ export type Locator = TextLocator | JsonLocator | CsvLocator | PdfLocator | Vers
 
 export type Ref = { version: string; locator: Locator };
 
-export const FORMATS = ["markdown", "json", "csv", "tsv", "pdf"] as const;
+export const FORMATS = ["markdown", "json", "csv", "tsv", "srg", "pdf"] as const;
 export type Format = (typeof FORMATS)[number];
 
 export type Kind =

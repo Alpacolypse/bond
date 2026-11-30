@@ -25,6 +25,7 @@ export const FORMAT_COLOR: Record<Format, string> = {
   json: "#2f9e8f",
   csv: "#4f8fd1",
   tsv: "#4f8fd1",
+  srg: "#b0568f",
   pdf: "#e07b5f",
 };
 

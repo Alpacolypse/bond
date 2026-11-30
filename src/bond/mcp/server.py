@@ -89,6 +89,12 @@ JSON drafts wrap a value cited whole: {"$bond": {"cite": {"kind": "quote", "from
 part of a string is tagged as above, with single-quoted attributes. CSV and TSV drafts are the table, with \
 tags in its cells: a wrapping tag cites part of a cell, a self-closing tag cites its cell, or with on='row' \
 or on='column' its row or column.
+
+SRG drafts (policies in the symbolic-reasoning language, .srg) are the policy tagged as in Markdown. What it \
+says needs a tag: its strings (questions, descriptions, labels, context), values, each define's expression, \
+each path's steps, and comments; keywords, ids and punctuation don't, so a tag around a whole declaration \
+covers it. Cite with these tags, not SRG's own citation blocks and cite: properties: to Bond those are \
+ordinary policy text, tagged like the rest. A draft that isn't valid SRG is refused with the parser's error.
 """
 
 LINKS = """
@@ -100,7 +106,7 @@ one, and search(workspace, phrases, from_workspace=...) searches only it. Cite a
 they are.
 """
 
-Writable = Literal["markdown", "json", "csv", "tsv"]
+Writable = Literal["markdown", "json", "csv", "tsv", "srg"]
 
 
 @dataclass(frozen=True)
@@ -266,10 +272,11 @@ def authoring_tools(served: Served) -> list[ServedTool]:
     ) -> Outcome:
         """Write a whole draft, citations written in, as the document's next version in `workspace`.
 
-        Leave `base` out only to create a new document, in `format` (markdown unless given); to change one,
-        pass the base from read() or from your last write. The outcome's status says what happened: "written",
-        with the base for the next change and the support status of what was written; "refused", with issues
-        saying what to fix, and nothing written; or with dry_run, "checked" if nothing would stop the write.
+        Leave `base` out only to create a new document, in `format` (else as its name's suffix says, else
+        markdown); to change one, pass the base from read() or from your last write. The outcome's status says
+        what happened: "written", with the base for the next change and the support status of what was written;
+        "refused", with issues saying what to fix, and nothing written; or with dry_run, "checked" if nothing would
+        stop the write.
         """
         fmt = Format(format) if format is not None else None
         return tools(workspace).write(document, draft, base, dry_run, fmt)

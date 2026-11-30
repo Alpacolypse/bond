@@ -32,7 +32,8 @@ class Codec(Protocol):
 
 
 class TaggedText:
-    """Text formats addressed by character ranges: citations are <bond:cite> tags around the text they claim."""
+    """Text formats addressed by character ranges (Markdown, SRG): citations are <bond:cite> tags around the text they
+    claim."""
 
     how_to_cite = "wrap it in a <bond:cite> tag"
 
@@ -96,5 +97,6 @@ class TableDraft:
 # The formats that can be written, and how. A new document is written in DEFAULT_FORMAT unless the writer says.
 CODECS: dict[Format, Codec] = {
     Format.MARKDOWN: TaggedText(), Format.JSON: JsonDraft(), Format.CSV: TableDraft(","), Format.TSV: TableDraft("\t"),
+    Format.SRG: TaggedText(),
 }
 DEFAULT_FORMAT = Format.MARKDOWN

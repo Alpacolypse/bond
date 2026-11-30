@@ -33,7 +33,7 @@ tools.edit("notes", [Edit(old="…", new="…")], tagged.base)    # find-and-rep
 | `read(document, workspace=None, citations=False)` | A document and its `base`; with `workspace`, one of a workspace it links to. By default exactly as it is, to read in full before citing. With `citations`, its citations written in as tags and the `evidence` they point at: the text `edit` changes and `write` takes back. |
 | `search(phrases, document=None, within=None, limit=20, workspace=None)` | Matches with exact handles, in this workspace and every workspace it links to (or only `workspace`), each with the `workspace` it is in, its `support` status, the `kinds` of citation over it, where it is, the text around it, and its passage's handle. Every match is returned; the agent prefers supported ones. A linked workspace's handles are cited as they are. |
 | `trace(handle, limit=30)` | The span's support `status` and `issues`, then what it rests on, nearest first, down to a page region, a declared source or unsourced text: each span with its handle, its citations and its `undeclared` parts. |
-| `write(document, draft, base=None, dry_run=False, format=None)`, `edit(document, edits, base, dry_run=False)` | Write a whole draft, or find-and-replace on the text `read(…, citations=True)` returned. The outcome's `status` says what happened: `written`, with the next `base` and the `support` status of what was written; `refused`, with `issues` in the agent's terms and nothing written; or, with `dry_run`, `checked` if nothing would stop the write. |
+| `write(document, draft, base=None, dry_run=False, format=None)`, `edit(document, edits, base, dry_run=False)` | Write a whole draft, or find-and-replace on the text `read(…, citations=True)` returned. The outcome's `status` says what happened: `written`, with the next `base` and the `support` status of what was written; `refused`, with `issues` in the agent's terms and nothing written; or, with `dry_run`, `checked` if nothing would stop the write. A new document is in `format`, else the one its name's suffix names (`notes.json`, `intake.srg`), else Markdown. |
 
 ## Citation markup
 
@@ -54,6 +54,13 @@ A quote's text must match its support, so the full stop sits outside the tag: pu
 ```
 "<bond:cite kind='unsourced' on='row'/>code",description
 "<bond:cite kind='quote' from='2c1394cc:r4:c5'/>R300","<bond:cite kind='quote' from='2c1394cc:r4:c6@0-7'>Ceiling</bond:cite> repair"
+```
+
+**SRG** policies ([symbolic-reasoning](https://github.com/anteriorai/symbolic-reasoning)'s `.srg`) are written as the policy text, tagged as Markdown is. What the policy says needs a tag: its strings (questions, descriptions, labels, context, doc), values, each define's expression, each path's steps, and comments. Keywords, ids, property names and punctuation don't, so one tag around a whole declaration covers it, and a rule can cite exactly the guideline passage it encodes. Bond's tags are the provenance: SRG's own `citation` blocks and `cite:` properties mean nothing to Bond and are ordinary policy text, tagged like the rest, so a policy needn't have them. A draft symbolic-reasoning's parser rejects is refused with its error.
+
+```
+<bond:cite kind="paraphrase" from="9f2c41aa0d7e@412-498">predicate unrepaired: "Is a needed repair still not made after at least 6 weeks of written notice?"</bond:cite>
+path accept: <bond:cite kind="paraphrase" from="9f2c41aa0d7e@120-187">any(emergency, unrepaired) => accepted</bond:cite>
 ```
 
 ## Rules the layer keeps

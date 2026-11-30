@@ -28,7 +28,7 @@ src/bond/
   locators.py     locator types (and what each addresses), validation, containment and overlap
   kinds.py        citation kinds and their validators
   policies.py     policies: what a version must meet beyond integrity (STRICT, ALLOW_GAPS, ...)
-  parsers.py      Markdown, JSON, CSV/TSV and PDF parsed documents
+  parsers.py      Markdown, JSON, CSV/TSV, SRG and PDF parsed documents
   support.py      the recursive support check
   normalize.py    quote normalization with raw-offset mapping
   ids.py          the hashes that name bytes, citations and versions

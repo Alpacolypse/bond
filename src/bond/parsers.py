@@ -215,64 +215,20 @@ _FRONT_MATTER = re.compile(r"\A---[ \t]*(?:\r\n|\r|\n).*?(?:\r\n|\r|\n)(?:---|\.
 _md = MarkdownIt("commonmark").enable("table")
 
 
-class MarkdownDoc:
-    """All text is claim text. Claim units are blocks: paragraphs (including list item text),
-    headings, code blocks, HTML blocks, table rows, front matter, and any other line holding text
-    (e.g. a link reference definition).
+class TextDoc:
+    """Text addressed by character ranges, whose claim units a subclass finds: what Markdown and SRG share.
 
-    Only syntax is left out: block markers, list numbering, heading markers and fence lines.
+    A subclass sets self._units (claim units, in order) and self._headings ((line, level, text) for each
+    heading a match's context names, in order), after calling super().__init__.
     """
 
-    @classmethod
-    def from_bytes(cls, data: bytes) -> MarkdownDoc | Malformed:
-        text = decode(data)
-        return text if isinstance(text, Malformed) else cls(text)
+    name = "text"  # how messages name the format
 
     def __init__(self, text: str):
         self.content = text
         self.line_starts = [0] + [m.end() for m in _LINE_BREAK.finditer(text)]
-        units: list[TextLocator] = []
-        claimed: set[int] = set()  # lines inside a block, whether text or syntax
-
-        def block(first: int, last: int, strip_markers: bool = False) -> None:
-            if (unit := self._unit(first, last, strip_markers)) is not None:
-                units.append(unit)
-            claimed.update(range(first, last))
-
-        source = text
-        fm = _FRONT_MATTER.match(text)
-        if fm:
-            # Blank the front matter but keep its line breaks, so line numbers hold.
-            blanked = "".join(c if c in "\r\n" else "" for c in fm.group(0))
-            source = blanked + text[fm.end():]
-            last = self._line_of(fm.end())
-            block(1, last)  # between the delimiter lines
-            claimed.update((0, last))
-        tokens = _md.parse(source)
-
-        self._headings: list[tuple[int, int, str]] = []  # (line, level, text)
-        for i, tok in enumerate(tokens):
-            if not tok.map:
-                continue
-            first, last = tok.map
-            if tok.type == "heading_open":
-                self._headings.append((first, int(tok.tag[1:]), tokens[i + 1].content))
-                block(first, last, strip_markers=True)
-            elif tok.type == "paragraph_open":
-                block(first, last, strip_markers=True)
-            elif tok.type in ("tr_open", "code_block", "html_block"):
-                block(first, last)
-            elif tok.type == "fence":
-                closed = last - 1 > first and self._line(last - 1).strip().startswith(tok.markup)
-                block(first + 1, last - 1 if closed else last)
-                claimed.update((first, last - 1))
-            elif tok.type in ("hr", "table_open"):
-                claimed.update(range(first, last))  # a rule, or a table's delimiter row
-
-        for line in range(len(self.line_starts)):
-            if line not in claimed:
-                block(line, line + 1)
-        self._units = sorted(units, key=lambda u: u.start)
+        self._units: list[TextLocator] = []
+        self._headings: list[tuple[int, int, str]] = []
 
     def _line_span(self, first: int, last: int) -> tuple[int, int]:
         start = self.line_starts[first]
@@ -283,23 +239,11 @@ class MarkdownDoc:
         start, end = self._line_span(line, line + 1)
         return self.content[start:end]
 
-    def _unit(self, first: int, last: int, strip_markers: bool) -> TextLocator | None:
-        if first >= last:
-            return None
-        start, end = self._line_span(first, last)
-        if strip_markers and (markers := _LEAD_MARKERS.match(self.content, start, end)):
-            start = markers.end()
-        while start < end and self.content[start].isspace():
-            start += 1
-        while end > start and self.content[end - 1].isspace():
-            end -= 1
-        return TextLocator(start, end) if end > start else None
-
     def check(self, locator: Locator) -> str | None:
         if isinstance(locator, VersionLocator):
             return None
         if not isinstance(locator, TextLocator):
-            return _wrong_type(locator, "markdown", "text")
+            return _wrong_type(locator, self.name, "text")
         if locator.end > len(self.content):
             return f"range [{locator.start}, {locator.end}) ends past the document ({len(self.content)} characters)"
         return None
@@ -373,6 +317,235 @@ class MarkdownDoc:
             else:
                 hi = mid - 1
         return lo
+
+
+class MarkdownDoc(TextDoc):
+    """All text is claim text. Claim units are blocks: paragraphs (including list item text),
+    headings, code blocks, HTML blocks, table rows, front matter, and any other line holding text
+    (e.g. a link reference definition).
+
+    Only syntax is left out: block markers, list numbering, heading markers and fence lines.
+    """
+
+    name = "markdown"
+
+    @classmethod
+    def from_bytes(cls, data: bytes) -> MarkdownDoc | Malformed:
+        text = decode(data)
+        return text if isinstance(text, Malformed) else cls(text)
+
+    def __init__(self, text: str):
+        super().__init__(text)
+        units: list[TextLocator] = []
+        claimed: set[int] = set()  # lines inside a block, whether text or syntax
+
+        def block(first: int, last: int, strip_markers: bool = False) -> None:
+            if (unit := self._unit(first, last, strip_markers)) is not None:
+                units.append(unit)
+            claimed.update(range(first, last))
+
+        source = text
+        fm = _FRONT_MATTER.match(text)
+        if fm:
+            # Blank the front matter but keep its line breaks, so line numbers hold.
+            blanked = "".join(c if c in "\r\n" else "" for c in fm.group(0))
+            source = blanked + text[fm.end():]
+            last = self._line_of(fm.end())
+            block(1, last)  # between the delimiter lines
+            claimed.update((0, last))
+        tokens = _md.parse(source)
+
+        for i, tok in enumerate(tokens):
+            if not tok.map:
+                continue
+            first, last = tok.map
+            if tok.type == "heading_open":
+                self._headings.append((first, int(tok.tag[1:]), tokens[i + 1].content))
+                block(first, last, strip_markers=True)
+            elif tok.type == "paragraph_open":
+                block(first, last, strip_markers=True)
+            elif tok.type in ("tr_open", "code_block", "html_block"):
+                block(first, last)
+            elif tok.type == "fence":
+                closed = last - 1 > first and self._line(last - 1).strip().startswith(tok.markup)
+                block(first + 1, last - 1 if closed else last)
+                claimed.update((first, last - 1))
+            elif tok.type in ("hr", "table_open"):
+                claimed.update(range(first, last))  # a rule, or a table's delimiter row
+
+        for line in range(len(self.line_starts)):
+            if line not in claimed:
+                block(line, line + 1)
+        self._units = sorted(units, key=lambda u: u.start)
+
+    def _unit(self, first: int, last: int, strip_markers: bool) -> TextLocator | None:
+        if first >= last:
+            return None
+        start, end = self._line_span(first, last)
+        if strip_markers and (markers := _LEAD_MARKERS.match(self.content, start, end)):
+            start = markers.end()
+        while start < end and self.content[start].isspace():
+            start += 1
+        while end > start and self.content[end - 1].isspace():
+            end -= 1
+        return TextLocator(start, end) if end > start else None
+
+
+# --- SRG ---------------------------------------------------------------------
+
+# An SRG's tokens. Whitespace and the arrows' and brackets' punctuation are syntax; the rest is scanned below.
+_SRG_TOKEN = re.compile(r"""
+    (?P<space>[\s﻿]+)
+  | (?P<comment>\#[^\r\n]*)
+  | (?P<arrow>!?=>)
+  | (?P<punct>[:,{}\[\]()])
+  | (?P<string>\"\"\"(?:\\.|[^\\])*?\"\"\"|"(?:\\.|[^"\\])*")
+  | (?P<ident>[A-Za-z_][A-Za-z0-9_]*)
+  | (?P<number>[0-9]+(?:\.[0-9]+)?)
+""", re.S | re.X)
+_SRG_DECLARATIONS = frozenset({"predicate", "outcome", "define", "citation", "path"})
+_SRG_PROPERTIES = frozenset({"label", "doc", "cite", "metadata", "context"})
+_SRG_CLOSE = {"(": ")", "[": "]", "{": "}"}
+
+
+@dataclass(frozen=True)
+class _SrgToken:
+    kind: str
+    start: int
+    end: int
+
+
+def _srg_tokens(text: str) -> list[_SrgToken]:
+    """The tokens of well-formed SRG, comments included, whitespace left out."""
+    tokens: list[_SrgToken] = []
+    pos = 0
+    while pos < len(text) and (m := _SRG_TOKEN.match(text, pos)) is not None and m.end() > pos:
+        if m.lastgroup != "space":
+            tokens.append(_SrgToken(m.lastgroup or "", m.start(), m.end()))
+        pos = m.end()
+    return tokens
+
+
+def _check_srg(text: str) -> Malformed | None:
+    """Why text isn't well-formed SRG, as symbolic-reasoning's own parser says, or None if it is.
+
+    Only the syntax and the rules the parser checks: whether every name an expression uses is declared is the
+    compiler's question, and a policy part-way through being written may not answer it yet.
+    """
+    from symbolic_reasoning.compiler.parser import ParseError, parse_srg
+
+    try:
+        parse_srg(text)
+    except ParseError as e:
+        at = f" at line {e.loc.start.line + 1}, column {e.loc.start.column + 1}" if e.loc is not None else ""
+        return Malformed(f"invalid SRG: {e}{at}")
+    except RecursionError:
+        return Malformed("invalid SRG: it nests too deep to parse")
+    return None
+
+
+class SrgDoc(TextDoc):
+    """A symbolic reasoning graph (.srg): a policy as predicates, outcomes, defines, citations and paths.
+
+    Claim units are what a policy says: each string (a question, a description, a label, context, doc,
+    policy_context, a citation's fields, metadata), each number or boolean value, each define's expression and
+    each path's chain of steps, and each comment's text. Declaration keywords, ids, property names, `cite`
+    references and punctuation are syntax and need no citation. A match's context is the declaration it is in.
+    """
+
+    name = "srg"
+
+    @classmethod
+    def from_bytes(cls, data: bytes) -> SrgDoc | Malformed:
+        text = decode(data)
+        if isinstance(text, Malformed):
+            return text
+        return _check_srg(text) or cls(text)
+
+    def __init__(self, text: str):
+        super().__init__(text)
+        self._tokens = _srg_tokens(text)
+        units: list[TextLocator] = []
+        tokens, n = self._tokens, len(self._tokens)
+
+        def word(i: int) -> str:
+            return text[tokens[i].start:tokens[i].end] if i < n else ""
+
+        def kind(i: int) -> str:
+            return tokens[i].kind if i < n else ""
+
+        def scalar(t: _SrgToken) -> None:
+            if t.kind == "string":
+                quote = 3 if text.startswith('"""', t.start) else 1
+                start, end = t.start + quote, t.end - quote
+                while start < end and text[start].isspace():
+                    start += 1
+                while end > start and text[end - 1].isspace():
+                    end -= 1
+                if end > start:
+                    units.append(TextLocator(start, end))
+            elif t.kind == "number" or (t.kind == "ident" and text[t.start:t.end] in ("true", "false")):
+                units.append(TextLocator(t.start, t.end))
+
+        def closing(i: int) -> int:
+            """The index of the bracket closing the one at i."""
+            depth = 0
+            for j in range(i, n):
+                if kind(j) == "punct" and word(j) in "([{":
+                    depth += 1
+                elif kind(j) == "punct" and word(j) in ")]}":
+                    depth -= 1
+                    if depth == 0:
+                        return j
+            return n - 1
+
+        def value(i: int) -> int:
+            """Note a value's units; the index after it. Identifiers in a value are keys or references."""
+            if kind(i) == "punct" and word(i) in "[{":
+                end = closing(i)
+                for t in tokens[i:end]:
+                    scalar(t)
+                return end + 1
+            if i < n:
+                scalar(tokens[i])
+            return i + 1
+
+        def expression(i: int) -> tuple[int, int]:
+            """An expression's end in the text, and the index after it."""
+            if kind(i + 1) == "punct" and word(i + 1) == "(":
+                j = closing(i + 1)
+                return tokens[j].end, j + 1
+            return tokens[i].end if i < n else len(text), i + 1
+
+        i = 0
+        while i < n:
+            t, w = tokens[i], word(i)
+            if t.kind == "comment":
+                start = t.start + 1
+                while start < t.end and text[start].isspace():
+                    start += 1
+                if start < t.end:
+                    units.append(TextLocator(start, len(text[:t.end].rstrip())))
+                i += 1
+            elif w == "policy_context" and word(i + 1) == ":":
+                self._headings.append((self._line_of(t.start), 1, w))
+                i = value(i + 2)
+            elif w in _SRG_DECLARATIONS and kind(i + 1) == "ident":
+                self._headings.append((self._line_of(t.start), 1, f"{w} {word(i + 1)}"))
+                i += 3  # the keyword, its id and the colon
+                if w in ("define", "path"):
+                    start = tokens[i].start if i < n else len(text)
+                    end, i = expression(i)
+                    while w == "path" and kind(i) == "arrow":
+                        end, i = expression(i + 1)
+                    units.append(TextLocator(start, end))
+                else:
+                    i = value(i)
+            elif w in _SRG_PROPERTIES and word(i + 1) == ":":
+                i = value(i + 2)
+            else:
+                i += 1
+        self._units = sorted(units, key=lambda u: u.start)
 
 
 # --- JSON --------------------------------------------------------------------

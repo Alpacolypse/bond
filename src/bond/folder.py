@@ -9,7 +9,7 @@ like (an editor, a synced drive, git). Bond adds a .bond directory and nothing e
     <root>/.bond/manifests/<v>.json   per version Bond wrote: its manifest (docs/hosts.md)
 
 Bond keeps no copy of any document: the folder's files are the only bytes there are. Removing a file takes it out of
-what agents can read. A file people put there is a source if Bond reads its suffix (.md, .json, .csv, .tsv, .pdf):
+what agents can read. A file people put there is a source if Bond reads its suffix (.md, .json, .csv, .tsv, .srg, .pdf):
 it is known by the sha256 of its bytes, and Bond keeps nothing for it until a write cites it. A folder keeps no old
 versions, so content whose file was changed or removed can no longer be read: what cites it is reported
 unverifiable, never quietly trusted. A source a person edits gets new content, and its record in .bond says which
