@@ -19,7 +19,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
-from typing import Any, Literal
+from typing import Literal
 
 from .. import details
 from ..api import Bond
@@ -432,7 +432,7 @@ def _evidence_of(bond: Bond, version: VersionId) -> list[Evidence]:
 
 def write(
     bond: Bond, document: str, draft: str, base: str | None = None, *, policy: Policy, dry_run: bool = False,
-    format: Format | None = None, host_data: Any = None,
+    format: Format | None = None,
 ) -> Outcome:
     """Write draft (the whole document, citations written in, as read(citations=True) shows it) as document's next
     version, starting from base.
@@ -441,8 +441,7 @@ def write(
     out only to create a new document, in format (else the one its name's suffix names, if writable, else
     DEFAULT_FORMAT). A document keeps its format.
     JSON is stored in one layout (see jsonmarkup.canonical), so a document laid out otherwise is reformatted
-    by its first write. With dry_run, nothing is written: the issues are what a write would find. host_data goes
-    to the host's keep with the write (see bond.plans).
+    by its first write. With dry_run, nothing is written: the issues are what a write would find.
     """
     base_version: VersionId | None = None
     if base is None:
@@ -470,8 +469,7 @@ def write(
     if isinstance(citations, Refused):
         return citations
     try:
-        plan = bond.plan_write(document, compiled.content, citations, format=fmt, base=base_version, policy=policy,
-                               host_data=host_data)
+        plan = bond.plan_write(document, compiled.content, citations, format=fmt, base=base_version, policy=policy)
     except WriteError as e:  # every issue the write would be refused for
         return Refused(_explain(e.errors, compiled, codec, document))
     warnings = [_superseded_note(bond, citations, w) for w in plan.warnings]
@@ -501,7 +499,6 @@ def _superseded_note(bond: Bond, citations: Sequence[Citation], issue: Issue) ->
 
 def edit(
     bond: Bond, document: str, edits: Sequence[Edit], base: str, *, policy: Policy, dry_run: bool = False,
-    host_data: Any = None,
 ) -> Outcome:
     """Apply find-and-replace edits, in order, to the draft of document's base version, and write the result.
 
@@ -527,7 +524,7 @@ def edit(
             text = applied
     if problems:
         return Refused(problems)
-    return write(bond, document, text, base, policy=policy, dry_run=dry_run, host_data=host_data)
+    return write(bond, document, text, base, policy=policy, dry_run=dry_run)
 
 
 def _whole_version(bond: Bond, base: str) -> VersionId | Problem:
@@ -710,10 +707,8 @@ class Tools:
         return trace(self.bond, handle, limit)
 
     def write(self, document: str, draft: str, base: str | None = None, dry_run: bool = False,
-              format: Format | None = None, host_data: Any = None) -> Outcome:
-        return write(self.bond, document, draft, base, policy=self.policy, dry_run=dry_run, format=format,
-                     host_data=host_data)
+              format: Format | None = None) -> Outcome:
+        return write(self.bond, document, draft, base, policy=self.policy, dry_run=dry_run, format=format)
 
-    def edit(self, document: str, edits: Sequence[Edit], base: str, dry_run: bool = False,
-             host_data: Any = None) -> Outcome:
-        return edit(self.bond, document, edits, base, policy=self.policy, dry_run=dry_run, host_data=host_data)
+    def edit(self, document: str, edits: Sequence[Edit], base: str, dry_run: bool = False) -> Outcome:
+        return edit(self.bond, document, edits, base, policy=self.policy, dry_run=dry_run)

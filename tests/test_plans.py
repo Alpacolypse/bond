@@ -7,7 +7,6 @@ from dataclasses import replace
 import pytest
 
 from bond import (
-    Bond,
     BondError,
     Citation,
     CitationKind,
@@ -132,29 +131,3 @@ def test_relabelling_the_head_applies_its_title(bond):
     bond.retitle("note", "B")
     bond.write_document("note", TEXT, WHOLE, format=Format.MARKDOWN, base=v, title="C")
     assert bond.document("note").title == "C"
-
-
-def test_host_data_goes_from_every_write_to_the_hosts_keep_untouched():
-    from bond.authoring import Edit, Tools
-    from conftest import Versioned
-
-    host, kept = Versioned(), []
-
-    def keep(plan: WritePlan) -> bool:
-        kept.append(plan.host_data)
-        return host.keep(plan)
-
-    bond = Bond(host, host.workspace, keep=keep)
-    plain = bond.write_document("note", TEXT, WHOLE, format=Format.MARKDOWN)
-    bond.write_document("note2", TEXT, WHOLE, format=Format.MARKDOWN, host_data={"type": "summary"})
-    bond.ingest("source", b"Some words.", format=Format.MARKDOWN, host_data="upload")
-    bond.ingest("again", b"Some words.", format=Format.MARKDOWN, host_data="filed")  # stored already: filing only
-    bond.retitle("note", "A note", host_data=1)
-    tools = Tools(bond, ALLOW_GAPS)
-    tools.write("draft", "Words.", host_data=("agent", "t1"))
-    base = tools.read("draft").base
-    tools.edit("draft", [Edit("Words.", "More words.")], base, host_data=("agent", "t2"))
-    tools.write("dry", "Words.", dry_run=True, host_data="never kept")
-    assert kept == [None, {"type": "summary"}, "upload", "filed", 1, ("agent", "t1"), ("agent", "t2")]
-    same = bond.plan_write("note", TEXT, WHOLE, format=Format.MARKDOWN, base=plain.version, host_data=["ignored"])
-    assert same.version == plain.version  # not hashed: it names the same version

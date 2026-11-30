@@ -101,7 +101,7 @@ result = bond.commit(plan)                       # stores it and files it; stale
 
 | Method | What it does |
 |---|---|
-| `plan_write(...)`, `plan_ingest(...)` | Take what `write_document` and `ingest` take, and return a `WritePlan` (`bond.plans`): the version to store (none if it is stored already), where to file it, any `warnings`, and the `host_data` the write was given for the host's `keep` (unread and unhashed by Bond). Checked against the workspace and its links as they are, or `WriteError` with every issue; nothing is stored. Those two methods are `commit` of these. |
+| `plan_write(...)`, `plan_ingest(...)` | Take what `write_document` and `ingest` take, and return a `WritePlan` (`bond.plans`): the version to store (none if it is stored already), where to file it, and any `warnings`. Checked against the workspace and its links as they are, or `WriteError` with every issue; nothing is stored. Those two methods are `commit` of these. |
 | `commit(plan)` | Hand a plan to the host's `keep`, which stores its version and files it. Refused with `stale_base` if the document moved since the plan was made, having filed nothing. Committing again is harmless. A `Bond` opened without `keep` refuses: its host keeps plans its own way ([hosts.md](hosts.md#keep)). |
 
 To check a write without doing it, plan it and don't commit: `plan_write` raises `WriteError` with every issue the write would have, filing included, and stores nothing. That is how the agent tools' `dry_run` works.
