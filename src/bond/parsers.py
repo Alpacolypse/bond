@@ -417,7 +417,7 @@ def _srg_declarations(text: str) -> list[tuple[int, int, str]] | Malformed:
     """Each declaration's [start, end) in text and what it is (e.g. "predicate emergency"), as symbolic-reasoning's
     parser finds them; or why text isn't SRG. Only what the parser checks: whether every name an expression uses is
     declared is the compiler's question, and a policy part-way through being written may not answer it yet."""
-    from symbolic_reasoning.compiler.parser import ParseError, parse_srg
+    from symbolic_reasoning.compiler import ParseError, parse_srg
 
     try:
         parsed = parse_srg(text)
