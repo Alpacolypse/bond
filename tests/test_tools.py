@@ -72,11 +72,14 @@ async def test_json_tool_calls_search_write_read_trace_and_edit(bond):
 
 
 @pytest.mark.parametrize(("name", "arguments", "reason"), [
-    ("search_text", {"phrases": "sensitive-value"}, "list_type"),
-    ("search_text", {"phrases": ["sensitive-value"], "max_results_per_phrase_per_workspace": 0}, "greater_than_equal"),
-    ("edit_document", {"edits": [{"old": "sensitive-value"}], "base_version_handle": "base"}, "missing"),
-    ("write_document", {"draft": "sensitive-value", "format": "pdf"}, "literal_error"),
-    ("write_document", {"draft": "sensitive-value", "policy": {"allow_uncovered_content": True}}, "unexpected_keyword_argument"),
+    ("search_text", {"phrases": "sensitive-value"}, "phrases: Input should be a valid list"),
+    ("search_text", {"phrases": ["sensitive-value"], "max_results_per_phrase_per_workspace": 0},
+     "max_results_per_phrase_per_workspace: Input should be greater than or equal to 1"),
+    ("edit_document", {"edits": [{"old": "sensitive-value"}], "base_version_handle": "base"}, "edits.0.new: Field required"),
+    ("write_document", {"draft": "sensitive-value", "format": "sensitive-value"},
+     "format: Input should be 'markdown', 'json', 'csv', 'tsv' or 'srg'"),
+    ("write_document", {"draft": "sensitive-value", "policy": {"allow_uncovered_content": True}},
+     "policy: Unexpected keyword argument"),
 ])
 async def test_bad_json_arguments_fail_before_accessing_a_workspace(name, arguments, reason):
     class UnusedProvider:

@@ -79,8 +79,9 @@ class ToolDefinition:
             try:
                 pending = validated(**arguments)
             except ValidationError as error:
+                # Pydantic's messages say what was expected without echoing the value given.
                 problems = "; ".join(
-                    f"{'.'.join(map(str, issue['loc']))}: {issue['type']}"
+                    f"{'.'.join(map(str, issue['loc'])) or 'arguments'}: {issue['msg']}"
                     for issue in error.errors(include_input=False, include_context=False, include_url=False)
                 )
                 raise ToolError(f"Invalid arguments: {problems}") from None
