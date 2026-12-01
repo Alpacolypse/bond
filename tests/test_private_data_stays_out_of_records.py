@@ -93,7 +93,7 @@ async def test_words_offered_as_tag_attributes_are_refused(store):
 
 
 def kept(bond: Bond, part: str) -> list[Any]:
-    """Every file Bond keeps in one part of the folder's .bond (manifests, written), as JSON."""
+    """Every file Bond keeps in one part of the folder's .bond (its manifests), as JSON."""
     return [json.loads(p.read_bytes()) for p in sorted((folder(bond).meta / part).iterdir())]
 
 
@@ -127,11 +127,10 @@ def test_every_record_value_is_a_hash_an_enum_a_number_or_a_registered_id(store)
 
 
 async def test_the_words_are_in_the_store_so_their_absence_from_records_means_something(store):
-    filing = (folder(store).meta / "names.json").read_text(encoding="utf-8") + " ".join(
-        json.dumps(v, ensure_ascii=False) for v in kept(store, "written"))
+    filing = (folder(store).meta / "names.json").read_text(encoding="utf-8")
     assert "Zelphine Quarrow" in filing and "CL-QX7731" in filing  # document names and a title are the folder's
     # And the content itself is the agent's to read, through the version.
-    [summary] = [d for d in await store.documents() if d.name == "summaries/CL-QX7731.json"]
+    [summary] = [d for d in await store.listing() if d.name == "summaries/CL-QX7731.json"]
     text = await store.text(Ref(summary.ref, VersionLocator()))
     assert text is not None and "CL-QX7731" in text
     [cited] = await store.citations(summary.ref)

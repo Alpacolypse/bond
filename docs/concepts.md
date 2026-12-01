@@ -3,7 +3,7 @@
 A host keeps bytes, manifests (a version's citations) and whatever filing it has ([Hosts](hosts.md)). Everything else, including the structure of each format, Bond computes on demand.
 
 - **Version.** One exact file together with its citations, named by the ref its host keeps it under, which never changes what it names. Immutable: the unit of evidence, and the only thing a citation can point at. Every write produces a new one.
-- **Document.** A name the host lists a version under, like a file path. Names are the host's, never provenance: Bond keeps no filing, so it never says what a name held before, and a write moves no name. One version can be listed under many names.
+- **Listing.** A name the host lists a version under, like a file path. Names are the host's, never provenance: Bond keeps no filing, so it never says what a name held before, and a write moves no name. One version can be listed under many names.
 - **Citation.** A provenance record: this part of a version (its subject span, stored as `claim`) rests on these parts of other versions (its supports), in this way (its kind); or declares a source; or declares no supporting evidence.
 - **Locator.** The address of a span inside one version, in that version's format: a character range, a JSON value, a table cell, a region of a PDF page. A locator always travels with its version as a `Ref(version, locator)`.
 - **Workspace.** A world of documents and their versions, such as one case. Writes cite versions in it, or in the workspaces it links to, where they are: a case links to a shared policy library and cites it with nothing copied. Who may open which workspace, and which links to which, are the host's access decisions.

@@ -11,7 +11,7 @@ from bond import Bond, Citation, CitationKind, Format, Ref, TextLocator, Version
 from bond.authoring import Tools, Written
 from bond.host import Blob
 from bond.manifest import Output
-from bond.models import Document, VersionId
+from bond.models import Listing, VersionId
 from conftest import Log, ingest
 
 
@@ -27,7 +27,7 @@ class Counting(Log):
         self.calls[method] += 1
         self.asked[method] += n
 
-    async def catalog(self) -> Sequence[Document]:
+    async def catalog(self) -> Sequence[Listing]:
         self._count("catalog")
         return await super().catalog()
 
@@ -45,7 +45,7 @@ class Counting(Log):
 
 
 async def sources(bond: Bond, n: int) -> list[VersionId]:
-    return [(await ingest(bond, f"source {i}", f"Fact number {i}.\n".encode(), format=Format.MARKDOWN)).version
+    return [(await ingest(bond, f"source {i}", f"Fact number {i}.\n".encode(), format=Format.MARKDOWN))
             for i in range(n)]
 
 
@@ -66,7 +66,7 @@ async def test_a_write_reads_what_it_cites_in_one_batch():
     text, citations = quoting(cited)
     host.calls.clear()
     host.asked.clear()
-    await bond.write_document("note", text, citations, format=Format.MARKDOWN)
+    await bond.write(text, citations, format=Format.MARKDOWN, name="note")
     assert host.calls["records"] == 1 and host.calls["read"] == 1 and host.calls["put"] == 1, host.calls
     assert host.asked["read"] == 20  # the twenty sources' bytes, together, and no others
     assert host.calls["catalog"] == 0  # a write never lists the workspace: Bond files nothing
@@ -78,7 +78,7 @@ async def test_a_support_walk_reads_one_batch_per_level():
     level = await sources(bond, 10)
     for depth in range(3):  # three levels of notes, each quoting the one below
         text, citations = quoting(level)
-        level = [(await bond.write_document(f"note {depth}", text, citations, format=Format.MARKDOWN)).version]
+        level = [(await bond.write(text, citations, format=Format.MARKDOWN, name=f"note {depth}"))]
     host.calls.clear()
     report = await bond.check_support(Ref(level[0], VersionLocator()))
     assert report.status.value == "supported", report
@@ -91,7 +91,7 @@ async def test_finding_a_document_reads_the_catalog_once_and_no_bytes():
     bond = host.bond()
     cited = await sources(bond, 5)
     host.calls.clear()
-    assert (await bond.document(cited[3][-12:])).ref == cited[3]
+    assert (await bond.ref(cited[3][-12:])) == cited[3]
     assert host.calls == Counter({"catalog": 1})
 
 
@@ -100,10 +100,10 @@ async def test_concurrent_operations_each_read_in_their_own_view():
     cited = await sources(host.bond(), 3)
     bond = host.bond()
     hits = await bond.search("Fact number 2")
-    assert [h.documents for h in hits] == [[cited[2][-12:]]]
+    assert [h.names for h in hits] == [[cited[2][-12:]]]
     tools = Tools(bond)
     [hit] = await tools.search("Fact number 1")
     out = await tools.write("note", f'<bond:cite kind="quote" from="{hit.handle}">Fact number 1</bond:cite>')
     assert isinstance(out, Written), out
-    one, two = await asyncio.gather(bond.documents(), bond.search("Fact number 0"))
-    assert len(one) == 4 and [h.documents for h in two] == [[cited[0][-12:]]]
+    one, two = await asyncio.gather(bond.listing(), bond.search("Fact number 0"))
+    assert len(one) == 4 and [h.names for h in two] == [[cited[0][-12:]]]

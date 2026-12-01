@@ -31,7 +31,7 @@ NOTE = 'Leak traced to the unit above; "no response" from landlord'
 
 @pytest.fixture
 async def claims(bond: Bond):
-    return (await ingest(bond, "expenses_case_001", FIXTURE)).version
+    return (await ingest(bond, "expenses_case_001", FIXTURE))
 
 
 def cell(row: int, column: int, start: int | None = None, end: int | None = None) -> CsvLocator:
@@ -83,7 +83,7 @@ async def test_malformed_csv_is_refused(bond):
 
 
 async def test_tsv_is_tab_separated(bond):
-    v = (await ingest(bond, "codes", b"code\tdescription\nR300\tCeiling repair, bathroom\n", format=Format.TSV)).version
+    v = (await ingest(bond, "codes", b"code\tdescription\nR300\tCeiling repair, bathroom\n", format=Format.TSV))
     assert await bond.text(Ref(v, cell(1, 1))) == "Ceiling repair, bathroom"
 
 
@@ -139,14 +139,18 @@ async def test_a_summary_quotes_a_cell_and_paraphrases_a_row_and_a_column(bond, 
              f'<bond:cite kind="paraphrase" from="{p}:r4">is pending review</bond:cite>.\n\n'
              f'<bond:cite kind="paraphrase" from="{p}:c8">Four expenses were logged.</bond:cite>\n')
     written(await tools.write("summary", draft))
-    trace = await bond.trace(Ref((await bond.document("summary")).ref, VersionLocator()))
+    trace = await bond.trace(Ref((await bond.ref("summary")), VersionLocator()))
     reached = {(n.version, n.locator) for n in trace.nodes}
     assert (claims, cell(2, 9)) in reached and (claims, CsvLocator(row=3)) in reached
     assert (claims, CsvLocator(column=7)) in reached
     # Each rests on the expense log, a source throughout.
     assert {e.citation.kind for e in trace.edges if e.node.version == claims} == {CitationKind.SOURCE}
     # A row isn't text, so it can't be quoted.
-    [issue] = refused(await tools.write("bad", f'<bond:cite kind="quote" from="{p}:r4">review</bond:cite>\n', dry_run=True))
+    [issue] = refused(await tools.write(
+        "bad",
+        f'<bond:cite kind="quote" from="{p}:r4">review</bond:cite>\n',
+        dry_run=True,
+    ))
     assert issue == '<bond:cite kind="quote">: quote support must address text, but its locator holds none'
 
 
@@ -154,7 +158,7 @@ async def test_a_written_table_accounts_for_every_cell(bond, claims):
     content = b"code,meaning\nR300,Ceiling repair\nR100,-\n"
     quote = Citation(CitationKind.QUOTE, cell(1, 0), [Ref(claims, cell(3, 4))])
     with pytest.raises(WriteError) as exc:
-        await bond.write_document("codes", content, [quote], format=Format.CSV)
+        await bond.write(content, [quote], format=Format.CSV, name="codes")
     gaps = [i.locator for i in exc.value.errors if i.code is E.UNCOVERED_CLAIM]
     # The header is data like any row; a cell with no word in it ("-") needs no citation.
     assert gaps == [cell(0, 0), cell(0, 1), cell(1, 1), cell(2, 0)]
@@ -162,7 +166,7 @@ async def test_a_written_table_accounts_for_every_cell(bond, claims):
     header = Citation(CitationKind.UNSOURCED, CsvLocator(row=0), [])
     codes = Citation(CitationKind.UNSOURCED, CsvLocator(column=0), [])
     part = Citation(CitationKind.QUOTE, cell(1, 1, 0, 7), [Ref(claims, cell(3, 5, 0, 7))])
-    v = (await bond.write_document("codes", content, [quote, header, codes, part], format=Format.CSV, policy=ALLOW_GAPS)).version
+    v = (await bond.write(content, [quote, header, codes, part], format=Format.CSV, policy=ALLOW_GAPS, name="codes"))
     assert [g.locator for g in (await bond.declarations(Ref(v, VersionLocator()))).undeclared] == [cell(1, 1, 8, 14)]
     # Listed in reading order: the column first (it spans every row), then row by row.
     assert [c.claim for c in await bond.citations(v)] == [CsvLocator(column=0), CsvLocator(row=0), cell(1, 0),
@@ -177,7 +181,7 @@ async def test_a_cell_rests_on_another_cell_of_the_same_table(bond):
         Citation(CitationKind.UNSOURCED, cell(1, 0), []),
         Citation(CitationKind.PARAPHRASE, cell(1, 1), [SelfRef(cell(1, 0))]),
     ]
-    v = (await bond.write_document("totals", content, citations, format=Format.CSV)).version
+    v = (await bond.write(content, citations, format=Format.CSV, name="totals"))
     [edge] = (await bond.trace(Ref(v, cell(1, 1)))).edges_at(Ref(v, cell(1, 1)))
     assert edge.citation.supports == [Ref(v, cell(1, 0))]
 

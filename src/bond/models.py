@@ -97,7 +97,7 @@ class StoredCitation:
 
 @dataclass(frozen=True)
 class Version:
-    """A version: evidence, immutable, named by its host's ref. The host lists it under a name (see Document).
+    """A version: evidence, immutable, named by its host's ref. The host lists it under a name (see Listing).
 
     Its bytes are read with Bond.text or Bond.blob, and its citations with Bond.citations.
     """
@@ -112,12 +112,12 @@ class Version:
 
 
 @dataclass(frozen=True)
-class Document:
-    """A document as its host lists it: a name for a version, and the version's ref and format.
+class Listing:
+    """A version as its host lists it: under a name, with its ref and format.
 
-    The host decides what the names are and what each one names (a file's path, an artifact's alias). Bond never
-    changes either: it keeps no filing, so writing a version never moves a name. name is how agents and code address
-    it, unique in its workspace; title, if the host has one, is how people read it.
+    The host decides the names and what each names (a file's path, an artifact's alias); Bond keeps no filing, so a
+    write never moves a name. name is how agents and code address it, unique in its workspace; title, if the host has
+    one, is how people read it.
     """
 
     name: str
@@ -229,7 +229,7 @@ class SupportReport:
 class Hit:
     ref: Ref  # the matched text itself
     workspace: str  # the name of the workspace the version is in: this one, or one it links to
-    documents: list[str]  # names its host lists the version under there
+    names: list[str]  # the names its host lists the version under there
     format: Format
     snippet: str
     context: Context  # display aids: line and headings, keys, or row and column
@@ -241,25 +241,9 @@ class Hit:
         return frozenset(c.kind for c in self.declarations.citations)
 
     def to_dict(self) -> JsonObject:
-        return {"ref": self.ref.to_dict(), "workspace": self.workspace, "documents": self.documents,
+        return {"ref": self.ref.to_dict(), "workspace": self.workspace, "names": self.names,
                 "format": self.format.value, "snippet": self.snippet, "context": self.context.to_dict(),
                 "kinds": sorted(k.value for k in self.kinds), "declarations": self.declarations.to_dict()}
-
-
-@dataclass(frozen=True)
-class WriteResult:
-    version: VersionId  # the ref the host kept the version under
-
-
-@dataclass(frozen=True)
-class TranscriptionOf:
-    """A version that transcribes another, and the names its host lists it under."""
-
-    version: VersionId
-    documents: list[str]
-
-    def to_dict(self) -> JsonObject:
-        return {"version": self.version, "documents": self.documents}
 
 
 @dataclass(frozen=True)
@@ -299,9 +283,9 @@ class UnknownVersion(BondError):
         return f"unknown version {self.args[0]!r}"
 
 
-class UnknownDocument(BondError):
+class UnknownName(BondError):
     def __str__(self) -> str:
-        return f"unknown document {self.args[0]!r}"
+        return f"nothing is listed as {self.args[0]!r}"
 
 
 class CorruptVersion(BondError):
@@ -332,7 +316,7 @@ class IssueCode(Enum):
     # Names: never Bond's own checks. A host that lists what is written under the names writers give (bond.folder)
     # raises these from put when it won't put a version where it was asked.
     INVALID_NAME = "invalid_name"  # a name the host can't list a document under
-    DOCUMENT_EXISTS = "document_exists"  # the name is taken, and the writer didn't say it replaces what is there
+    NAME_TAKEN = "name_taken"  # the name is taken, and the writer didn't say it replaces what is there
     STALE_BASE = "stale_base"  # the name has moved past the version the writer said it replaces
     # Stored data: only by verify.
     BLOB_MISSING = "blob_missing"  # a version's bytes are gone from its host

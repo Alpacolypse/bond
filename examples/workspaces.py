@@ -71,7 +71,7 @@ async def build_case(root: Path, name: str, policies: Bond) -> tuple[Bond, Versi
              f'<bond:cite kind="quote" from="{rule.handle}">{CRITERION}</bond:cite>.\n')
     written = await tools.write("determination", draft)
     assert isinstance(written, Written), written
-    version = (await case.document("determination")).ref
+    version = await case.ref("determination")
     issues = await case.verify(version)
     reached = sorted({b.workspace.name for n in (await case.trace(Ref(version, VersionLocator()))).nodes
                       if (b := await details.owner(case, n.version)) is not None})
@@ -82,7 +82,7 @@ async def build_case(root: Path, name: str, policies: Bond) -> tuple[Bond, Versi
 
 async def ask_every_case(policies: Bond, cases: dict[str, Bond]) -> dict[str, list[str]]:
     """What rests on the six-week criterion of IP-112, in every case: the same version id everywhere."""
-    [span] = await policies.search(CRITERION, documents=["policy/IP-112"])
+    [span] = await policies.search(CRITERION, names=["policy/IP-112"])
     found = {}
     for name, case in cases.items():
         found[name] = sorted({n for c in await case.cited_by(span.ref) for n in await details.names(case, c.owner_version)})
@@ -97,13 +97,13 @@ def _made(folder: Path) -> Path:
 async def build(root: Path) -> dict[str, list[str]]:
     print("policies")
     policies = await build_policies(root)
-    print(f"  {', '.join(d.name for d in await policies.documents())}")
+    print(f"  {', '.join(d.name for d in await policies.listing())}")
     cases: dict[str, Bond] = {}
     for name in CASES:
         print(name)
         cases[name], _ = await build_case(root, name, policies)
     found = await ask_every_case(policies, cases)
-    policy = (await policies.document("policy/IP-112")).ref
+    policy = await policies.ref("policy/IP-112")
     print(f"\nthe host asks every case what rests on {CRITERION!r} (IP-112, version {policy[:12]}…):")
     for name, documents in found.items():
         print(f"  {name}: {', '.join(documents)}")

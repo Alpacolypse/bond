@@ -24,7 +24,7 @@ from conftest import fixed, ingest
 
 VIEW = "<!doctype html><html><head><title>Bond</title></head><body><p>the view</p></body></html>"
 APPS = advertise(EXTENSION_ID, {"mimeTypes": [APP_MIME_TYPE]})  # what a host that renders apps declares
-APP_ONLY = {"view_api", "view_head", "view_blob", "upload_part", "add_sources"}
+APP_ONLY = {"view_api", "view_version", "view_blob", "upload_part", "add_sources"}
 GRANTING = {"view_workspaces", "grant_workspace", "new_workspace"}  # app-only too, in grant mode
 
 
@@ -97,7 +97,7 @@ async def test_a_client_that_doesnt_render_apps_neither_sees_nor_calls_the_tools
     names, refused = await serve(fixed({"case": bond}), steps, apps=False)
     assert not names & (APP_ONLY | {"show"}) and {"read", "write"} <= names  # read is the whole document there
     assert "only offered in a host that shows Bond's view" in refused
-    assert await bond.documents() == []
+    assert await bond.listing() == []
 
 
 async def test_without_the_view_the_server_is_text_only(bond):
@@ -127,7 +127,7 @@ async def test_show_names_the_document_for_the_view_and_says_whether_it_rests_on
 
 async def test_the_view_reads_the_viewers_api_and_a_versions_bytes_in_chunks(bond):
     big = ("# Notes\n\n" + "Repair request sent twice weekly. " * 8000).encode()  # several chunks
-    version = (await ingest(bond, "notes.md", big, format=Format.MARKDOWN)).version
+    version = (await ingest(bond, "notes.md", big, format=Format.MARKDOWN))
 
     async def steps(client: Client):
         overview = await call(client, "view_api", workspace="case", url="/api/overview")
@@ -139,8 +139,8 @@ async def test_the_view_reads_the_viewers_api_and_a_versions_bytes_in_chunks(bon
             chunks.append(chunk)
             offset = chunk["next"]
         refused = await error(client, "view_api", workspace="case", url=f"/api/versions/{version}/blob")
-        head = await call(client, "view_head", workspace="case", document="notes.md")
-        nameless = await error(client, "view_head", workspace="case", document="notes")  # names match exactly
+        head = await call(client, "view_version", workspace="case", document="notes.md")
+        nameless = await error(client, "view_version", workspace="case", document="notes")  # names match exactly
         assert head == {"version": version} and "no document named 'notes'" in nameless
         return overview, missing, page, chunks, refused
 
@@ -171,9 +171,9 @@ async def test_a_person_adds_sources_from_the_view(bond):
         return added, taken, updated, garbled, unread
 
     added, taken, updated, garbled, unread = await serve(fixed({"case": bond}), steps)
-    assert added == {"added": [{"document": "fax.md", "added": True}], "note": None}
+    assert added == {"added": [{"name": "fax.md", "added": True}], "note": None}
     assert "already has a document named 'fax.md'" in taken
-    assert updated["added"] == [{"document": "fax.md", "added": True}]
+    assert updated["added"] == [{"name": "fax.md", "added": True}]
     assert "didn't arrive whole" in garbled and "can't read x.docx" in unread
 
 
@@ -245,7 +245,7 @@ async def test_a_big_file_comes_in_parts_and_is_added_as_one(bond):
     offset, out_of_order, bad_name, added, gone = await serve(fixed({"case": bond}), steps)
     assert len(parts) > 2 and offset == len(big)
     assert f"next part goes at offset {len(big)}, not 0" in out_of_order and "can't name an upload" in bad_name
-    assert added["added"] == [{"document": "notes.md", "added": True}]
+    assert added["added"] == [{"name": "notes.md", "added": True}]
     assert await bond.blob((await bond.find("notes.md")).ref) == big  # the parts, in order, as one file
     assert "has no parts here" in gone  # an upload is added once
 
@@ -270,4 +270,4 @@ async def test_a_model_that_sees_the_app_only_tools_still_cant_act_as_the_person
     refusals = await serve(grants, steps, grants=grants)
     assert all("only the person using Bond's view can do this" in r for r in refusals), refusals
     assert grants.names() == ["smith"] and home.names() == ["smith"]  # granted by the view only; nothing created
-    assert await home.open("smith").documents() == []
+    assert await home.open("smith").listing() == []

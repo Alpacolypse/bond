@@ -41,28 +41,23 @@ async def policies(spaces: tuple[Bond, Bond, Bond]) -> Bond:
     """The policy, and a criteria summary that quotes it."""
     policies = spaces[0]
     await ingest(policies, "policy/IP-112", FIXTURES / "policy_ip112.md")
-    [hit] = await policies.search(CRITERION, documents=["policy/IP-112"])
+    [hit] = await policies.search(CRITERION, names=["policy/IP-112"])
     summary = f"Criterion 2: {CRITERION}"
-    await policies.write_document(
-        "criteria/IP-112",
-        summary.encode(),
-        [
+    await policies.write(summary.encode(), [
         Citation(CitationKind.UNSOURCED, TextLocator(0, 11), []),
         Citation(CitationKind.QUOTE, TextLocator(13, len(summary)), [hit.ref]),
-    ],
-        format=Format.MARKDOWN,
-    )
+    ], format=Format.MARKDOWN, name="criteria/IP-112")
     return policies
 
 
 async def criteria_summary(bond: Bond):
-    return (await bond.document("criteria/IP-112")).ref
+    return (await bond.ref("criteria/IP-112"))
 
 
 async def test_each_workspace_sees_only_its_own_documents(spaces, policies):
     _, case, other = spaces
-    assert [d.name for d in await policies.documents()] == ["criteria/IP-112", "policy/IP-112"]
-    assert await case.documents() == [] == await other.documents() and await case.search("written notice") == []
+    assert [d.name for d in await policies.listing()] == ["criteria/IP-112", "policy/IP-112"]
+    assert await case.listing() == [] == await other.listing() and await case.search("written notice") == []
     assert case.workspace.name == "case-001" and case.workspace.id != policies.workspace.id
     assert case.links() == [] and case.reachable() == []
 
@@ -70,14 +65,14 @@ async def test_each_workspace_sees_only_its_own_documents(spaces, policies):
 async def quote_the_criterion(case: Bond, summary: VersionId, name: str = "determination") -> VersionId:
     """A determination in case quoting the criterion where the criteria summary in policies has it."""
     quoted = Ref(summary, TextLocator(13, 13 + len(CRITERION)))
-    return (await case.write_document(name, CRITERION.encode(), [Citation(CitationKind.QUOTE, TextLocator(0, len(CRITERION)),
-                                                                    [quoted])], format=Format.MARKDOWN)).version
+    return (await case.write(CRITERION.encode(), [Citation(CitationKind.QUOTE, TextLocator(0, len(CRITERION)),
+                                                                    [quoted])], format=Format.MARKDOWN, name=name))
 
 
 async def test_a_case_cites_a_linked_workspace_where_it_is(spaces, policies):
     _, case, _ = spaces
     case.set_links([policies])
-    summary, policy = await criteria_summary(policies), (await policies.document("policy/IP-112")).ref
+    summary, policy = await criteria_summary(policies), (await policies.ref("policy/IP-112"))
     determination = await quote_the_criterion(case, summary)
     assert [v.id for v in await details.versions(case)] == [determination]  # nothing was copied
     trace = await case.trace(Ref(determination, VersionLocator()))
@@ -140,8 +135,13 @@ async def test_a_case_cites_the_version_it_read_though_the_linked_workspace_move
     summary = await criteria_summary(policies)
     determination = await quote_the_criterion(case, summary)
     revised = await policies.blob(summary) + b" Revised."
-    await policies.write_document("criteria/IP-112", revised, [Citation(CitationKind.SOURCE, VersionLocator(), [])],
-                                  format=Format.MARKDOWN, replaces=summary)
+    await policies.write(
+        revised,
+        [Citation(CitationKind.SOURCE, VersionLocator(), [])],
+        format=Format.MARKDOWN,
+        replaces=summary,
+        name="criteria/IP-112",
+    )
     # The policies folder keeps no old bytes: what the case cited can't be read, said so, never re-pointed.
     assert not await details.readable(case, summary)
     report = await case.check_support(Ref(determination, VersionLocator()))
@@ -165,12 +165,12 @@ async def test_an_agent_reads_searches_and_cites_what_its_workspace_links_to(spa
     draft = f'<bond:cite kind="quote" from="{hit.handle}">at least 6 weeks of written notice</bond:cite>\n'
     done = written(await tools.write("note", draft))
     assert done.support is SupportStatus.SUPPORTED
-    assert [d.name for d in await case.documents()] == ["note"] and len(await policies.documents()) == 2  # writes stay here
+    assert [d.name for d in await case.listing()] == ["note"] and len(await policies.listing()) == 2  # writes stay here
     with pytest.raises(ToolError, match="doesn't link to 'case-002'.*'policies'"):
         await tools.documents(workspace="case-002")
     with pytest.raises(ToolError, match="no document is named 'nothing'"):
         await tools.read("nothing", workspace="policies")
-    assert await other.documents() == []
+    assert await other.listing() == []
 
 
 async def test_trace_stops_at_an_unreachable_version_and_says_so(spaces, policies):
@@ -196,17 +196,12 @@ async def test_trace_stops_at_an_unreachable_version_and_says_so(spaces, policie
 async def test_a_host_asks_every_case_what_rests_on_one_span_of_a_policy(spaces, policies):
     """Cross-workspace queries need no mapping: a version's id is the same wherever it is read from."""
     _, case, other = spaces
-    [hit] = await policies.search(CRITERION, documents=["policy/IP-112"])
+    [hit] = await policies.search(CRITERION, names=["policy/IP-112"])
     for bond, text in [(case, "Six weeks of written notice are documented."), (other, "Notice was given six weeks ago.")]:
         bond.set_links([policies])
-        await bond.write_document(
-            "determination",
-            text.encode(),
-            [
+        await bond.write(text.encode(), [
             Citation(CitationKind.PARAPHRASE, TextLocator(0, len(text)), [hit.ref]),
-        ],
-            format=Format.MARKDOWN,
-        )
+        ], format=Format.MARKDOWN, name="determination")
     citing = {bond.workspace.name: [c.owner_version for c in await bond.cited_by(hit.ref)] for bond in (case, other)}
     assert {name: len(found) for name, found in citing.items()} == {"case-001": 1, "case-002": 1}
     # The policies workspace sees its own summary resting on the span, and never the cases that do.

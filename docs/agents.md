@@ -66,7 +66,7 @@ A quote's text must match its support, so the full stop sits outside the tag: pu
 
 ## Rules the layer keeps
 
-- **The core still enforces everything.** The tools compile tags into citations and write through `write_document`; tags are never stored. `AGENT_POLICY` requires every word covered and allows only `quote`, `paraphrase` and `unsourced`, so an agent can't mark its own text `source`, nor declare a linked workspace's text one.
+- **The core still enforces everything.** The tools compile tags into citations and write through `Bond.check` and `Bond.put`; tags are never stored. `AGENT_POLICY` requires every word covered and allows only `quote`, `paraphrase` and `unsourced`, so an agent can't mark its own text `source`, nor declare a linked workspace's text one.
 - **Edits carry citations forward.** An agent edits the text a read with citations gave it, so untouched sentences keep their tags. Editing plain text instead fails to match (the tags are missing) and is refused, saying to read with citations. An edit's `old` must occur exactly once (or set `replace_all`); a batch of edits is written all or nothing.
 - **The layer stores nothing and decides nothing.** It is a translator built only on the core, so every write must meet the core's structural checks and selected policy. This does not guarantee correct evidence selection or semantic support. Nothing in it is specific to agents beyond the default policy: a human editor can use the same form.
 - **Rendering and compiling are inverses.** Compiling what a read with citations rendered gives back the same bytes and citations, so the same version id. Tag ids (`#c1`, `#c2`) are names within one draft and never stored; the rendering places anchors (`a1`, `a2`, …) wherever a stored citation rests on a span no citation claims.
@@ -138,7 +138,7 @@ Given the built view (the one packaged in `bond/static/app`), the server is also
 The view fetches what it shows through app-only tools, so tool results stay small:
 
 - `view_api(workspace, url)` answers any GET of the [viewer's API](../ui/API.md) with the same handlers as `bond view`.
-- `view_head(workspace, document)` names a document's current version.
+- `view_version(workspace, document)` names the version a document lists.
 - `view_blob(workspace, version, offset)` returns a version's bytes in chunks.
 
 A person's acts are app-only too: `add_sources`, naming files first sent in parts with `upload_part`, and in grant mode `view_workspaces`, `grant_workspace(name, granted)` and `new_workspace`.

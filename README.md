@@ -60,10 +60,10 @@ async def main() -> None:                                    # Bond is async: a 
 
     note = "Policy requires at least 6 weeks of written notice."
     cited = [Citation(CitationKind.PARAPHRASE, TextLocator(0, len(note)), [hit.ref])]
-    result = await bond.write_document("note.md", note, cited)
+    version = await bond.write(note, cited, name="note.md")    # the ref the folder keeps it under
 
-    (await bond.check_support(Ref(result.version, VersionLocator()))).status  # SupportStatus.SUPPORTED
-    await bond.write_document("other.md", "An uncited claim.", [])  # WriteError: no citation covers 'An uncited claim.'
+    (await bond.check_support(Ref(version, VersionLocator()))).status  # SupportStatus.SUPPORTED
+    await bond.write("An uncited claim.", [], name="other.md")  # WriteError: no citation covers 'An uncited claim.'
 
 
 asyncio.run(main())
@@ -95,7 +95,7 @@ Bond checks structure, not meaning. It validates that every reference points at 
 ## Concepts
 
 - **Version**: one exact file plus its citations, immutable, named by the ref its host keeps it under. The only thing a citation can point at.
-- **Document**: a name the host lists a version under, like a file path. What a name holds is the host's: Bond keeps no filing.
+- **Listing**: a name the host lists a version under, like a file path. What a name holds is the host's: Bond keeps no filing.
 - **Citation**: this span of a version rests on these spans of other versions, in this way (`quote`, `paraphrase`, `transcription`, …); or it declares a `source`; or it declares itself `unsourced`.
 - **Locator**: the address of a span in its version's format: a character range, a JSON value, a table cell, or a region of a PDF page.
 - **Workspace**: a world of documents, such as one case. Writes cite what is in it, or in the workspaces it links to (a shared policy library, say), where they are.

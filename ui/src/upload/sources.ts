@@ -2,7 +2,7 @@
 // only reads: people add sources there with `bond add`.
 
 /** What adding sources answers: each file's document, and whether it was new (false: already held). */
-export type AddResult = { added: { document: string; added: boolean }[]; note: string | null };
+export type AddResult = { added: { name: string; added: boolean }[]; note: string | null };
 
 /** Adds `files` to a workspace; `update` adds a file whose name is taken as a new version of that document. */
 export type AddSources = (files: File[], update: boolean) => Promise<AddResult>;
@@ -14,8 +14,8 @@ export function isNameTaken(message: string): boolean {
 
 /** One line on what an add did. */
 export function describeAdded({ added }: AddResult): string {
-  const fresh = added.filter((a) => a.added).map((a) => a.document);
-  const held = added.filter((a) => !a.added).map((a) => a.document);
+  const fresh = added.filter((a) => a.added).map((a) => a.name);
+  const held = added.filter((a) => !a.added).map((a) => a.name);
   const parts = [];
   if (fresh.length) parts.push(`Added ${fresh.join(", ")}`);
   if (held.length) parts.push(`already held: ${held.join(", ")}`);

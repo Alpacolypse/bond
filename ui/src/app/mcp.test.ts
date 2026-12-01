@@ -128,12 +128,12 @@ describe("mcpBackend", () => {
 describe("mcpAddSources", () => {
   it("sends each file up as an upload, small ones in one part, then adds them with the update flag", async () => {
     const { host, calls } = fakeHost((c) =>
-      c.name === "upload_part" ? ok({ upload: c.arguments?.upload, size: 0 }) : ok({ added: [{ document: "fax", added: true }], note: null }),
+      c.name === "upload_part" ? ok({ upload: c.arguments?.upload, size: 0 }) : ok({ added: [{ name: "fax", added: true }], note: null }),
     );
     const files = [new File([bytes("hello")], "fax.pdf"), new File([bytes("{}")], "notes.json")];
     let n = 0;
     const result = await mcpAddSources(host, "smith", () => `u-test000${++n}`)(files, true);
-    expect(result).toEqual({ added: [{ document: "fax", added: true }], note: null });
+    expect(result).toEqual({ added: [{ name: "fax", added: true }], note: null });
     expect(calls).toEqual([
       { name: "upload_part", arguments: { upload: "u-test0001", offset: 0, data: "aGVsbG8=", person: "" } },
       { name: "upload_part", arguments: { upload: "u-test0002", offset: 0, data: "e30=", person: "" } },

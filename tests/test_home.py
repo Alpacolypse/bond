@@ -10,7 +10,7 @@ import pytest
 from bond import BondError
 from bond.cli import main, mcp_workspaces, parse
 from bond.local import DECISIONS, ENV, Home, default_home
-from conftest import FIXTURES
+from conftest import FIXTURES, listed
 
 
 @pytest.fixture
@@ -52,7 +52,7 @@ async def test_a_workspace_is_a_folder_named_in_the_home(home, tmp_path):
     mine = tmp_path / "My cases" / "Jones"
     assert home.create("jones", mine) == mine.resolve()  # a folder the person already keeps their files in
     (mine / "intake.md").write_text("Ceiling leak.\n")
-    assert [d.name for d in await home.open("jones").documents()] == ["intake.md"]
+    assert [d.name for d in await home.open("jones").listing()] == ["intake.md"]
     for bad in ("", "   "):
         with pytest.raises(BondError, match="blank"):
             home.create(bad)
@@ -77,10 +77,10 @@ async def test_add_copies_files_in_as_sources_named_after_them_with_where_they_c
     assert "added" in capsys.readouterr().out
     given["fax.md"].write_text("Changed after it was added.", encoding="utf-8")  # the copy in Bond stays as added
     bond = home.open("smith")
-    assert [d.name for d in await bond.documents()] == ["fax.md", "notes.md"]
+    assert [d.name for d in await bond.listing()] == ["fax.md", "notes.md"]
     fax = await bond.find("fax.md")
     assert fax is not None and await bond.blob(fax.ref) == b"# Fax\n\nCeiling leak for six weeks.\n"
-    assert str(given["fax.md"].parent) not in str(await bond.document("fax.md"))  # where it was on disk isn't kept
+    assert str(given["fax.md"].parent) not in str(await listed(bond, "fax.md"))  # where it was on disk isn't kept
 
 
 async def test_add_refuses_a_taken_name_unless_told_how_to_treat_it(home, tmp_path, capsys):
@@ -95,8 +95,8 @@ async def test_add_refuses_a_taken_name_unless_told_how_to_treat_it(home, tmp_pa
     assert run(home, "add", "smith", str(first), "--update") == 0  # the same bytes again: nothing new
     assert "nothing added" in capsys.readouterr().out
     bond = home.open("smith")
-    assert [d.name for d in await bond.documents()] == ["fax-2.md", "fax.md"]
-    assert await bond.blob((await bond.document("fax.md")).ref) == b"Second fax.\n"
+    assert [d.name for d in await bond.listing()] == ["fax-2.md", "fax.md"]
+    assert await bond.blob(await bond.ref("fax.md")) == b"Second fax.\n"
 
 
 async def test_add_checks_every_file_before_adding_any(home, tmp_path, capsys):
@@ -109,7 +109,7 @@ async def test_add_checks_every_file_before_adding_any(home, tmp_path, capsys):
     assert run(home, "add", "smith", str(given["fax.md"]), str(given["fax.md"]), "--as", "x.md") == 1
     assert "--as names one file" in capsys.readouterr().err
     bond = home.open("smith")
-    assert await bond.documents() == []
+    assert await bond.listing() == []
 
 
 def test_add_needs_a_workspace_that_exists(home, tmp_path, capsys):
@@ -166,7 +166,7 @@ async def test_mcp_serves_workspaces_by_name_with_what_they_link_to(home, tmp_pa
     assert served.names() == ["smith", "jones"]
     [criteria] = served.open("smith").links()
     assert criteria.workspace.name == "criteria" and served.open("jones").links() == []
-    assert [d.name for d in await criteria.documents()] == ["mp112.md"]
+    assert [d.name for d in await criteria.listing()] == ["mp112.md"]
     run(home, "link", "jones", "--to", "criteria")  # a link made while serving counts from the next call
     assert [b.workspace.name for b in served.open("jones").links()] == ["criteria"]
 
@@ -227,5 +227,5 @@ async def test_bond_transcribe_reads_a_pdfs_text_layer_or_writes_a_producers_out
     assert run(home, "transcribe", "smith", "fax_case_001.pdf.pypdf") == 1
     assert "which has text of its own" in capsys.readouterr().err
     smith = home.open("smith")
-    assert [d.name for d in await smith.documents()] == [
+    assert [d.name for d in await smith.listing()] == [
         "fax_case_001.pdf", "fax_case_001.pdf.pypdf", "fax_case_001.pdf.reducto"]

@@ -4,7 +4,7 @@ Bond is an engine: it checks writes, searches, traces and verifies. It isn't the
 document platform, a case system, an object store, a folder: bond.folder) holds the versions and decides who may
 read them, and gives Bond a Corpus over one workspace:
 
-- catalog: what the caller may list and search, each a Document (a name, the version's ref and its format);
+- catalog: what the caller may list and search, each a Listing (a name, the version's ref and its format);
 - read: bytes by ref, for refs the caller may read;
 - records: the manifest kept beside each version Bond wrote;
 - put: keep a version Bond checked (its bytes and manifest), and say its ref.
@@ -29,8 +29,8 @@ from .models import (
     CitationCounts,
     CitationEdge,
     CitationKind,
-    Document,
     Format,
+    Listing,
     StoredCitation,
     Version,
     VersionId,
@@ -50,7 +50,7 @@ class Corpus(Protocol):
     takes a batch and answers for the refs it has, leaving the rest out, so a host answers each with one query. What
     the host leaves out can't be found or cited: that is its access control."""
 
-    async def catalog(self) -> Sequence[Document]:
+    async def catalog(self) -> Sequence[Listing]:
         """What the caller may list and search: each a name, the ref of the version it names, and its format. Bond
         reads it to list or search the workspace, and to name where a version is listed; it reads bytes only of the
         versions it needs."""
@@ -69,7 +69,7 @@ class Corpus(Protocol):
         """Keep a version Bond checked: its bytes (output.data), and its manifest (output.manifest), which records
         gives back. Returns the ref it is kept under; from then on read and records answer for that ref. Putting the
         same output again is harmless, and may return the same ref. A host that lists what is written under writers'
-        names may refuse with WriteError (bond.models: invalid_name, document_exists, stale_base)."""
+        names may refuse with WriteError (bond.models: invalid_name, name_taken, stale_base)."""
         ...
 
 
@@ -116,18 +116,18 @@ class Reads:
 
     # --- the catalog ---
 
-    async def documents(self) -> list[Document]:
+    async def listing(self) -> list[Listing]:
         memo = self._memo()
         if memo.catalog is None:
             memo.catalog = list(await self.corpus.catalog())
         return memo.catalog
 
-    async def document(self, name: str) -> Document | None:
-        return next((d for d in await self.documents() if d.name == name), None)
+    async def find(self, name: str) -> Listing | None:
+        return next((d for d in await self.listing() if d.name == name), None)
 
     async def names(self, version: VersionId) -> list[str]:
         """The names the host lists a version under."""
-        return [d.name for d in await self.documents() if d.ref == version]
+        return [d.name for d in await self.listing() if d.ref == version]
 
     # --- versions ---
 
@@ -174,14 +174,14 @@ class Reads:
         found = memo.blobs[version]
         return None if found is None else found.data
 
-    # --- across the workspace: every document listed ---
+    # --- across the workspace: everything listed ---
 
     async def versions(self) -> list[Version]:
         return [r.version for r in await self._records(self._memo())]
 
     async def _records(self, memo: _Memo) -> list[Record]:
         if memo.records is None:
-            listed = list(dict.fromkeys(d.ref for d in await self.documents()))
+            listed = list(dict.fromkeys(d.ref for d in await self.listing()))
             await self._prefetch(memo, listed, False)
             memo.records = [r for v in listed if (r := await self._record(memo, v)) is not None]
         return memo.records
@@ -235,7 +235,7 @@ _VIEWS: ContextVar[dict[Reads, _Memo] | None] = ContextVar("bond_views", default
 class _Memo:
     """What one view has read from the host, and the records it parsed: None for what the host doesn't have."""
 
-    catalog: list[Document] | None = None
+    catalog: list[Listing] | None = None
     manifests: dict[VersionId, bytes | None] = field(default_factory=dict)
     blobs: dict[VersionId, Blob | None] = field(default_factory=dict)
     parsed: dict[VersionId, Record | None] = field(default_factory=dict)

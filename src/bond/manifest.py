@@ -50,14 +50,9 @@ class Output:
 
     data: bytes
     format: Format
-    citations: tuple[Citation, ...]  # as written: supports inside the version are SelfRefs
     manifest: bytes  # what the host keeps beside the bytes, and gives back from Corpus.records
     name: str | None = None  # what the writer would call it
     replaces: VersionId | None = None  # the version the writer started from, if it changes one
-
-    @property
-    def content_hash(self) -> str:
-        return hash_bytes(self.data)
 
     @property
     def digest(self) -> str:

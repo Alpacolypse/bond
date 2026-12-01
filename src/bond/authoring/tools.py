@@ -4,7 +4,7 @@ what is in the workspace and in the workspaces it links to.
 Each tool is a plain function of a workspace and its arguments; nothing is remembered between calls.
 Handles name their spans outright (see handles.py), and the base a write or edit starts from is passed
 in explicitly: read returns it, and a successful write returns the next one. The tools translate; the
-core enforces: every write goes through write_document under the policy given. Where a write goes is the host's:
+core enforces: every write goes through Bond.check under the policy given. Where a write goes is the host's:
 the tools pass on the document's name and the base, and the host lists the version as it does (a folder writes the
 file of that name, and refuses one that changed since the base).
 
@@ -225,9 +225,9 @@ async def search(
     found: list[SearchHit] = []
     for phrase in phrases:
         for where in searched:
-            hits = await where.search(phrase, documents=None if document is None else [document], within=scope,
-                                limit=limit)
-            found += [await _hit(bond, phrase, hit.ref, hit.workspace, hit.documents) for hit in hits]
+            hits = await where.search(phrase, names=None if document is None else [document], within=scope,
+                                      limit=limit)
+            found += [await _hit(bond, phrase, hit.ref, hit.workspace, hit.names) for hit in hits]
     return found
 
 
@@ -295,7 +295,7 @@ async def _context(bond: Bond, ref: Ref, pad: int = 40) -> str:
 
 async def documents(bond: Bond) -> list[Listing]:
     """Every document the workspace's host lists, in its order, with its format."""
-    return [Listing(d.name, d.format) for d in await bond.documents()]
+    return [Listing(d.name, d.format) for d in await bond.listing()]
 
 
 # --- trace ----------------------------------------------------------------------
@@ -357,7 +357,7 @@ async def read(bond: Bond, document: str, citations: bool = False) -> Reading:
                         "workspace keeps its files. Ask the person about it, or write the whole document again with "
                         f"base={await _handle(bond, Ref(version.id, VersionLocator()))!r}")
     if not spec(version.format).has_text:
-        transcribing = sorted({d for t in await bond.transcriptions_of(version.id) for d in t.documents})
+        transcribing = sorted({n for t in await bond.transcriptions_of(version.id) for n in await details.names(bond, t)})
         if transcribing:
             where = f"; documents that transcribe it: {', '.join(map(repr, transcribing))}"
         else:
@@ -447,17 +447,14 @@ async def write(
     if isinstance(citations, Refused):
         return citations
     try:
-        plan = await bond.plan_write(document, compiled.content, citations, format=fmt, replaces=base_version,
-                                     policy=policy)
-    except WriteError as e:  # every issue the write would be refused for
+        output = await bond.check(compiled.content, citations, format=fmt, policy=policy, name=document,
+                                  replaces=base_version)
+        if dry_run:
+            return Checked()
+        version = await bond.put(output)
+    except WriteError as e:  # every issue the write would be refused for, or the host's refusal of where it goes
         return Refused(_explain(e.errors, compiled, codec, document))
-    if dry_run:
-        return Checked()
-    try:
-        result = await bond.commit(plan)
-    except WriteError as e:  # the host won't put it there: the name is taken, or moved past the base
-        return Refused(_explain(e.errors, compiled, codec, document))
-    whole = Ref(result.version, VersionLocator())
+    whole = Ref(version, VersionLocator())
     return Written(await _handle(bond, whole), (await bond.check_support(whole, limit=SUPPORT_LIMIT)).status)
 
 
@@ -544,7 +541,7 @@ def _explain(issues: Sequence[Issue], draft: Compiled, codec: Codec, document: s
 def _explain_one(issue: Issue, draft: Compiled, codec: Codec, document: str) -> str:
     if issue.code is IssueCode.STALE_BASE:
         return f"{document!r} changed since the base you started from; read it again (with citations) and redo your change"
-    if issue.code is IssueCode.DOCUMENT_EXISTS:
+    if issue.code is IssueCode.NAME_TAKEN:
         return (f"{document!r} already exists; pass the base read() returned for it, so your change is based on it, "
                 "or choose a new name")
     if issue.code is IssueCode.UNCOVERED_CLAIM:

@@ -15,8 +15,8 @@ describe("describeAdded", () => {
     expect(
       describeAdded({
         added: [
-          { document: "fax", added: true },
-          { document: "policy", added: false },
+          { name: "fax", added: true },
+          { name: "policy", added: false },
         ],
         note: null,
       }),

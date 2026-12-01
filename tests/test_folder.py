@@ -30,7 +30,7 @@ from bond.ids import hash_bytes, ref_digest
 from bond.importers import reducto
 from bond.manifest import from_manifest
 from bond.models import IssueCode, SupportStatus
-from conftest import FIXTURES, ingest, local, refused, written
+from conftest import FIXTURES, ingest, listed, local, refused, written
 
 POLICY = (FIXTURES / "policy_ip112.md").read_bytes()
 FAX = (FIXTURES / "fax_case_001.pdf").read_bytes()
@@ -43,9 +43,9 @@ async def scenario(bond: Bond, policy_name: str = "policy", fax_name: str = "fax
     """Ingest a policy and a fax, record the fax's transcription, then write, refuse, edit and race as an agent."""
     tools = Tools(bond)
     await ingest(bond, policy_name, POLICY)
-    pdf = (await ingest(bond, fax_name, FAX, format=Format.PDF)).version
-    await bond.write_document(f"{fax_name}.reducto", PARSE, reducto.citations(PARSE, pdf), format=Format.JSON)
-    policy, fax = (await bond.document(policy_name)).ref, (await bond.document(fax_name)).ref
+    pdf = (await ingest(bond, fax_name, FAX, format=Format.PDF))
+    await bond.write(PARSE, reducto.citations(PARSE, pdf), format=Format.JSON, name=f"{fax_name}.reducto")
+    policy, fax = (await bond.ref(policy_name)), (await bond.ref(fax_name))
 
     hits = await tools.search("written notice to the landlord", document=policy_name)
     draft = (f'# <bond:cite kind="unsourced">Summary</bond:cite>\n\n'
@@ -53,7 +53,7 @@ async def scenario(bond: Bond, policy_name: str = "policy", fax_name: str = "fax
     first = written(await tools.write("summary.md", draft))
     second = written(await tools.edit("summary.md", [Edit("Summary", "Notice")], first.base))
     # The head: a folder keeps no earlier version's bytes, so what Bond reads of the first is gone with them.
-    whole = Ref((await bond.document("summary.md")).ref, VersionLocator())
+    whole = Ref((await bond.ref("summary.md")), VersionLocator())
     race = refused(await tools.write("summary.md", draft.replace("Summary", "Overview"), first.base))
     uncited = refused(await tools.write("other.md", "Words nobody cited.\n"))
 
@@ -64,11 +64,11 @@ async def scenario(bond: Bond, policy_name: str = "policy", fax_name: str = "fax
         "second": (second.base, second.support),
         "race": race,
         "uncited": uncited,
-        "documents": [(d.name, d.ref) for d in await bond.documents()],
+        "documents": [(d.name, d.ref) for d in await bond.listing()],
         "support": (await bond.check_support(whole)).status,
         "trace": (sorted(map(repr, trace.nodes)), len(trace.edges), trace.complete),
-        "verify": await bond.verify((await bond.document("summary.md")).ref),
-        "transcriptions": [(t.version, t.documents) for t in await bond.transcriptions_of(fax)],
+        "verify": await bond.verify(await bond.ref("summary.md")),
+        "transcriptions": await bond.transcriptions_of(fax),
         "cited_by": sorted(c.id for c in await bond.cited_by(Ref(policy, VersionLocator()))),
         "counts": await details.citation_counts(bond),
         "edges": sorted(map(repr, await details.citation_edges(bond))),
@@ -104,7 +104,7 @@ async def test_an_agent_works_end_to_end_in_a_folder(tmp_path: Path):
 
 async def test_everything_bond_knows_is_in_the_folder(tmp_path: Path):
     bond = with_policy(tmp_path)
-    summary = (await bond.document(await cite_policy(bond))).ref
+    summary = (await listed(bond, await cite_policy(bond))).ref
     again = Folder(tmp_path).bond()  # a fresh engine: no state but the folder's
     assert again.workspace == bond.workspace
     assert await again.verify(summary) == []
@@ -115,21 +115,21 @@ async def test_everything_bond_knows_is_in_the_folder(tmp_path: Path):
 
 async def test_a_source_needs_nothing_from_bond_until_it_is_cited(tmp_path: Path):
     bond = with_policy(tmp_path)
-    assert (await bond.document("policies/ip112.md")).ref
+    assert (await bond.ref("policies/ip112.md"))
     assert list((tmp_path / ".bond" / "manifests").iterdir()) == []
     await cite_policy(bond)
-    policy = (await bond.document("policies/ip112.md")).ref
+    policy = (await bond.ref("policies/ip112.md"))
     assert policy == hash_bytes(POLICY)  # a source is its sha256: Bond needs no manifest for it
     [kept] = list((tmp_path / ".bond" / "manifests").iterdir())  # the summary's alone
-    assert kept.stem == (await bond.document("notes/summary.md")).ref
-    noted = [json.loads(p.read_text())["name"] for p in (tmp_path / ".bond" / "written").iterdir()]
-    assert noted == ["notes/summary.md"]  # what Bond wrote, and nothing of the source it cites
+    assert kept.stem == (await bond.ref("notes/summary.md"))
+    noted = json.loads((tmp_path / ".bond" / "names.json").read_text())
+    assert list(noted) == ["notes/summary.md"]  # what Bond wrote, and nothing of the source it cites
 
 
 async def test_a_source_changed_or_removed_after_it_was_cited_is_reported_never_trusted(tmp_path: Path):
     bond = with_policy(tmp_path)
-    summary = (await bond.document(await cite_policy(bond))).ref
-    policy = (await bond.document("policies/ip112.md")).ref
+    summary = (await listed(bond, await cite_policy(bond))).ref
+    policy = (await bond.ref("policies/ip112.md"))
     source = tmp_path / "policies" / "ip112.md"
     source.write_bytes(POLICY.replace(b"6 weeks", b"8 weeks"))
     fresh = Folder(tmp_path).bond()  # Bond keeps no copy: the version the summary cites is gone with the edit
@@ -142,12 +142,12 @@ async def test_a_source_changed_or_removed_after_it_was_cited_is_reported_never_
 async def test_an_output_never_passes_for_a_source(tmp_path: Path):
     bond = with_policy(tmp_path)
     name = await cite_policy(bond)
-    summary = (await bond.document(name)).ref
+    summary = (await bond.ref(name))
     (tmp_path / name).write_text("Edited by hand: no citations at all.\n")
     folder = Folder(tmp_path)
     assert folder.drift() == [name]
     again = folder.bond()
-    assert (await again.document(name)).ref == summary  # still the version Bond wrote, never the edit as a source
+    assert (await again.ref(name)) == summary  # still the version Bond wrote, never the edit as a source
     assert {(i.code, i.version) for i in await again.verify(summary)} == {(IssueCode.BLOB_MISSING, summary)}
     assert await again.search("written notice") and not await again.search("Edited by hand")  # one edit breaks no search
     with pytest.raises(ToolError) as refused:
@@ -162,7 +162,7 @@ async def test_the_next_write_puts_an_output_back_in_its_file(tmp_path: Path):
     name = await cite_policy(bond)
     (tmp_path / name).write_text("Edited by hand.\n")
     tools = Tools(bond)
-    base = ref_digest((await bond.document(name)).ref)[:12]
+    base = ref_digest(await bond.ref(name))[:12]
     [hit] = await tools.search(QUOTE, document="policies/ip112.md")
     written(await tools.write(name, f'<bond:cite kind="quote" from="{hit.handle}">{hit.text}</bond:cite>.\n', base))
     assert Folder(tmp_path).drift() == []
@@ -186,22 +186,22 @@ async def test_only_files_of_known_formats_are_documents(tmp_path: Path):
     (tmp_path / "scan.tiff").write_bytes(b"II*\x00")
     (tmp_path / ".git").mkdir()
     (tmp_path / ".git" / "notes.md").write_text("Not a document.\n")
-    assert [d.name for d in await bond.documents()] == ["policies/ip112.md"]
+    assert [d.name for d in await bond.listing()] == ["policies/ip112.md"]
 
 
 async def test_two_writers_from_one_base_cant_both_win(tmp_path: Path):
     bond = with_policy(tmp_path)
     name = await cite_policy(bond)
-    base = (await bond.document(name)).ref
+    base = (await bond.ref(name))
     other = Folder(tmp_path).bond()  # another process on the same folder
     unsourced = [Citation(CitationKind.UNSOURCED, TextLocator(0, 9), [])]
-    one = await bond.plan_write(name, "Draft one", unsourced, replaces=base)
-    two = await other.plan_write(name, "Draft two", unsourced, replaces=base)  # both planned from the same head
-    kept = await bond.commit(one)
+    one = await bond.check("Draft one", unsourced, replaces=base, name=name)
+    two = await other.check("Draft two", unsourced, replaces=base, name=name)  # both planned from the same head
+    kept = await bond.put(one)
     with pytest.raises(WriteError) as refusal:
-        await other.commit(two)
+        await other.put(two)
     assert refusal.value.codes == [IssueCode.STALE_BASE]
-    assert (await bond.document(name)).ref == kept.version and (tmp_path / name).read_text() == "Draft one"
+    assert (await bond.ref(name)) == kept and (tmp_path / name).read_text() == "Draft one"
 
 
 async def test_a_source_a_person_edits_after_it_was_cited_leaves_what_cites_it_unverifiable(tmp_path: Path):
@@ -210,23 +210,23 @@ async def test_a_source_a_person_edits_after_it_was_cited_leaves_what_cites_it_u
     [old] = await tools.search(QUOTE, document="policies/ip112.md")
     draft = f'<bond:cite kind="quote" from="{old.handle}">{old.text}</bond:cite>\n'
     written(await tools.write("first.md", draft))
-    first = (await bond.document("first.md")).ref
-    cited = (await bond.document("policies/ip112.md")).ref
+    first = (await bond.ref("first.md"))
+    cited = (await bond.ref("policies/ip112.md"))
     (tmp_path / "policies" / "ip112.md").write_bytes(POLICY + b"\nRevised.\n")
     # The folder keeps no old bytes: the version first.md cites is gone, said so, never quietly trusted.
-    assert (await bond.document("policies/ip112.md")).ref != cited
+    assert (await bond.ref("policies/ip112.md")) != cited
     assert [(i.code, i.version) for i in await bond.verify(first)] == [(IssueCode.UNREACHABLE, cited)]
 
 
 async def test_a_manifest_depends_on_its_version_alone(tmp_path: Path):
     bond = with_policy(tmp_path)
-    plan = await bond.plan_write("note.md", "A note.", [Citation(CitationKind.UNSOURCED, TextLocator(0, 7), [])])
-    again = await bond.plan_write("note.md", "A note.", [Citation(CitationKind.UNSOURCED, TextLocator(0, 7), [])])
-    assert plan.output.manifest == again.output.manifest  # keeping one version twice gives the same bytes
-    stored = json.loads(plan.output.manifest)
+    output = await bond.check("A note.", [Citation(CitationKind.UNSOURCED, TextLocator(0, 7), [])], name="note.md")
+    again = await bond.check("A note.", [Citation(CitationKind.UNSOURCED, TextLocator(0, 7), [])], name="note.md")
+    assert output.manifest == again.manifest  # keeping one version twice gives the same bytes
+    stored = json.loads(output.manifest)
     assert stored["bond_manifest"] == 3 and "created_at" not in stored and "id" not in stored
     with pytest.raises(BondError, match="format 3"):
-        from_manifest(plan.output.manifest.replace(b'"bond_manifest":3', b'"bond_manifest":4'), VersionId(plan.output.digest))
+        from_manifest(output.manifest.replace(b'"bond_manifest":3', b'"bond_manifest":4'), VersionId(output.digest))
 
 
 async def test_an_agent_recovers_a_document_a_person_edited_by_writing_it_again(tmp_path: Path):
@@ -237,7 +237,7 @@ async def test_an_agent_recovers_a_document_a_person_edited_by_writing_it_again(
     with pytest.raises(ToolError) as told:
         await tools.read(name, citations=True)
     base = str(told.value).rsplit("base=", 1)[1].strip("'")  # read names the base to write from
-    assert base == ref_digest((await bond.document(name)).ref)[:12]
+    assert base == ref_digest(await bond.ref(name))[:12]
     [issue] = refused(await tools.edit(name, [Edit("hand", "Bond")], base))
     assert "can't be edited" in issue and f"base={base!r}" in issue
     [hit] = await tools.search(QUOTE, document="policies/ip112.md")

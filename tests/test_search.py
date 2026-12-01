@@ -35,7 +35,7 @@ async def test_hit_details(bond, case):
     [hit] = [h for h in await bond.search("Habitability defect, water intrusion") if h.kinds == {CitationKind.TRANSCRIPTION}]
     assert hit.ref.version == case["fax"]
     assert hit.ref == await details.locate_pointer(bond, case["fax"], "/result/chunks/1/blocks/6/content", (12, 48))
-    assert hit.documents == ["fax_case_001.reducto"]
+    assert hit.names == ["fax_case_001.reducto"]
     assert hit.context == KeysContext(("result", "chunks", "1", "blocks", "6"))
     assert hit.kinds == {CitationKind.TRANSCRIPTION}
 
@@ -82,18 +82,12 @@ async def test_uncited_text_is_found_and_marked(bond, case):
     content = f"# Draft heading\n\n{first}\n\nLandlord ignored every notice.\n"
     start = content.index(first)
     [support] = [h.ref for h in await bond.search(first) if h.kinds == {CitationKind.TRANSCRIPTION}]
-    result = await bond.write_document(
-        "draft",
-        content.encode(),
-        [
+    result = await bond.write(content.encode(), [
         Citation(CitationKind.QUOTE, TextLocator(start, start + len(first)), [support]),
-    ],
-        format=Format.MARKDOWN,
-        policy=ALLOW_GAPS,
-    )
-    [gap] = await bond.search("ignored every notice", within=Ref(result.version, VersionLocator()))
+    ], format=Format.MARKDOWN, policy=ALLOW_GAPS, name="draft")
+    [gap] = await bond.search("ignored every notice", within=Ref(result, VersionLocator()))
     assert gap.kinds == frozenset()
-    [heading] = await bond.search("Draft heading", within=Ref(result.version, VersionLocator()))
+    [heading] = await bond.search("Draft heading", within=Ref(result, VersionLocator()))
     assert heading.kinds == frozenset()
 
 
@@ -117,6 +111,6 @@ async def test_limit(bond, case):
         await bond.search("leak", limit=0)
 
 
-async def test_search_takes_documents_or_a_reference_not_both(bond, case):
-    with pytest.raises(ValueError, match="documents or within, not both"):
-        await bond.search("pain", documents=["policy_ip112"], within=Ref(case["fax"], VersionLocator()))
+async def test_search_takes_names_or_a_reference_not_both(bond, case):
+    with pytest.raises(ValueError, match="names or within, not both"):
+        await bond.search("pain", names=["policy_ip112"], within=Ref(case["fax"], VersionLocator()))

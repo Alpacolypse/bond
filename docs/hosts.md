@@ -4,7 +4,7 @@ Bond is an engine. It checks writes, searches, traces and verifies. It doesn't n
 
 | Method | Gives |
 |---|---|
-| `catalog()` | what the caller may list and search: each a `Document` (a name, the ref of the version it names, its format, and a title if the host has one) |
+| `catalog()` | what the caller may list and search: each a `Listing` (a name, the ref of the version it names, its format, and a title if the host has one) |
 | `read(refs)` | the bytes each ref names, and their format (a `Blob`), for the refs the caller may read |
 | `records(refs)` | the [manifest](#the-manifest) kept beside each version Bond wrote (a source has none) |
 | `put(output)` | keep a version Bond checked (its bytes and manifest), and return its ref |
@@ -28,7 +28,7 @@ A host never computes anything for Bond. Content people put in the system of rec
 Bond keeps **no filing**: it never says what a name holds now or held before, and a write moves no name. What a host lists under which name is the host's alone.
 
 - **A write is a new version.** `put` gets the output and returns a ref. Nothing in Bond replaces, advances or supersedes anything.
-- **The writer's words are passed on.** `output.name` is what the writer called it and `output.replaces` the version it started from, if it changed one. A host that lists versions under writers' names (a folder: the file of that name) uses them, and may refuse a write that would replace something other than what the writer started from (`WriteError` with `stale_base` or `document_exists`). A host that keeps every version as its own (an event log of artifacts) ignores them: each write is listed under a name the host gives it.
+- **The writer's words are passed on.** `output.name` is what the writer called it and `output.replaces` the version it started from, if it changed one. A host that lists versions under writers' names (a folder: the file of that name) uses them, and may refuse a write that would replace something other than what the writer started from (`WriteError` with `stale_base` or `name_taken`). A host that keeps every version as its own (an event log of artifacts) ignores them: each write is listed under a name the host gives it.
 - **Concurrent writers can't race in Bond.** There is nothing shared to race on. Two agents writing from one base get two versions; which one counts is the host's question, or a person's.
 - **Retries are safe.** The same write gives the same output (bytes and manifest), so a host that re-runs a step can keep it once.
 
@@ -47,7 +47,7 @@ Every lookup but `catalog` takes a batch and answers for what the host has, leav
 
 ## Writers
 
-Everything a host writes through Bond takes the same path: an agent's draft through the agent tools, and a pipeline's output (an OCR parse, a transcription) through `bond.write_document` with the citations its code computes. Each is checked the same way, and `put` keeps each the same way. Two things are the host's:
+Everything a host writes through Bond takes the same path: an agent's draft through the agent tools, and a pipeline's output (an OCR parse, a transcription) through `bond.write` with the citations its code computes. Each is checked the same way, and `put` keeps each the same way. Two things are the host's:
 
 - **What each writer may claim:** the policy it writes under. The kinds that rest on a region of a page (`transcription`, `classification`, `description`) are declared and can't be checked against the page, so give them to the writers you trust to read pages, such as your OCR pipeline, not to your agents.
 - **Who wrote each version.** Bond records no author: a citation is its kind, claim and supports. If you need it, record the writer (the agent, the task, the person) beside the manifest when `put` keeps it.
@@ -105,13 +105,13 @@ case = Folder("./case-001").bond()          # the folder's files are its documen
 case-001/policies/ip112.md                  a source a person put there: Bond stores nothing for it
 case-001/notes/summary.md                   an output an agent wrote: a plain file, for people
 case-001/.bond/workspace.json               the workspace's id
-case-001/.bond/written/<sha256>.json        per file Bond wrote: its path, and the ref of the version written there
 case-001/.bond/manifests/<ref>.json         per version Bond wrote: its manifest
-case-001/.bond/names.json                   by path: titles for people (retitle), formats of sources added without a suffix
+case-001/.bond/names.json                   by path: the ref of the version Bond wrote there, a title for people
+                                            (retitle), the format of a source added without a suffix
 ```
 
 - **Refs are content addresses.** A source's ref is the sha256 of its bytes; a version Bond wrote is the sha256 of its manifest (`Output.digest`). So the same bytes are one source wherever they are, read in the format they were first listed in.
-- **The folder files by path.** A write goes in the file it names, and the folder refuses one that would replace a file other than the version the writer started from (`stale_base`), or replace one without saying so (`document_exists`). Its lock is a file, so it orders writers on one machine only.
+- **The folder files by path.** A write goes in the file it names, and the folder refuses one that would replace a file other than the version the writer started from (`stale_base`), or replace one without saying so (`name_taken`). Its lock is a file, so it orders writers on one machine only.
 - **No copies.** The folder's files are the only bytes there are. A folder keeps no old versions, so once a cited source is edited or deleted, what cites it is reported unverifiable, never quietly trusted.
 - **Outputs never pass for sources.** If a person edits an output's file, the version Bond wrote can't be read any more, and Bond never takes the edit for a source: `drift()` names the document, search skips it, and an agent reading it is told it was changed outside Bond, until the next write to it.
 - **Names stay inside the folder.** A name with `..`, a leading `/`, a dot-directory, or a path through a file is refused with `invalid_name`.
@@ -119,6 +119,6 @@ case-001/.bond/names.json                   by path: titles for people (retitle)
 ### Where document content ends up
 
 - **Manifests** hold no content, and every file Bond names in `.bond` is named by a hash, never by a document's name.
-- **`.bond/written` and `.bond/names.json`** hold documents' names and titles, which may be anything a person or agent typed.
+- **`.bond/names.json`** holds documents' names and titles, which may be anything a person or agent typed.
 - **Nothing else.** Bond keeps no copy of any document's bytes, so deleting a file from the folder removes its content entirely.
 - **Anything that can write the folder can add a source.** Keep workspace folders outside what agents can write ([Running Bond locally](local.md#only-people-add-sources)).

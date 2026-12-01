@@ -26,10 +26,6 @@ from bond.parsers import CsvDoc, Malformed, MarkdownDoc, ParsedDoc
 from conftest import ingest, json_doc, local, refused, written
 
 
-async def head(bond, document):
-    return (await bond.document(document)).ref
-
-
 def table(text: str) -> CsvDoc:
     doc = CsvDoc.parse(text, ",")
     assert not isinstance(doc, Malformed), doc
@@ -46,7 +42,7 @@ async def test_search_reports_support_for_the_entire_match_and_the_passage(bond)
     [hit] = await tools.search(text, document="mixed")
     assert hit.support is SupportStatus.PARTIALLY_SUPPORTED
     assert hit.kinds == [K.QUOTE, K.UNSOURCED]
-    assert (await bond.declarations(Ref(await head(bond, "mixed"), TextLocator(0, len(text))))).undeclared == ()
+    assert (await bond.declarations(Ref(await bond.ref("mixed"), TextLocator(0, len(text))))).undeclared == ()
     assert (await tools.trace(hit.handle)).status is SupportStatus.PARTIALLY_SUPPORTED
     [safe] = await tools.search("Known fact.", document="mixed")
     assert safe.support is SupportStatus.SUPPORTED
@@ -56,7 +52,7 @@ async def test_search_reports_support_for_the_entire_match_and_the_passage(bond)
 
     # Quoting that whole span is structurally valid; ancestry still exposes the unsourced assertion.
     written(await tools.write("copy", f'<bond:cite kind="quote" from="{hit.handle}">{text}</bond:cite>'))
-    assert await bond.verify(await head(bond, "copy")) == []
+    assert await bond.verify(await bond.ref("copy")) == []
     [copy] = await tools.search(text, document="copy")
     assert copy.support is SupportStatus.UNSUPPORTED
     why = await tools.trace(copy.handle)
@@ -68,35 +64,25 @@ async def test_search_reports_support_for_the_entire_match_and_the_passage(bond)
 
 
 async def test_several_citations_jointly_cover_a_match(bond):
-    source = (await ingest(bond, "source", b"alpha beta")).version
-    result = await bond.write_document(
-        "joined",
-        b"alpha beta",
-        [
+    source = (await ingest(bond, "source", b"alpha beta"))
+    result = await bond.write(b"alpha beta", [
         Citation(K.QUOTE, TextLocator(0, 5), [Ref(source, TextLocator(0, 5))]),
         Citation(K.QUOTE, TextLocator(6, 10), [Ref(source, TextLocator(6, 10))]),
-    ],
-        format=Format.MARKDOWN,
-    )
-    [hit] = await bond.search("alpha beta", documents=["joined"])
+    ], format=Format.MARKDOWN, name="joined")
+    [hit] = await bond.search("alpha beta", names=["joined"])
     assert (await bond.check_support(hit.ref)).status is SupportStatus.SUPPORTED
-    assert hit.declarations == await bond.declarations(Ref(result.version, TextLocator(0, 10)))
+    assert hit.declarations == await bond.declarations(Ref(result, TextLocator(0, 10)))
     assert hit.declarations.undeclared == ()
 
 
 async def test_partial_words_and_overlapping_declarations_remain_visible(bond):
-    result = await bond.write_document(
-        "mixed",
-        b"alpha",
-        [
+    result = await bond.write(b"alpha", [
         Citation(K.SOURCE, TextLocator(0, 2), []),
         Citation(K.UNSOURCED, TextLocator(0, 5), []),
-    ],
-        format=Format.MARKDOWN,
-    )
-    p = await bond.declarations(Ref(result.version, TextLocator(0, 5)))
+    ], format=Format.MARKDOWN, name="mixed")
+    p = await bond.declarations(Ref(result, TextLocator(0, 5)))
     assert p.undeclared == ()
-    assert [await bond.text(Ref(result.version, c.claim)) for c in p.citations if c.kind is K.UNSOURCED] == ["alpha"]
+    assert [await bond.text(Ref(result, c.claim)) for c in p.citations if c.kind is K.UNSOURCED] == ["alpha"]
     [whole] = await bond.search("alpha")
     assert (await bond.check_support(whole.ref)).status is SupportStatus.UNSUPPORTED
     # The overlapping unsourced declaration is retained even where source also covers the span.
@@ -112,11 +98,11 @@ async def test_partial_words_and_overlapping_declarations_remain_visible(bond):
     (Format.TSV, b"alpha beta", CsvLocator(0, 0), CsvLocator(0, 0, (0, 5)), CsvLocator(0, 0, (6, 10))),
 ])
 async def test_gap_scopes_are_exact_across_text_formats(bond, fmt, data, full, left, right):
-    result = await bond.write_document("partial", data, [Citation(K.SOURCE, left, [])], format=fmt, policy=ALLOW_GAPS)
-    p = await bond.declarations(Ref(result.version, full))
+    result = await bond.write(data, [Citation(K.SOURCE, left, [])], format=fmt, policy=ALLOW_GAPS, name="partial")
+    p = await bond.declarations(Ref(result, full))
     assert [await bond.text(r) for r in p.undeclared] == ["beta"]
-    assert (await bond.declarations(Ref(result.version, left))).undeclared == ()
-    assert (await bond.declarations(Ref(result.version, right))).undeclared == (Ref(result.version, right),)
+    assert (await bond.declarations(Ref(result, left))).undeclared == ()
+    assert (await bond.declarations(Ref(result, right))).undeclared == (Ref(result, right),)
 
 
 @pytest.mark.parametrize("doc, whole, scope", [
@@ -131,13 +117,13 @@ async def test_scoping_a_gap_to_punctuation_does_not_report_words_outside_it(doc
 
 async def test_json_ancestor_coverage_and_scoped_scalar_gaps(bond):
     data = json.dumps({"covered": {"text": "alpha", "number": 42}, "other": ["beta", False, None]}).encode()
-    version = (await bond.write_document(
-        "json",
+    version = (await bond.write(
         data,
         [Citation(K.SOURCE, JsonLocator((0,)), [])],
         format=Format.JSON,
         policy=ALLOW_GAPS,
-    )).version
+        name="json",
+    ))
     assert (await bond.declarations(Ref(version, JsonLocator((0,))))).undeclared == ()
     p = await bond.declarations(Ref(version, JsonLocator((1,))))
     assert [await bond.text(r) for r in p.undeclared] == ["beta", "false"]
@@ -147,17 +133,11 @@ async def test_json_ancestor_coverage_and_scoped_scalar_gaps(bond):
 
 async def test_table_row_column_and_partial_cell_coverage_combine(bond):
     data = b"a,b\nc,delta\n"
-    version = (await bond.write_document(
-        "table",
-        data,
-        [
+    version = (await bond.write(data, [
         Citation(K.SOURCE, CsvLocator(row=0), []),
         Citation(K.SOURCE, CsvLocator(column=0), []),
         Citation(K.SOURCE, CsvLocator(1, 1, (0, 2)), []),
-    ],
-        format=Format.CSV,
-        policy=ALLOW_GAPS,
-    )).version
+    ], format=Format.CSV, policy=ALLOW_GAPS, name="table"))
     assert (await bond.declarations(Ref(version, CsvLocator(row=0)))).undeclared == ()
     assert (await bond.declarations(Ref(version, CsvLocator(column=0)))).undeclared == ()
     p = await bond.declarations(Ref(version, CsvLocator(column=1)))
@@ -169,16 +149,22 @@ async def test_structural_validation_does_not_establish_semantic_support(bond):
     tools = Tools(bond)
     [source] = await tools.search("The contract expires on 30 June.")
     claim = "The contract never expires."
-    written(await tools.write("contradiction", f'<bond:cite kind="paraphrase" from="{source.handle}">{claim}</bond:cite>'))
-    assert await bond.verify(await head(bond, "contradiction")) == []
-    [mismatch] = refused(await tools.write("bad-quote", f'<bond:cite kind="quote" from="{source.handle}">{claim}</bond:cite>'))
+    written(await tools.write(
+        "contradiction",
+        f'<bond:cite kind="paraphrase" from="{source.handle}">{claim}</bond:cite>',
+    ))
+    assert await bond.verify(await bond.ref("contradiction")) == []
+    [mismatch] = refused(await tools.write(
+        "bad-quote",
+        f'<bond:cite kind="quote" from="{source.handle}">{claim}</bond:cite>',
+    ))
     assert "does not match" in mismatch
 
 
 async def test_strict_requires_declarations_not_external_evidence(bond):
     tools = Tools(bond)
     out = written(await tools.write("draft", '<bond:cite kind="unsourced">An unsupported assertion.</bond:cite>'))
-    assert await bond.verify(await head(bond, "draft")) == []
+    assert await bond.verify(await bond.ref("draft")) == []
     assert out.support is SupportStatus.UNSUPPORTED
     [hit] = await tools.search("unsupported assertion")
     assert hit.support is SupportStatus.UNSUPPORTED and hit.kinds == [K.UNSOURCED]
@@ -186,24 +172,23 @@ async def test_strict_requires_declarations_not_external_evidence(bond):
 
 
 async def test_citation_changes_change_identity_even_when_bytes_match(bond):
-    source = (await ingest(bond, "source", b"alpha")).version
+    source = (await ingest(bond, "source", b"alpha"))
     support = Ref(source, TextLocator(0, 5))
-    a = await bond.write_document("a", b"alpha", [Citation(K.QUOTE, TextLocator(0, 5), [support])], format=Format.MARKDOWN)
-    b = await bond.write_document("b", b"alpha", [Citation(K.PARAPHRASE, TextLocator(0, 5), [support])], format=Format.MARKDOWN)
-    assert a.version != b.version
-    assert (await details.version(bond, a.version)).content_hash == (await details.version(bond, b.version)).content_hash
+    a = await bond.write(b"alpha", [Citation(K.QUOTE, TextLocator(0, 5), [support])], format=Format.MARKDOWN, name="a")
+    b = await bond.write(
+        b"alpha",
+        [Citation(K.PARAPHRASE, TextLocator(0, 5), [support])],
+        format=Format.MARKDOWN,
+        name="b",
+    )
+    assert a != b
+    assert (await details.version(bond, a)).content_hash == (await details.version(bond, b)).content_hash
 
 
 async def test_trace_reports_gaps_inside_partly_cited_ancestry_and_honest_limits(bond):
-    partial = await bond.write_document(
-        "partial",
-        b"Known. Unknown.",
-        [
+    partial = await bond.write(b"Known. Unknown.", [
         Citation(K.SOURCE, TextLocator(0, 6), []),
-    ],
-        format=Format.MARKDOWN,
-        policy=ALLOW_GAPS,
-    )
+    ], format=Format.MARKDOWN, policy=ALLOW_GAPS, name="partial")
     tools = Tools(bond)
     [hit] = await tools.search("Known. Unknown.")
     written(await tools.write("summary", f'<bond:cite kind="paraphrase" from="{hit.handle}">A conclusion.</bond:cite>'))
@@ -214,8 +199,8 @@ async def test_trace_reports_gaps_inside_partly_cited_ancestry_and_honest_limits
     assert partial_node.undeclared == [partial_node.handle.split("@")[0] + "@7-15"]  # "Unknown."
     bounded = await tools.trace(summary.handle, limit=1)
     assert bounded.truncated and bounded.unreachable == []
-    assert not (await bond.trace(Ref(await head(bond, "summary"), VersionLocator()), max_depth=0)).complete
-    assert (await bond.trace(Ref(partial.version, TextLocator(7, 15)), max_depth=0)).complete
+    assert not (await bond.trace(Ref(await bond.ref("summary"), VersionLocator()), max_depth=0)).complete
+    assert (await bond.trace(Ref(partial, TextLocator(7, 15)), max_depth=0)).complete
 
 
 async def test_linked_unsourced_material_stays_unsourced(bond, tmp_path):
@@ -225,17 +210,21 @@ async def test_linked_unsourced_material_stays_unsourced(bond, tmp_path):
     tools = Tools(bond)
     [hit] = await tools.search("Unsupported assertion.")
     assert (hit.workspace, hit.documents, hit.support) == ("external", ["draft"], SupportStatus.UNSUPPORTED)
-    assert (await bond.citations(await head(source, "draft")))[0].kind is K.UNSOURCED
-    assert await bond.documents() == []  # nothing was copied
+    assert (await bond.citations(await source.ref("draft")))[0].kind is K.UNSOURCED
+    assert await bond.listing() == []  # nothing was copied
 
 
 async def test_trace_distinguishes_unreachable_from_truncated(bond, tmp_path):
     source = local(tmp_path / "external")
     library = local(tmp_path / "library")
-    root = (await ingest(source, "root", b"Root fact.")).version
+    root = (await ingest(source, "root", b"Root fact."))
     library.set_links([source])
-    await library.write_document("derived", b"Root fact.", [Citation(K.QUOTE, TextLocator(0, 10), [Ref(root, TextLocator(0, 10))])],
-                           format=Format.MARKDOWN)
+    await library.write(
+        b"Root fact.",
+        [Citation(K.QUOTE, TextLocator(0, 10), [Ref(root, TextLocator(0, 10))])],
+        format=Format.MARKDOWN,
+        name="derived",
+    )
     library.set_links([])  # the library stops linking to what derived rests on
     bond.set_links([library])
     tools = Tools(bond)
@@ -251,15 +240,10 @@ async def test_trace_distinguishes_unreachable_from_truncated(bond, tmp_path):
 
 
 async def test_trace_detects_unsourced_self_support(bond):
-    version = (await bond.write_document(
-        "self",
-        b"guess result",
-        [
+    version = (await bond.write(b"guess result", [
         Citation(K.UNSOURCED, TextLocator(0, 5), []),
         Citation(K.PARAPHRASE, TextLocator(6, 12), [SelfRef(TextLocator(0, 5))]),
-    ],
-        format=Format.MARKDOWN,
-    )).version
+    ], format=Format.MARKDOWN, name="self"))
     tools = Tools(bond)
     [hit] = await tools.search("result")
     assert hit.support is SupportStatus.UNSUPPORTED

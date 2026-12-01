@@ -46,16 +46,12 @@ a 404), and where it appears it is marked `"unreachable": true` and only its id,
   "name": "fax_case_001.reducto", // the version's home: the first name its host lists it under
   "title": "Fax OCR, case 001",  // the home document's title for people, or null: show `name` then
   "documents": ["fax_case_001.reducto"],  // every name its host lists the version under
-  "format": "json",
-  "created_at": "2026-10-12T21:41:40.034903+00:00",
-  "version_index": 1,            // always 1: Bond keeps no filing, so a version has no history (to be removed)
-  "version_count": 1,            // always 1
-  "latest": true                 // always true
+  "format": "json"
 }
 ```
 
-Versions have no names of their own; the host lists them under names. Bond keeps no filing, so it knows no
-history of a document: the history fields are fixed, and await removal from the viewer.
+Versions have no names of their own; the host lists them under names. Bond keeps no filing, so a version has no
+history: each is shown on its own.
 
 **Citation**:
 
@@ -109,10 +105,10 @@ A page of documents, ordered by name, whose names or titles contain `q` (ignorin
 
 ```json
 {"total": 5001, "offset": 0, "documents": [{"name": "cases/00042/summary", "title": "Summary, case 42" | null,
-  "head": "<version>", "format": "markdown", "version_count": 1}]}       // head: the version the name lists
+  "ref": "<version>", "format": "markdown"}]}       // ref: the version the name lists
 ```
 
-`total` counts every match. `version_count` is always 1: Bond keeps no filing (to be removed).
+`total` counts every match.
 
 ### `GET /api/neighborhood?version=V&depth=2&limit=200`
 
@@ -131,7 +127,7 @@ new ones, so a hub (a policy every summary cites) doesn't fill the graph with it
 
 Every version is a node; edges aggregate citations between versions. Versions in linked workspaces that something here
 rests on are nodes too, named and filed as their own workspace has them. Unreachable ones are nodes with
-`"unreachable": true`, `"workspace": null`, `"format": null`, `"content_hash": null`, `"created_at": null`, no
+`"unreachable": true`, `"workspace": null`, `"format": null`, `"content_hash": null`, no
 documents, and their id's first 12 characters as `name`. A workspace of more than `graph_limit` versions (see
 `/api/overview`) is refused with a 400.
 
@@ -167,8 +163,7 @@ Supports inside the same version are not edges (see `self_citation_count`).
 
 ```json
 VersionSummary + {
-  "content": "…" | null,          // the whole text for markdown/json; null for pdf
-  "siblings": [VersionSummary]    // this version alone: Bond keeps no filing (to be removed)
+  "content": "…" | null           // the whole text for markdown/json; null for pdf
 }
 ```
 

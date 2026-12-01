@@ -27,8 +27,8 @@ def seeded(root):
 
 async def case_data(seeded, case="001"):
     bond = seeded[f"case-{case}"]
-    docs = {"policy_112": (await seeded["policies"].document("policy_ip112")).ref}
-    for doc in await bond.documents():
+    docs = {"policy_112": (await seeded["policies"].ref("policy_ip112"))}
+    for doc in await bond.listing():
         if doc.name.endswith(".reducto"):
             docs[f"fax_{case}"] = doc.ref
         elif doc.name == f"fax_case_{case}":
@@ -154,9 +154,9 @@ async def test_clients_are_isolated_and_only_the_policy_is_shared(seeded, root):
     assert await b.search("Samuel Okafor") and not await b.search("Jordan Avery")
     assert [Home(root).links(c) for c in ("case-001", "case-003")] == [["policies"], ["policies"]]
     assert not {v.id for v in await details.versions(a)} & {v.id for v in await details.versions(b)}  # nothing copied
-    policy = (await policies.document("policy_ip112")).ref
-    assert len(await policies.documents()) == 1
+    policy = await policies.ref("policy_ip112")
+    assert len(await policies.listing()) == 1
     for bond in (a, b):
         assert await bond.find("policy_ip112") is None and await details.owner(bond, policy) is policies
-        assert any([policy in {s.version for c in await bond.citations(d.ref) for s in c.supports} for d in await bond.documents()])
-        assert all([not await bond.verify(doc.ref, policy=ALLOW_GAPS) for doc in await bond.documents()])
+        assert any([policy in {s.version for c in await bond.citations(d.ref) for s in c.supports} for d in await bond.listing()])
+        assert all([not await bond.verify(doc.ref, policy=ALLOW_GAPS) for doc in await bond.listing()])

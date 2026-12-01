@@ -122,7 +122,7 @@ async def test_an_agent_finds_evidence_writes_reads_and_edits(bond, case):
     assert plain["text"] == FINDING and plain["evidence"] == []  # as it is: no tags, no handles
     assert edited["status"] == "written"
     assert edited["support"] == "partially_supported"  # "Proceed." is unsourced
-    version = (await bond.document("note")).ref
+    version = (await bond.ref("note"))
     assert await bond.text(Ref(version, VersionLocator())) == f"{FINDING} Proceed."
     assert [c.kind for c in await bond.citations(version)] == [CitationKind.QUOTE, CitationKind.UNSOURCED]
     assert await bond.verify(version) == []
@@ -157,8 +157,8 @@ async def test_one_server_serves_several_workspaces_by_name_and_citing_stays_wit
     assert "names nothing" in elsewhere
     assert "'case-003' isn't a workspace you can work in (you can in: 'case-001', 'case-002')" in unknown
     assert all([d["document"] for d in listing] == ["exam", "note"] for listing in listed.values())
-    assert await one.text(Ref((await one.document("note")).ref, VersionLocator())) == "Active drip"
-    assert await two.text(Ref((await two.document("note")).ref, VersionLocator())) == "Floor dry"
+    assert await one.text(Ref((await one.ref("note")), VersionLocator())) == "Active drip"
+    assert await two.text(Ref((await two.ref("note")), VersionLocator())) == "Floor dry"
 
 
 async def test_workspaces_are_looked_up_on_each_call_so_one_granted_later_is_served(bond, case):
@@ -215,13 +215,13 @@ async def test_an_agent_cites_a_policy_in_a_linked_workspace_where_it_is(bond, t
         return listed, read, hit, written
 
     listed, read, hit, written = await session(bond, steps, {"policies": policies})
-    assert await bond.verify((await bond.document("note")).ref) == []
+    assert await bond.verify(await bond.ref("note")) == []
     assert listed == [{"document": "policy/IP-112", "format": "markdown"}]
     assert read["workspace"] == "policies" and "Six weeks" in read["text"]
     assert hit["workspace"] == "policies" and hit["documents"] == ["policy/IP-112"]
     assert hit["support"] == "supported" and hit["kinds"] == ["source"]
     assert written["status"] == "written" and written["support"] == "supported"
-    assert [d.name for d in await bond.documents()] == ["note"]  # the policy stays where it is
+    assert [d.name for d in await bond.listing()] == ["note"]  # the policy stays where it is
 
 
 async def test_a_workspace_that_isnt_linked_cant_be_read_naming_the_linked_ones(bond, tmp_path):
@@ -242,7 +242,7 @@ async def test_a_workspace_that_isnt_linked_cant_be_read_naming_the_linked_ones(
     assert "this workspace doesn't link to 'case-002' (it links to: 'policies')" in unlinked
     assert "(it links to: 'policies')" in unlisted
     assert "doesn't link to 'policies' (it links to: none)" in no_links
-    assert await bond.documents() == []
+    assert await bond.listing() == []
 
 
 async def test_the_agent_cant_mark_its_own_text_source(bond, case):
@@ -257,7 +257,7 @@ async def test_the_agent_cant_mark_its_own_text_source(bond, case):
 async def test_a_linked_unsourced_draft_stays_unsupported(bond, tmp_path):
     source = local(tmp_path / "external")
     written(await Tools(source).write("draft", '<bond:cite kind="unsourced">No evidence.</bond:cite>'))
-    original = (await source.document("draft")).ref
+    original = (await source.ref("draft"))
 
     async def steps(client: Client):
         [hit] = await call(client, "search", workspace=CASE, phrases=["No evidence."])
@@ -278,11 +278,11 @@ async def test_mcp_trace_reports_unreachable_dependencies(bond, tmp_path):
 
     source = local(tmp_path / "external")
     library = local(tmp_path / "library")
-    root = (await ingest(source, "root", b"Root fact.")).version
+    root = (await ingest(source, "root", b"Root fact."))
     library.set_links([source])
-    await library.write_document("derived", b"Root fact.", [
+    await library.write(b"Root fact.", [
         Citation(CitationKind.QUOTE, TextLocator(0, 10), [Ref(root, TextLocator(0, 10))]),
-    ], format=Format.MARKDOWN)
+    ], format=Format.MARKDOWN, name="derived")
     library.set_links([])  # the library stops linking to what derived rests on
 
     async def steps(client: Client):
@@ -327,11 +327,11 @@ async def test_a_missing_json_support_is_named_by_its_version_without_a_made_up_
 
     source = local(tmp_path / "json-source")
     library = local(tmp_path / "library")
-    original = (await ingest(source, "source", b'{"evidence":"fact"}', format=Format.JSON)).version
+    original = (await ingest(source, "source", b'{"evidence":"fact"}', format=Format.JSON))
     library.set_links([source])
-    await library.write_document("derived", b"fact", [
+    await library.write(b"fact", [
         Citation(CitationKind.QUOTE, TextLocator(0, 4), [Ref(original, JsonLocator((0,)))]),
-    ], format=Format.MARKDOWN)
+    ], format=Format.MARKDOWN, name="derived")
     library.set_links([])
 
     async def steps(client: Client):

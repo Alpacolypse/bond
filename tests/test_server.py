@@ -13,7 +13,12 @@ from conftest import fixed, ingest, local, written
 @pytest.fixture
 async def docs(bond, case):
     """Case 001's documents, plus its summary: document -> version."""
-    summary = (await bond.write_document("summary", SUMMARY.encode(), await build_citations(bond, case), format=Format.MARKDOWN)).version
+    summary = (await bond.write(
+        SUMMARY.encode(),
+        await build_citations(bond, case),
+        format=Format.MARKDOWN,
+        name="summary",
+    ))
     return {**case, "summary": summary}
 
 
@@ -39,15 +44,13 @@ async def test_versions(bond, client, docs):
     assert vs[0] == {
         "version": docs["pdf"], "workspace": "case", "content_hash": pdf.content_hash, "name": "fax_case_001",
         "title": None,
-        "documents": ["fax_case_001"], "format": "pdf", "version_index": 1,
-        "version_count": 1, "latest": True,
+        "documents": ["fax_case_001"], "format": "pdf",
     }
 
 
 def test_version_detail_and_blob(client, docs):
     md = client.get(f"/api/versions/{docs['summary']}").json()
     assert md["content"] == SUMMARY and "page_count" not in md
-    assert [s["version"] for s in md["siblings"]] == [docs["summary"]]
     pdf = client.get(f"/api/versions/{docs['pdf']}").json()
     assert pdf["content"] is None
 
@@ -147,7 +150,7 @@ def test_graph(client, docs):
     g = client.get("/api/graph").json()
     nodes = {n["version"]: n for n in g["nodes"]}
     pdf = nodes[docs["pdf"]]
-    assert pdf["is_source"] and pdf["latest"] and "sourcing" not in pdf
+    assert pdf["is_source"] and "sourcing" not in pdf
     fax = nodes[docs["fax"]]
     assert fax["citation_count"] > fax["self_citation_count"] > 0 and not fax["is_source"]
     edge = next(e for e in g["edges"] if e["from"] == docs["fax"])
@@ -208,8 +211,8 @@ def test_documents_are_listed_by_name_filtered_and_paged(bond, client, docs):
     assert page["total"] == 4 and page["offset"] == 0
     assert [d["name"] for d in page["documents"]] == ["fax_case_001", "fax_case_001.reducto", "policy_ip112", "summary"]
     summary = page["documents"][-1]
-    assert set(summary) == {"name", "title", "head", "format", "version_count"} and summary["head"] == docs["summary"]
-    assert (summary["format"], summary["version_count"]) == ("markdown", 1)
+    assert set(summary) == {"name", "title", "ref", "format"} and summary["ref"] == docs["summary"]
+    assert summary["format"] == "markdown"
     fax = client.get("/api/documents?q=FAX").json()
     assert fax["total"] == 2 and all("fax" in d["name"] for d in fax["documents"])
     second = client.get("/api/documents?offset=1&limit=1").json()
@@ -270,17 +273,12 @@ def test_the_packaged_ui_is_served_when_built(bond):
 async def test_a_workspace_shows_what_it_cites_in_linked_workspaces_and_what_is_unreachable(tmp_path):
     policies = local(tmp_path / "policies")
     case = local(tmp_path / "case-001")
-    policy = (await ingest(policies, "policy", b"Six weeks of written notice.\n", format=Format.MARKDOWN)).version
+    policy = (await ingest(policies, "policy", b"Six weeks of written notice.\n", format=Format.MARKDOWN))
     text = "Six weeks"
     case.set_links([policies])
-    note = (await case.write_document(
-        "note",
-        text.encode(),
-        [
+    note = (await case.write(text.encode(), [
         Citation(CitationKind.QUOTE, TextLocator(0, len(text)), [Ref(policy, TextLocator(0, len(text)))]),
-    ],
-        format=Format.MARKDOWN,
-    )).version
+    ], format=Format.MARKDOWN, name="note"))
     with TestClient(create_app(offered(case), static_dir=None)) as c:
         overview = c.get("/api/overview").json()
         graph = c.get("/api/graph").json()
@@ -324,12 +322,12 @@ async def test_provenance_api_uses_display_refs_in_search_and_provenance(bond):
         assert {c["kind"] for c in p["citations"]} == {"quote", "unsourced"}
         unsourced = next(c for c in p["citations"] if c["kind"] == "unsourced")
         assert unsourced["claim"] == {"type": "json", "pointer": "/x", "start": 6, "end": 10}
-        mixed = (await bond.document("mixed")).ref
+        mixed = (await bond.ref("mixed"))
         response = client.get("/api/declarations", params={
             "version": mixed, "locator": json.dumps(found["ref"]["locator"]),
         })
         assert response.status_code == 200 and response.json() == p
-        assert client.get("/api/declarations", params={"version": source.version}).json()["undeclared"] == []
+        assert client.get("/api/declarations", params={"version": source}).json()["undeclared"] == []
         assert client.get("/api/declarations?version=unknown").status_code == 404
         assert client.get("/api/declarations", params={"version": mixed, "locator": "bad"}).status_code == 400
 
@@ -337,15 +335,9 @@ async def test_provenance_api_uses_display_refs_in_search_and_provenance(bond):
 async def test_support_endpoint_has_display_regions_paths_and_validated_enum(bond):
     from bond import ALLOW_GAPS, Citation, CitationKind, Format, JsonLocator
 
-    v = (await bond.write_document(
-        "mixed",
-        b'{"x":"alpha beta"}',
-        [
+    v = (await bond.write(b'{"x":"alpha beta"}', [
         Citation(CitationKind.SOURCE, JsonLocator((0,), (0, 5)), []),
-    ],
-        format=Format.JSON,
-        policy=ALLOW_GAPS,
-    )).version
+    ], format=Format.JSON, policy=ALLOW_GAPS, name="mixed"))
     with TestClient(create_app(offered(bond), static_dir=None)) as client:
         r = client.get("/api/check-support", params={"version": v})
         assert r.status_code == 200
@@ -367,8 +359,8 @@ async def test_workspace_selection_scopes_every_data_route(tmp_path):
 
     a = local(tmp_path / "case-a")
     b = local(tmp_path / "case-b")
-    av = (await ingest(a, "record-a", b"Alice only", format=Format.MARKDOWN)).version
-    bv = (await ingest(b, "record-b", b"Bob only", format=Format.MARKDOWN)).version
+    av = (await ingest(a, "record-a", b"Alice only", format=Format.MARKDOWN))
+    bv = (await ingest(b, "record-b", b"Bob only", format=Format.MARKDOWN))
     app = create_app(offered(a, b), static_dir=None)
     with TestClient(app) as client:
         stores = client.get("/api/workspaces").json()
@@ -378,7 +370,7 @@ async def test_workspace_selection_scopes_every_data_route(tmp_path):
             params = {"workspace": bond.workspace.name}
             assert client.get("/api/overview", params=params).json()["workspace"]["id"] == bond.workspace.id
             assert [n["version"] for n in client.get("/api/graph", params=params).json()["nodes"]] == [version]
-            assert [d["head"] for d in client.get("/api/documents", params=params).json()["documents"]] == [version]
+            assert [d["ref"] for d in client.get("/api/documents", params=params).json()["documents"]] == [version]
             assert [v["version"] for v in client.get("/api/versions", params=params).json()] == [version]
             assert client.get("/api/search", params={**params, "q": phrase}).json() == []
             for suffix in ("", "/blob", "/citations", "/annotations"):

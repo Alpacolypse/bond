@@ -52,13 +52,12 @@ export function DocumentList({
           <li key={d.name}>
             <button
               type="button"
-              className={d.head === selected ? "on" : undefined}
+              className={d.ref === selected ? "on" : undefined}
               onClick={() => onOpen(d)}
               title={d.title ? `${d.title} (${d.name})` : d.name}
             >
               <FormatDot format={d.format} />
               <span className="doclist-name">{d.title ?? d.name}</span>
-              {d.version_count > 1 && <span className="muted">v{d.version_count}</span>}
             </button>
           </li>
         ))}

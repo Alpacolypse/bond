@@ -20,7 +20,7 @@ from .. import details
 from ..api import Bond
 from ..formats import spec
 from ..locators import LocatorError, VersionLocator
-from ..models import Ref, UnknownDocument, UnknownVersion, VersionId
+from ..models import Ref, UnknownName, UnknownVersion, VersionId
 from ..parsers import Malformed, load_json
 from ..workspaces import Workspaces
 from . import viewer
@@ -77,8 +77,8 @@ def create_app(
     )
 
     @app.exception_handler(UnknownVersion)
-    @app.exception_handler(UnknownDocument)
-    async def unknown(_: Request, e: UnknownVersion | UnknownDocument) -> JSONResponse:
+    @app.exception_handler(UnknownName)
+    async def unknown(_: Request, e: UnknownVersion | UnknownName) -> JSONResponse:
         return JSONResponse({"detail": str(e)}, status_code=404)
 
     @app.exception_handler(ValueError)  # a malformed parameter, or a locator that is invalid: includes LocatorError
@@ -159,7 +159,7 @@ def create_app(
         if limit < 1:
             raise HTTPException(400, "limit must be at least 1")
         names = None if documents is None else _split(documents)
-        return await viewer.search_hits(bond, await bond.search(q, documents=names, limit=limit))
+        return await viewer.search_hits(bond, await bond.search(q, names=names, limit=limit))
 
     @app.get("/api/declarations")
     async def declarations(bond: SelectedBond, version: str, locator: str | None = None) -> viewer.DeclarationsView:

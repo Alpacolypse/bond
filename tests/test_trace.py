@@ -31,10 +31,15 @@ def kinds_at(trace, node):
 
 
 async def test_every_summary_claim_traces_to_a_pdf_region_or_source(bond, case):
-    result = await bond.write_document("summary", SUMMARY.encode(), await build_citations(bond, case), format=Format.MARKDOWN)
+    result = await bond.write(
+        SUMMARY.encode(),
+        await build_citations(bond, case),
+        format=Format.MARKDOWN,
+        name="summary",
+    )
     for spec in CITATIONS:
         assert isinstance(spec.claim, str)
-        trace = await bond.trace(Ref(result.version, claim_locator(SUMMARY, spec.claim)))
+        trace = await bond.trace(Ref(result, claim_locator(SUMMARY, spec.claim)))
         assert trace.edges_at(trace.root), spec.claim
         if spec.kind is CitationKind.UNSOURCED:  # a heading the writer made up: a root, declared as such
             assert kinds_at(trace, trace.root) == ["unsourced"] and leaves(trace) == [trace.root]
@@ -51,34 +56,39 @@ async def test_every_summary_claim_traces_to_a_pdf_region_or_source(bond, case):
 
 
 async def test_trace_follows_overlap(bond, case):
-    result = await bond.write_document("summary", SUMMARY.encode(), await build_citations(bond, case), format=Format.MARKDOWN)
+    result = await bond.write(
+        SUMMARY.encode(),
+        await build_citations(bond, case),
+        format=Format.MARKDOWN,
+        name="summary",
+    )
     item = claim_locator(
         SUMMARY,
         'The tenant reports a "progressive ceiling leak in the bathroom" with mold spreading over the wall behind the toilet.',
     )
-    trace = await bond.trace(Ref(result.version, item))
+    trace = await bond.trace(Ref(result, item))
     # The list item is claimed by a paraphrase and, inside it, by a quote.
     assert kinds_at(trace, trace.root) == ["paraphrase", "quote"]
     hops = [s for e in trace.edges_at(trace.root) for s in e.citation.supports]
     assert all(n.version == case["fax"] and kinds_at(trace, n) == ["transcription"] for n in hops)
 
     # A whole-document reference picks up every citation.
-    whole = await bond.trace(Ref(result.version, VersionLocator()))
+    whole = await bond.trace(Ref(result, VersionLocator()))
     assert len(whole.edges_at(whole.root)) == len(CITATIONS)
 
 
 async def test_uncited_regions_and_sources_are_roots(bond, case):
     title = "Intake summary: Jordan Avery"
     specs = [c for c in CITATIONS if c.claim != title]
-    result = await bond.write_document(
-        "summary",
+    result = await bond.write(
         SUMMARY.encode(),
         await build_citations(bond, case, specs=specs),
         format=Format.MARKDOWN,
         policy=ALLOW_GAPS,
+        name="summary",
     )
-    gap = Ref(result.version, claim_locator(SUMMARY, title))
-    assert (await bond.declarations(Ref(result.version, VersionLocator()))).undeclared == (gap,)
+    gap = Ref(result, claim_locator(SUMMARY, title))
+    assert (await bond.declarations(Ref(result, VersionLocator()))).undeclared == (gap,)
     trace = await bond.trace(gap)
     assert trace.nodes == [gap] and trace.edges == []
 
@@ -89,8 +99,13 @@ async def test_uncited_regions_and_sources_are_roots(bond, case):
 
 
 async def test_max_depth(bond, case):
-    result = await bond.write_document("summary", SUMMARY.encode(), await build_citations(bond, case), format=Format.MARKDOWN)
-    ref = Ref(result.version, claim_locator(SUMMARY, "No significant damage to other rooms."))
+    result = await bond.write(
+        SUMMARY.encode(),
+        await build_citations(bond, case),
+        format=Format.MARKDOWN,
+        name="summary",
+    )
+    ref = Ref(result, claim_locator(SUMMARY, "No significant damage to other rooms."))
     full = await bond.trace(ref)
     assert [e.citation.kind for e in full.edges] == [CitationKind.QUOTE, CitationKind.TRANSCRIPTION, CitationKind.SOURCE]
     one = await bond.trace(ref, max_depth=1)
@@ -98,7 +113,7 @@ async def test_max_depth(bond, case):
     zero = await bond.trace(ref, max_depth=0)
     assert zero.nodes == [ref] and zero.edges == []
     with pytest.raises(ValueError, match="ends past the document"):
-        await bond.trace(Ref(result.version, TextLocator(0, 10_000)))
+        await bond.trace(Ref(result, TextLocator(0, 10_000)))
 
 
 async def test_shared_supports_are_one_node(bond, case):
@@ -107,15 +122,10 @@ async def test_shared_supports_are_one_node(bond, case):
                     within=Ref(case["fax"], VersionLocator())))[0].ref
     assert isinstance(one.locator, JsonLocator)
     whole = Ref(one.version, JsonLocator(one.locator.path))
-    v = (await bond.write_document(
-        "twice",
-        content.encode(),
-        [
+    v = (await bond.write(content.encode(), [
         Citation(CitationKind.PARAPHRASE, TextLocator(0, 4), [whole]),
         Citation(CitationKind.PARAPHRASE, TextLocator(5, 9), [whole]),
-    ],
-        format=Format.MARKDOWN,
-    )).version
+    ], format=Format.MARKDOWN, name="twice"))
     trace = await bond.trace(Ref(v, VersionLocator()))
     assert len(trace.nodes) == len(set(trace.nodes)) and trace.nodes[0] == trace.root
     # Both citations rest on the same fax value; it is one node, followed once.
@@ -128,16 +138,10 @@ async def test_shared_supports_are_one_node(bond, case):
 async def test_self_supports(bond, case):
     content = "Finding. Conclusion."
     [hit] = await supported(bond, "No significant damage to other rooms.", within=Ref(case["fax"], VersionLocator()))
-    v = (await bond.write_document(
-        "self",
-        content.encode(),
-        [
+    v = (await bond.write(content.encode(), [
         Citation(CitationKind.PARAPHRASE, TextLocator(0, 8), [hit.ref]),
         Citation(CitationKind.PARAPHRASE, TextLocator(9, 20), [SelfRef(TextLocator(0, 8))]),
-    ],
-        format=Format.MARKDOWN,
-        policy=ALLOW_GAPS,
-    )).version
+    ], format=Format.MARKDOWN, policy=ALLOW_GAPS, name="self"))
     trace = await bond.trace(Ref(v, TextLocator(9, 20)))
     [first] = trace.edges_at(trace.root)
     [finding] = first.citation.supports
@@ -145,18 +149,13 @@ async def test_self_supports(bond, case):
 
 
 async def test_summary_of_a_summary_resolves_to_the_page(bond, case):
-    await bond.write_document("summary", SUMMARY.encode(), await build_citations(bond, case), format=Format.MARKDOWN)
+    await bond.write(SUMMARY.encode(), await build_citations(bond, case), format=Format.MARKDOWN, name="summary")
     second = "Inspection: active drip from the bathroom ceiling."
-    [hit] = await bond.search("Active drip from the bathroom ceiling light fixture.", documents=["summary"])
-    result = await bond.write_document(
-        "brief",
-        second.encode(),
-        [
+    [hit] = await bond.search("Active drip from the bathroom ceiling light fixture.", names=["summary"])
+    result = await bond.write(second.encode(), [
         Citation(CitationKind.PARAPHRASE, TextLocator(0, len(second)), [hit.ref])
-    ],
-        format=Format.MARKDOWN,
-    )
-    [leaf] = leaves(await bond.trace(Ref(result.version, TextLocator(0, len(second)))))
+    ], format=Format.MARKDOWN, name="brief")
+    [leaf] = leaves(await bond.trace(Ref(result, TextLocator(0, len(second)))))
     assert leaf.version == case["pdf"]
     assert isinstance(leaf.locator, PdfLocator) and leaf.locator.page == 1
 
@@ -223,7 +222,7 @@ async def test_ocr_output_is_stored_byte_for_byte(bond, case):
     # Re-importing is idempotent.
     again = await import_reducto(bond, case["pdf"], (FIXTURES / "fax_case_001.reducto.json").read_bytes(),
                                  "fax_case_001.reducto")
-    assert again.version == case["fax"]
+    assert again == case["fax"]
 
 
 async def test_reimporting_new_ocr_output_on_a_log_keeps_the_old_one(log):
@@ -232,11 +231,11 @@ async def test_reimporting_new_ocr_output_on_a_log_keeps_the_old_one(log):
     ocr["job_id"] = "synthetic-0002"
     other = await import_reducto(bond, case["pdf"], json.dumps(ocr, indent=2, ensure_ascii=False).encode(),
                                  "fax_case_001.reducto")
-    assert other.version != case["fax"]
+    assert other != case["fax"]
     # A host with no filing lists both: each is its own version, and both are searched and traceable.
     assert len(await supported(bond, "Active drip")) == 2
     assert len(await supported(bond, "Active drip", within=Ref(case["fax"], VersionLocator()))) == 1
-    assert isinstance((await bond.citations(other.version))[0].claim, JsonLocator)
+    assert isinstance((await bond.citations(other))[0].claim, JsonLocator)
 
 
 async def test_transcriptions_of_one_pdf_under_different_names_coexist(bond, case):
@@ -256,8 +255,13 @@ async def test_a_trace_limit_keeps_the_nearest_and_says_so(bond, case):
 
 
 async def test_a_trace_carries_the_support_check_of_the_same_walk(bond, case):
-    result = await bond.write_document("summary", SUMMARY.encode(), await build_citations(bond, case), format=Format.MARKDOWN)
-    ref = Ref(result.version, claim_locator(SUMMARY, "No significant damage to other rooms."))
+    result = await bond.write(
+        SUMMARY.encode(),
+        await build_citations(bond, case),
+        format=Format.MARKDOWN,
+        name="summary",
+    )
+    ref = Ref(result, claim_locator(SUMMARY, "No significant damage to other rooms."))
     for kwargs in ({}, {"max_depth": 0}, {"max_depth": 1}, {"limit": 2}):
         assert (await bond.trace(ref, **kwargs)).support == await bond.check_support(ref, **kwargs)
     bounded = await bond.trace(ref, limit=2)

@@ -14,7 +14,7 @@ from bond.folder import Folder
 from bond.host import Blob
 from bond.ids import dumps, hash_bytes
 from bond.manifest import Output, manifest, now
-from bond.models import Document, Issue, Workspace, WriteResult
+from bond.models import Issue, Listing, Workspace
 from bond.parsers import JsonDoc, Malformed
 from bond.sources import add
 from bond.workspaces import Fixed
@@ -37,9 +37,16 @@ def folder(bond: Bond) -> Folder:
 
 
 async def ingest(bond: Bond, name: str, source: bytes | str | Path, *, format: Format | None = None,
-                 replace: bool = False) -> WriteResult:
+                 replace: bool = False) -> VersionId:
     """Add a source to bond's host under name (as a person does), and say its ref."""
-    return WriteResult(await add(bond, name, source, format=format, replace=replace))
+    return await add(bond, name, source, format=format, replace=replace)
+
+
+async def listed(bond: Bond, name: str) -> Listing:
+    """What bond's host lists under name, which the test knows is there."""
+    found = await bond.find(name)
+    assert found is not None, f"nothing is listed as {name!r}"
+    return found
 
 
 @pytest.fixture
@@ -67,8 +74,8 @@ class Log:
             self.listed.append(ref)
         return ref
 
-    async def catalog(self) -> Sequence[Document]:
-        return [Document(ref[-12:], ref, self.blobs[ref].format) for ref in self.listed]
+    async def catalog(self) -> Sequence[Listing]:
+        return [Listing(ref[-12:], ref, self.blobs[ref].format) for ref in self.listed]
 
     async def read(self, refs: Sequence[VersionId]) -> Mapping[VersionId, Blob]:
         return {r: self.blobs[r] for r in refs if r in self.blobs}
@@ -124,14 +131,14 @@ async def store_unchecked(bond: Bond, content: str, citations: list[Citation], d
     data = content.encode()
     pins = {s.version: await bond._pin(s.version) for c in citations for s in c.supports if isinstance(s, Ref)}
     body = manifest(hash_bytes(data), Format.MARKDOWN, citations, pins)
-    return await bond.corpus.put(Output(data, Format.MARKDOWN, tuple(citations), body, document))
+    return await bond.corpus.put(Output(data, Format.MARKDOWN, body, document))
 
 
 async def planned_issues(bond: Bond, document: str, content: str | bytes, citations: list[Citation],
                    **kwargs: Any) -> list[Issue]:
-    """Every issue a write would be refused for, found by planning it: nothing is stored."""
+    """Every issue a write would be refused for, found by checking it: nothing is stored."""
     try:
-        await bond.plan_write(document, content, citations, **kwargs)
+        await bond.check(content, citations, name=document, **kwargs)
     except WriteError as e:
         return e.errors
     return []
@@ -156,17 +163,16 @@ def json_doc(text: str) -> JsonDoc:
     return doc
 
 
-async def transcribe(bond: Bond, document: str) -> WriteResult:
+async def transcribe(bond: Bond, document: str) -> VersionId:
     """Read the PDF document holds with pypdf, and write its text as `<document>.pypdf`: what a host does with a
     producer's output, here the one Bond runs."""
     from bond.importers import text_layer
 
-    pdf = (await bond.document(document)).ref
+    pdf = (await listed(bond, document)).ref
     output, cited = text_layer.transcribe(await bond.blob(pdf), pdf)
     name = f"{document}.pypdf"
     existing = await bond.find(name)  # this helper is the only writer of its transcriptions
-    return await bond.write_document(name, output, cited, format=Format.JSON,
-                                     replaces=existing.ref if existing else None)
+    return await bond.write(output, cited, format=Format.JSON, name=name, replaces=existing.ref if existing else None)
 
 
 def fixed(workspaces: Mapping[str, Bond]) -> Fixed:

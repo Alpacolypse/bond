@@ -1,7 +1,7 @@
 """Reducto's parse of a PDF, cited as its transcription (bond.importers).
 
 Bond doesn't call Reducto: whoever runs it (a deployment, an ingestion pipeline) records its parse with
-bond.write_document(name, parse, citations(parse, pdf), format=Format.JSON), or import_reducto(...)
+bond.write(parse, citations(parse, pdf), format=Format.JSON, name=name), or import_reducto(...)
 for a PDF not added yet. The
 parse is stored unchanged and cited without converting any vendor value:
 
@@ -27,7 +27,7 @@ from collections.abc import Mapping, Sequence
 from ..api import Bond
 from ..jsonvalue import JsonValue
 from ..locators import JsonLocator, PdfLocator
-from ..models import Citation, CitationKind, Format, Ref, SelfRef, VersionId, WriteResult
+from ..models import Citation, CitationKind, Format, Ref, SelfRef, VersionId
 from ..parsers import JsonDoc, Malformed
 from . import OutputError
 
@@ -48,7 +48,7 @@ def citations(parse: bytes, pdf: VersionId) -> list[Citation]:
         raise OutputError(str(e)) from None
 
 
-async def import_reducto(bond: Bond, pdf: VersionId, parse: bytes, name: str) -> WriteResult:
+async def import_reducto(bond: Bond, pdf: VersionId, parse: bytes, name: str) -> VersionId:
     """Write the Reducto parse of the PDF at version pdf (a source the host has) as `name`.
 
     Each block's fields are cited to the page. `parse` is the vendor's JSON output, written byte-for-byte. Importing
@@ -56,8 +56,8 @@ async def import_reducto(bond: Bond, pdf: VersionId, parse: bytes, name: str) ->
     before anything is written.
     """
     existing = await bond.find(name)  # the importer is the only writer of its parses
-    return await bond.write_document(name, parse, citations(parse, pdf), format=Format.JSON,
-                                     replaces=None if existing is None else existing.ref)
+    return await bond.write(parse, citations(parse, pdf), format=Format.JSON, name=name,
+                            replaces=None if existing is None else existing.ref)
 
 
 def parse_citations(parsed: JsonDoc, pdf: VersionId) -> list[Citation]:

@@ -65,7 +65,7 @@ async def retitle(bond: Bond) -> None:
     so the folder keeps them."""
     folder = bond.corpus
     assert isinstance(folder, Folder)
-    for doc in await bond.documents():
+    for doc in await bond.listing():
         if doc.name in TITLES:
             folder.retitle(doc.name, TITLES[doc.name])
 
@@ -266,7 +266,7 @@ async def ingest(bond: Bond) -> dict[str, VersionId]:
     ocr = (FIXTURES / "fax_case_001.reducto.json").read_bytes()
     fax = await import_reducto(bond, pdf, ocr, "fax_case_001.reducto")
     policy = await add(bond, "policy_ip112", FIXTURES / "policy_ip112.md")
-    return {"pdf": pdf, "fax": fax.version, "policy": policy}
+    return {"pdf": pdf, "fax": fax, "policy": policy}
 
 
 async def ingest_expenses(bond: Bond) -> VersionId:
@@ -340,38 +340,43 @@ async def main() -> int:
     with tempfile.TemporaryDirectory() as root:
         bond = Folder(root).bond()
         docs = await ingest(bond)
-        result = await bond.write_document("summary_case_001", SUMMARY.encode(), await build_citations(bond, docs), format=Format.MARKDOWN)
-        print(f"wrote summary {result.version[:12]}… with {len(await bond.citations(result.version))} citations, "
+        result = await bond.write(
+            SUMMARY.encode(),
+            await build_citations(bond, docs),
+            format=Format.MARKDOWN,
+            name="summary_case_001",
+        )
+        print(f"wrote summary {result[:12]}… with {len(await bond.citations(result))} citations, "
               "every word accounted for\n")
 
-        ref = Ref(result.version, claim_locator(SUMMARY, "No significant damage to other rooms."))
+        ref = Ref(result, claim_locator(SUMMARY, "No significant damage to other rooms."))
         await print_trace(bond, await bond.trace(ref))
         print()
-        ref = Ref(result.version, claim_locator(SUMMARY, "Six weeks of letters and calls, with no response"))
+        ref = Ref(result, claim_locator(SUMMARY, "Six weeks of letters and calls, with no response"))
         await print_trace(bond, await bond.trace(ref))
 
         expenses = await ingest_expenses(bond)
-        history = await bond.write_document(
-            "expense_history_case_001",
+        history = await bond.write(
             EXPENSE_HISTORY.encode(),
             await build_citations(bond, {"expenses": expenses}, EXPENSE_HISTORY, EXPENSE_CITATIONS),
             format=Format.MARKDOWN,
+            name="expense_history_case_001",
         )
-        print(f"\nwrote expense history {history.version[:12]}… citing a CSV by cell, row and column\n")
+        print(f"\nwrote expense history {history[:12]}… citing a CSV by cell, row and column\n")
         for phrase in ("Four expenses were logged between 2026-08-05 and 2026-09-30, for $2,665.00 in all.",
                        "no response", "The ceiling repair is awaiting the landlord"):
-            await print_trace(bond, await bond.trace(Ref(history.version, claim_locator(EXPENSE_HISTORY, phrase))))
+            await print_trace(bond, await bond.trace(Ref(history, claim_locator(EXPENSE_HISTORY, phrase))))
             print()
 
-        rollup = await bond.write_document(
-            "expense_rollup_case_001",
+        rollup = await bond.write(
             EXPENSE_ROLLUP.encode(),
             await build_citations(bond, {"expenses": expenses}, EXPENSE_ROLLUP, ROLLUP_CITATIONS),
             format=Format.CSV,
+            name="expense_rollup_case_001",
         )
         print("wrote an expense rollup table, cited by row, column, cell and part of a cell; as an agent reads it:\n")
         print((await Tools(bond).read("expense_rollup_case_001")).text)
-        await print_trace(bond, await bond.trace(Ref(rollup.version, CsvLocator(4, 3))))  # the total
+        await print_trace(bond, await bond.trace(Ref(rollup, CsvLocator(4, 3))))  # the total
     return 0
 
 

@@ -33,7 +33,7 @@ def no_text_note(formats: Sequence[Format]) -> str | None:
 
 @dataclass(frozen=True)
 class NewSource:
-    """A file to add: the document name it goes under, and its bytes."""
+    """A file to add: the name it goes under, and its bytes."""
 
     name: str
     data: bytes
@@ -41,9 +41,9 @@ class NewSource:
 
 @dataclass(frozen=True)
 class Added:
-    """A file added, or not, because the document already held exactly those bytes."""
+    """A file added, or not, because its name already held exactly those bytes."""
 
-    document: str
+    name: str
     added: bool
 
 

@@ -182,8 +182,8 @@ def run_add(args: argparse.Namespace) -> int:
             hint = "; use --as for another name, or --update" if "already has a document" in str(e) else ""
             raise BondError(f"{e}{hint}") from None
         for f, done in zip(args.files, result.added, strict=True):
-            print(f"added {f} to {workspace!r} as {done.document!r}" if done.added else
-                  f"{done.document!r} in {workspace!r} already is {f}; nothing added")
+            print(f"added {f} to {workspace!r} as {done.name!r}" if done.added else
+                  f"{done.name!r} in {workspace!r} already is {f}; nothing added")
         if result.note:
             print(result.note)
         for f in files:
@@ -219,7 +219,12 @@ def run_transcribe(args: argparse.Namespace) -> int:
 async def _transcribe(args: argparse.Namespace, bond: Bond) -> int:
     from .importers import reducto, text_layer
 
-    version = VersionId(args.source) if args.source is not None else (await bond.document(args.document)).ref
+    if args.source is not None:
+        version = VersionId(args.source)
+    elif (listed := await bond.find(args.document)) is not None:
+        version = listed.ref
+    else:
+        raise BondError(f"nothing in {bond.workspace.name!r} is named {args.document!r}")
     source = await bond.blob(version)
     fmt = (await details.version(bond, version)).format
     if spec(fmt).has_text:
@@ -236,9 +241,9 @@ async def _transcribe(args: argparse.Namespace, bond: Bond) -> int:
         output, cited = text_layer.transcribe(source, version)
     name = f"{args.document}.{producer}"
     existing = await bond.find(name)  # bond transcribe is the only writer of its output documents
-    result = await bond.write_document(name, output, cited, format=Format.JSON,
-                                       replaces=existing.ref if existing else None)
-    print(f"{name!r} already is this transcription; nothing written" if existing and existing.ref == result.version
+    written = await bond.write(output, cited, format=Format.JSON, name=name,
+                               replaces=existing.ref if existing else None)
+    print(f"{name!r} already is this transcription; nothing written" if existing and existing.ref == written
           else f"transcribed {args.document!r} as {name!r}")
     return 0
 
