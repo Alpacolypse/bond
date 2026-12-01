@@ -14,7 +14,7 @@ from bond import (
     SourceChainStatus,
     TextLocator,
     WholeVersionLocator,
-    details,
+    inspection,
 )
 from bond import (
     CitationKind as K,
@@ -22,7 +22,9 @@ from bond import (
 from bond.authoring import AuthoringTools, SourceChainIssue
 from bond.locators import Locator, TableLocator
 from bond.models import SourceChainReason
-from bond.parsers import CsvDoc, Malformed, MarkdownDoc, ParsedDoc
+from bond.parsers.base import Malformed, ParsedDoc
+from bond.parsers.markdown import MarkdownDoc
+from bond.parsers.table import CsvDoc
 from conftest import ingest, json_doc, local, refused, written
 
 
@@ -182,7 +184,7 @@ async def test_citation_changes_change_identity_even_when_bytes_match(bond):
         document_name="b",
     )
     assert a != b
-    assert (await details.get_version(bond, a)).content_hash == (await details.get_version(bond, b)).content_hash
+    assert (await inspection.get_version(bond, a)).content_hash == (await inspection.get_version(bond, b)).content_hash
 
 
 async def test_trace_reports_gaps_inside_partly_cited_ancestry_and_honest_limits(bond):

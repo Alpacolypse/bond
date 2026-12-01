@@ -9,9 +9,8 @@ from collections.abc import Mapping, Sequence
 
 from bond import Bond, Citation, CitationKind, ContentRef, Format, TextLocator, WholeVersionLocator
 from bond.authoring import AuthoringTools, WriteSuccess
-from bond.host import VersionContent
-from bond.manifest import PreparedVersion
-from bond.models import DocumentEntry, VersionId
+from bond.backend import VersionContent
+from bond.models import DocumentEntry, PreparedVersion, VersionId
 from conftest import Log, ingest
 
 

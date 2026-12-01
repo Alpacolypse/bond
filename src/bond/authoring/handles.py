@@ -14,7 +14,7 @@ A handle is a version's name (the start of its ref's digest, ids.ref_digest) fol
 A JSON value is named by its JSON Pointer, written in its URI form (RFC 6901, section 6): characters outside
 a safe set are percent-encoded, so a handle never contains a space, a quote or an unescaped "@". Bond stores
 JSON locators as positional paths, so a handle's pointer is a Pointer here, and becomes a locator only in its
-version (details.locate_pointer); the tools translate both ways. Both functions are pure; resolving the id
+version (inspection.locate_pointer); the tools translate both ways. Both functions are pure; resolving the id
 prefix to a version is the tools' business.
 """
 
@@ -85,7 +85,7 @@ def format_handle(version_prefix: str, locator: Locator | Pointer) -> str:
             pointer = quote(locator.pointer, safe=_SAFE) if locator.pointer else "#"
             return version_prefix + pointer + _span(locator.span)
         case JsonLocator():
-            raise TypeError("a JSON value's handle names it by pointer: pass its Pointer (details.pointer)")
+            raise TypeError("a JSON value's handle names it by pointer: pass its Pointer (inspection.pointer)")
         case PdfLocator():
             return f"{version_prefix}:p{locator.page + 1}:" + ",".join(repr(float(v)) for v in locator.bbox)
         case TableLocator():

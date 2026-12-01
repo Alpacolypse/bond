@@ -24,11 +24,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from ..api import Bond
+from ..engine import Bond
 from ..jsonvalue import JsonValue
 from ..locators import JsonLocator, PdfLocator
 from ..models import Citation, CitationKind, ContentRef, DraftRef, Format, VersionId
-from ..parsers import JsonDoc, Malformed
+from ..parsers.base import Malformed
+from ..parsers.json import JsonDoc
 from . import InvalidImportOutput
 
 NAME = "reducto"  # import_parse writes a parse as "<document>.reducto"

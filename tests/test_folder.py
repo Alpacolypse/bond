@@ -6,8 +6,11 @@ answers as the first did.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 
@@ -22,8 +25,9 @@ from bond import (
     VersionId,
     WholeVersionLocator,
     WriteError,
-    details,
+    workspace_queries,
 )
+from bond import folder as folder_module
 from bond.authoring import AuthoringTools, Edit, ToolError
 from bond.folder import FolderBackend
 from bond.ids import hash_bytes, ref_digest
@@ -70,8 +74,8 @@ async def scenario(bond: Bond, policy_name: str = "policy", fax_name: str = "fax
         "verify": await bond.verify_provenance(await bond.resolve_version_id("summary.md")),
         "transcriptions": await bond.list_transcription_versions(fax),
         "cited_by": sorted(c.id for c in await bond.find_citations_to(ContentRef(policy, WholeVersionLocator()))),
-        "counts": await details.citation_counts(bond),
-        "edges": sorted(map(repr, await details.citation_edges(bond))),
+        "counts": await workspace_queries.citation_counts(bond),
+        "edges": sorted(map(repr, await workspace_queries.citation_edges(bond))),
     }
 
 
@@ -243,3 +247,50 @@ async def test_an_agent_recovers_a_document_a_person_edited_by_writing_it_again(
     [hit] = await tools.search_text(QUOTE, document_name="policies/ip112.md")
     written(await tools.write_document(name, f'<bond:cite kind="quote" from="{hit.citation_handle}">{hit.text}</bond:cite>\n', base))
     assert FolderBackend(tmp_path).drift() == [] and (tmp_path / name).read_text().startswith(QUOTE)
+
+
+def test_lock_retries_windows_access_denied_during_handoff(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    backend = FolderBackend(tmp_path)
+    lock = backend.meta / "lock"
+    monkeypatch.setattr(folder_module, "sys", SimpleNamespace(platform="win32"))
+    original_open = os.open
+    failures = iter((PermissionError(13, "lock pending deletion"), FileExistsError(17, "another writer")))
+
+    def opening(path, flags):
+        if error := next(failures, None):
+            raise error
+        return original_open(path, flags)
+
+    with patch.object(folder_module.os, "open", side_effect=opening) as attempt, patch.object(folder_module.time, "sleep") as pause:
+        with backend._lock():
+            assert lock.is_file()
+        assert attempt.call_count == 3
+        assert pause.call_count == 2
+    assert not lock.exists()
+
+
+@pytest.mark.parametrize(("platform", "attempts"), [("win32", 2), ("linux", 1)])
+def test_lock_reports_persistent_permission_errors(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, platform: str, attempts: int):
+    backend = FolderBackend(tmp_path)
+    monkeypatch.setattr(folder_module, "sys", SimpleNamespace(platform=platform))
+    denied = PermissionError(13, "permission denied")
+    with patch.object(folder_module.os, "open", side_effect=denied) as attempt, patch.object(folder_module, "time") as clock:
+        clock.monotonic.side_effect = [0, 0, folder_module.LOCK_TIMEOUT + 1]
+        with pytest.raises(PermissionError) as error, backend._lock():
+            pytest.fail("a denied lock must not admit a writer")
+        assert error.value is denied
+        assert attempt.call_count == attempts
+        assert clock.sleep.call_count == attempts - 1
+    assert not (backend.meta / "lock").exists()
+
+
+def test_lock_timeout_preserves_another_writers_lock(tmp_path: Path):
+    backend = FolderBackend(tmp_path)
+    lock = backend.meta / "lock"
+    lock.touch()
+    with patch.object(folder_module, "time") as clock:
+        clock.monotonic.side_effect = [0, folder_module.LOCK_TIMEOUT + 1]
+        with pytest.raises(BondError, match="another writer"), backend._lock():
+            pytest.fail("a held lock must not admit another writer")
+        clock.sleep.assert_not_called()
+    assert lock.is_file()

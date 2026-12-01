@@ -28,18 +28,30 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 import uuid
 from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 
-from .api import Bond, ReadableWorkspaces
+from .backend import VersionContent
+from .engine import Bond, ReadableWorkspaces
 from .formats import from_suffix
-from .host import VersionContent
 from .ids import hash_bytes
-from .manifest import PreparedVersion, from_manifest, now
-from .models import BondError, DocumentEntry, Format, Issue, IssueCode, VersionId, WorkspaceInfo, WriteError
+from .manifest import from_manifest
+from .models import (
+    BondError,
+    DocumentEntry,
+    Format,
+    Issue,
+    IssueCode,
+    PreparedVersion,
+    VersionId,
+    WorkspaceInfo,
+    WriteError,
+)
+from .timestamps import now
 
 META = ".bond"
 LOCK_TIMEOUT = 10.0  # seconds a write waits for another writer's lock before giving up
@@ -123,7 +135,7 @@ class FolderBackend:
         return {v: body for v in version_ids if (body := self._manifest(v)) is not None}
 
     async def validate_write(self, prepared_version: PreparedVersion) -> Sequence[Issue]:
-        """Why the folder wouldn't put output where it asks to go (bond.host.WriteValidator): a name that isn't a path in the
+        """Why the folder wouldn't put output where it asks to go (bond.backend.WriteValidator): a name that isn't a path in the
         folder, or one that would replace a file other than the version it says it replaces (stale_base), or replace
         one without saying so (name_taken)."""
         return self._placement(prepared_version)
@@ -290,7 +302,12 @@ class FolderBackend:
                 if time.monotonic() > deadline:
                     raise BondError(f"another writer has held {lock} for {LOCK_TIMEOUT:.0f}s; if none is running, "
                                     "remove it") from None
-                time.sleep(0.01)
+            except PermissionError:
+                # Windows can deny creation while the previous lock is still pending deletion.
+                # Retry within the same deadline; persistent permission failures retain their error.
+                if sys.platform != "win32" or time.monotonic() > deadline:
+                    raise
+            time.sleep(0.01)
         try:
             yield
         finally:

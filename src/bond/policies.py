@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from .locators import Locator
 from .models import Citation, CitationKind, Issue, IssueCode
 from .normalize import clip
-from .parsers import ParsedDoc
+from .parsers.base import ParsedDoc
 
 
 @dataclass(frozen=True)

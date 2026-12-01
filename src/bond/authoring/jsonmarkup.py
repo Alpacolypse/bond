@@ -25,7 +25,8 @@ from collections.abc import Callable, Mapping, Sequence
 from ..jsonvalue import JsonObject, JsonValue, literal
 from ..locators import JsonLocator, Locator, Span, format_pointer
 from ..models import Citation, CitationKind, ContentRef
-from ..parsers import Malformed, load_json
+from ..parsers.base import Malformed
+from ..parsers.json import load_json
 from . import markup
 from .drafts import Compiled, Entry
 from .markup import CLOSE_ANCHOR, CLOSE_TAG, Element, Unrenderable

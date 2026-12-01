@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 import seed
 
-from bond import Bond, CitationKind, ContentRef, Format, WholeVersionLocator, details
+from bond import Bond, CitationKind, ContentRef, Format, WholeVersionLocator, inspection
 from bond.authoring import AGENT_POLICY, AuthoringTools
 from bond.jsonvalue import JsonValue
 from bond.locators import locator_from_dict
@@ -134,5 +134,5 @@ async def test_the_words_are_in_the_store_so_their_absence_from_records_means_so
     text = await store.read_text(ContentRef(summary.version_id, WholeVersionLocator()))
     assert text is not None and "CL-QX7731" in text
     [cited] = await store.list_citations(summary.version_id)
-    assert await details.pointer(store, ContentRef(summary.version_id, cited.subject)) == "/CL-QX7731/Zelphine Quarrow"
-    assert "CL-QX7731" in await details.pointer(store, cited.evidence_refs[0])
+    assert await inspection.pointer(store, ContentRef(summary.version_id, cited.subject)) == "/CL-QX7731/Zelphine Quarrow"
+    assert "CL-QX7731" in await inspection.pointer(store, cited.evidence_refs[0])

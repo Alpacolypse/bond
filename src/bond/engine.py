@@ -3,7 +3,7 @@
 Prepare and save immutable versions, read content, inspect citation coverage, check source chains,
 trace provenance, and verify stored evidence. Document names belong to the workspace backend.
 Reads may follow the deployment's readable workspace links; writes stay in this workspace.
-Advanced inspection is in bond.details, and the viewer adapter is in bond.http.viewer.
+Advanced inspection is in bond.inspection, and the viewer adapter is in bond.http.viewer.
 """
 
 from __future__ import annotations
@@ -14,9 +14,9 @@ from contextlib import ExitStack
 from dataclasses import dataclass, replace
 from typing import Any, Concatenate
 
-from . import derived, kinds
+from . import citation_validation, parse_cache, workspace_queries
+from .backend import WorkspaceBackend, WriteValidator
 from .formats import parse, sniff, spec
-from .host import Reads, WorkspaceBackend, WriteValidator
 from .ids import citation_id, hash_bytes
 from .locators import (
     JsonLocator,
@@ -28,7 +28,7 @@ from .locators import (
     contains,
     overlaps,
 )
-from .manifest import PreparedVersion, VersionRecord, manifest
+from .manifest import manifest
 from .models import (
     Citation,
     CitationCoverage,
@@ -40,6 +40,7 @@ from .models import (
     Format,
     Issue,
     IssueCode,
+    PreparedVersion,
     ProvenanceTrace,
     SearchMatch,
     SourceChainReport,
@@ -49,12 +50,14 @@ from .models import (
     UnreadableVersion,
     Version,
     VersionId,
+    VersionRecord,
     WorkspaceInfo,
     WriteError,
 )
-from .parsers import Malformed, ParsedDoc
+from .parsers.base import Malformed, ParsedDoc
 from .policies import REQUIRE_CITATION_COVERAGE, CitationPolicy
-from .support import check_source_chains, partition, walk
+from .source_chains import check_source_chains, partition, walk
+from .workspace_reader import WorkspaceReader
 
 
 def _one_view[**P, R](
@@ -77,7 +80,7 @@ class Bond:
     """The engine on one workspace: it checks writes, grounds search results in exact spans, traces and verifies.
 
     Bond isn't the system of record. It reads a workspace through its host's WorkspaceBackend and hands each version it
-    accepts to the host's put (see bond.host; bond.folder is a host on a folder of files).
+    accepts to the host's put (see bond.backend; bond.folder is a host on a folder of files).
     A workspace is a world of its own, like a case: writes cite versions in it, or in the workspaces it links to
     (links), which a deployment decides and may change at any time. Safe to share across threads, with any
     host: Bond holds no connection or transaction of its own.
@@ -89,7 +92,7 @@ class Bond:
         one links to (see set_links)."""
         self.workspace = workspace
         self.backend = backend
-        self._source = Reads(backend)  # what the engine reads: the host's backend, and what follows from it
+        self._source = WorkspaceReader(backend)  # what the engine reads: the host's backend, and what follows from it
         self.set_readable_workspaces(readable_workspaces)
 
     async def _record(self, version: VersionId) -> VersionRecord | None:
@@ -305,7 +308,7 @@ class Bond:
         changes. Bond checks neither and files nothing; it passes them to the host, which may use them (a folder
         writes the file of that name) or refuse (a folder won't replace a file the writer didn't start from).
 
-        A host that checks what it keeps (bond.host.WriteValidator: a schema, a name) is asked here too, and its issues come
+        A host that checks what it keeps (bond.backend.WriteValidator: a schema, a name) is asked here too, and its issues come
         back with Bond's, so a check that passes is one put won't refuse for anything the host could see then.
         """
         data = content.encode("utf-8") if isinstance(content, str) else content
@@ -411,7 +414,7 @@ class Bond:
         def text_at(support: EvidenceRef) -> str | None:
             return (doc if isinstance(support, DraftRef) else cited[support.version_id]).read_text(support.locator)
 
-        return kinds.validate_citation(c, i, text_at)
+        return citation_validation.validate_citation(c, i, text_at)
 
     # --- what the host lists ------------------------------------------------
 
@@ -471,7 +474,7 @@ class Bond:
         """
         await self._check_ref(content_ref)
         return [
-            c for c in await self._source.supported_by(content_ref.version_id)
+            c for c in await workspace_queries.citing(self, content_ref.version_id)
             if any(s.version_id == content_ref.version_id and overlaps(s.locator, content_ref.locator) for s in c.evidence_refs)
         ]
 
@@ -579,10 +582,10 @@ class Bond:
     async def _loaded(self, version: VersionId) -> ParsedDoc | Malformed:
         """A version, parsed, or what is wrong with its bytes (missing, or malformed). The bytes are read from the
         host each time (once per view), so content the host no longer has is missing; the parse is shared by every
-        engine in the process, by the bytes' sha256 (bond.derived), and bytes that don't hash to it are malformed."""
+        engine in the process, by the bytes' sha256 (bond.parse_cache), and bytes that don't hash to it are malformed."""
         owner = await self._held(version)
         stored = await owner._version(version)
-        loaded = derived.parsed(stored.content_hash, stored.format, await owner._source.read_bytes(version))
+        loaded = parse_cache.parsed(stored.content_hash, stored.format, await owner._source.read_bytes(version))
         return Malformed("its blob is missing") if loaded is None else loaded
 
     async def _doc(self, version: VersionId) -> ParsedDoc:

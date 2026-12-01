@@ -183,4 +183,3 @@ def validate_citation(c: Citation, index: int, text_at: TextAt) -> list[Issue]:
     """Every problem with citation index's supports and claim, by the rules of its kind."""
     return [Issue(p.code, p.message, citation_index=index, locator=c.subject, hint=p.hint)
             for p in KINDS[c.kind].validate(c, text_at)]
-

@@ -14,7 +14,7 @@ from bond import (
     JsonLocator,
     VersionId,
     WholeVersionLocator,
-    details,
+    inspection,
 )
 from bond.authoring import AuthoringTools
 from bond.authoring.jsonmarkup import canonical, compile, render
@@ -150,10 +150,10 @@ async def test_an_agent_writes_a_cited_json_document(bond, case):
     })
     written(await tools.write_document("intake", draft, format=Format.JSON))
     version = await bond.resolve_version_id("intake")
-    assert (await details.get_version(bond, version)).format is Format.JSON
+    assert (await inspection.get_version(bond, version)).format is Format.JSON
     assert await content(bond, version) == canonical({"complaint": FIRST, "hip": SECOND, "weeks": 8})
-    weeks = next(iter([c for c in await bond.list_citations(version) if ContentRef(version, c.subject) == await details.locate_pointer(bond, version, "/weeks")]))
-    assert weeks.evidence_refs == [await details.locate_pointer(bond, version, "/complaint", (0, len(FIRST)))]
+    weeks = next(iter([c for c in await bond.list_citations(version) if ContentRef(version, c.subject) == await inspection.locate_pointer(bond, version, "/weeks")]))
+    assert weeks.evidence_refs == [await inspection.locate_pointer(bond, version, "/complaint", (0, len(FIRST)))]
     # Read back, the draft writes the same version.
     reading = await tools.read_document("intake", include_citation_markup=True)
     written(await tools.write_document("intake", reading.text, reading.version_handle))
@@ -221,7 +221,7 @@ async def test_every_seeded_json_document_round_trips(tmp_path, case_id):
     bond = local(tmp_path / "store")
     await seed.seed(bond, case_id)
     tools = AuthoringTools(bond, ALLOW_UNCOVERED_CONTENT)  # the round trip is under test, not the agent policy
-    documents = [d for d in await bond.list_documents() if (await details.get_version(bond, d.version_id)).format is Format.JSON
+    documents = [d for d in await bond.list_documents() if (await inspection.get_version(bond, d.version_id)).format is Format.JSON
                 and await bond.backend.read_manifests([d.version_id])]  # what Bond wrote: a source is its host's, not Bond's
     assert len(documents) >= 1
     for doc in documents:

@@ -16,7 +16,7 @@ from bond import (
     UnknownVersionId,
     WholeVersionLocator,
     WriteError,
-    details,
+    inspection,
 )
 from bond import IssueCode as E
 from conftest import folder, ingest, listed
@@ -34,7 +34,7 @@ async def test_a_folder_files_a_write_under_its_name_and_replaces_it_from_its_ba
     assert (await bond.resolve_version_id("note")) == v2
     assert (folder(bond).root / "note").read_bytes() == b"Two."
     # The folder keeps no old bytes: what was listed before can no longer be read.
-    assert not await details.readable(bond, v1)
+    assert not await inspection.readable(bond, v1)
 
 
 async def test_a_folder_refuses_to_replace_what_the_writer_didnt_start_from(bond):
@@ -55,7 +55,7 @@ async def test_a_folder_refuses_to_replace_what_the_writer_didnt_start_from(bond
 
 
 async def test_a_check_reports_the_hosts_issues_with_bonds_own(bond):
-    # A folder checks where a write goes (bond.host.Checks), so a check, and a dry run, sees what put would refuse.
+    # A folder checks where a write goes (bond.backend.WriteValidator), so a check, and a dry run, sees what put would refuse.
     await bond.write_version(b"One.", source(), format=Format.MARKDOWN, document_name="note")
     with pytest.raises(WriteError) as e:
         await bond.prepare_version(b"Uncited claim.", [], format=Format.MARKDOWN, document_name="note")
@@ -101,7 +101,7 @@ async def test_one_version_can_be_listed_under_many_names(bond):
     fax = await ingest(bond, "case_002/fax.md", b"Fax text.")
     again = await ingest(bond, "case_007/fax.md", b"Fax text.")
     assert again == fax
-    assert await details.list_document_names(bond, fax) == ["case_002/fax.md", "case_007/fax.md"]
+    assert await inspection.list_document_names(bond, fax) == ["case_002/fax.md", "case_007/fax.md"]
 
 
 async def test_a_title_is_the_hosts(bond):

@@ -7,11 +7,10 @@ need them.
 
 from __future__ import annotations
 
-from .api import Bond
+from . import workspace_queries
+from .engine import Bond
 from .locators import JsonLocator, Locator, Span, overlaps
 from .models import (
-    CitationCounts,
-    CitationEdge,
     CitationKind,
     ContentRef,
     Format,
@@ -19,7 +18,8 @@ from .models import (
     Version,
     VersionId,
 )
-from .parsers import JsonDoc, Malformed
+from .parsers.base import Malformed
+from .parsers.json import JsonDoc
 
 
 async def get_version(bond: Bond, version: VersionId) -> Version:
@@ -40,7 +40,7 @@ async def refs(bond: Bond) -> list[VersionId]:
     for b in [bond, *bond.list_readable_workspaces()]:
         for v in await b._source.versions():
             found.setdefault(v.id)
-        for v in await b._source.outside():
+        for v in await workspace_queries.cited_elsewhere(b):
             found.setdefault(v)
     return list(found)
 
@@ -136,35 +136,3 @@ async def pointer(bond: Bond, ref: ContentRef) -> str:
 def covering_kinds(citations: list[StoredCitation], locator: Locator) -> frozenset[CitationKind]:
     """Kinds of the citations, all owned by one version, whose claims overlap a locator in it."""
     return frozenset(c.kind for c in citations if overlaps(c.subject, locator))
-
-
-# --- whole-workspace reads, for the viewer --------------------------------------------------------
-
-
-async def stored_citations(bond: Bond, version: VersionId) -> list[StoredCitation]:
-    """The citations a version was written with, wherever bond reads it from, in id order and without reading its
-    bytes; none if it is unreachable. Bond.list_citations gives them in reading order."""
-    owner = await bond._owner(version)
-    return [] if owner is None else await owner._citations_here(version)
-
-
-async def citing(bond: Bond, version: VersionId) -> list[StoredCitation]:
-    """Citations in bond's workspace with at least one support in version, whatever span it is."""
-    return await bond._source.supported_by(version)
-
-
-async def cited_elsewhere(bond: Bond) -> list[VersionId]:
-    """Versions citations in bond's workspace rest on that aren't stored in it: in workspaces it links to, or
-    unreachable (see owner)."""
-    return await bond._source.outside()
-
-
-async def citation_counts(bond: Bond) -> dict[VersionId, CitationCounts]:
-    """Per version of bond's workspace with citations: how many, how many rest on itself, and whether a
-    whole-version SOURCE covers it."""
-    return await bond._source.counts()
-
-
-async def citation_edges(bond: Bond) -> list[CitationEdge]:
-    """Supports between distinct versions, counted by citing version, cited version and kind."""
-    return await bond._source.edges()

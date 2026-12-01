@@ -46,8 +46,8 @@ from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING
 
-from . import details
-from .api import Bond
+from . import inspection
+from .engine import Bond
 from .formats import spec
 from .http.viewer import GRAPH_LIMIT
 from .local import LocalWorkspaceRegistry
@@ -229,7 +229,7 @@ async def _transcribe(args: argparse.Namespace, bond: Bond) -> int:
     else:
         raise BondError(f"nothing in {bond.workspace.name!r} is named {args.document!r}")
     source = await bond.read_bytes(version)
-    fmt = (await details.get_version(bond, version)).format
+    fmt = (await inspection.get_version(bond, version)).format
     if spec(fmt).supports_text_queries:
         raise BondError(f"{args.document!r} is {fmt.value}, which has text of its own: it is read, searched and "
                         "cited as it is, never transcribed")

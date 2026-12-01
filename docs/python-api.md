@@ -110,7 +110,7 @@ An unavailable dependency yields unresolved source chains and an explicit `unrea
 
 Supported formats are Markdown, JSON, CSV, TSV, symbolic reasoning policy (`.srg`), and PDF. Text queries use normalized literal phrase matching: case, whitespace, quote characters, ligatures, and line-break hyphens are folded while locators retain their exact positions in the original bytes.
 
-Use `TextLocator` for code-point ranges; `JsonLocator(position_path, span=None)` for JSON values by member position; `TableLocator(row=None, column=None, span=None)` for CSV/TSV cells, rows, and columns; `PdfLocator(page, bbox)` for normalized page regions; and `WholeVersionLocator()` for a whole version. Page, row, and column indexes are zero-based. JSON `position_path` contains positions, not keys; manifests retain the historical `path` field.
+Use `TextLocator` for code-point ranges; `JsonLocator(position_path, span=None)` for JSON values by member position; `TableLocator(row=None, column=None, span=None)` for CSV/TSV cells, rows, and columns; `PdfLocator(page, bbox)` for normalized page regions; and `WholeVersionLocator()` for a whole version. Page, row, and column indexes are zero-based. JSON `position_path` contains positions, not keys; JSON locators serialize these positions under `path`.
 
 `details.locate_pointer(bond, version_id, pointer)` converts a JSON Pointer to a `ContentRef`; `details.pointer(bond, content_ref)` converts back using the version's content. JSON keys never enter canonical manifest locators.
 
@@ -138,4 +138,4 @@ For another JSON producer, `build_json_citations(output, [JsonValueCitation(kind
 
 Only trusted writers should have policies allowing page-region transcription, classification, or description: Bond cannot check these declarations against the page's meaning. Agents receive none of these kinds by default.
 
-Advanced inspection functions remain in `bond.details`: `get_version`, `versions`, `list_document_names`, `describe_location`, `excerpt`, `claim_units`, and pointer conversion.
+Advanced inspection functions remain in `bond.inspection`: `get_version`, `versions`, `list_document_names`, `describe_location`, `excerpt`, `claim_units`, and pointer conversion.

@@ -5,7 +5,8 @@ import pytest
 from bond import Bond, ContentRef, Format, WholeVersionLocator, WriteError
 from bond.authoring import AuthoringTools, Edit
 from bond.formats import from_suffix, parse
-from bond.parsers import Malformed, SrgDoc
+from bond.parsers.base import Malformed
+from bond.parsers.srg import SrgDoc
 from conftest import FIXTURES, ingest, refused, written
 
 POLICY = '''# Repair and deduct intake

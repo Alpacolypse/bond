@@ -9,7 +9,7 @@ from bond import (
     UnknownVersionId,
     WholeVersionLocator,
     WriteError,
-    details,
+    inspection,
 )
 from conftest import FIXTURES, ingest, listed, local
 
@@ -23,7 +23,7 @@ async def test_read_returns_exact_content(bond):
     ref = await ingest(bond, "note", raw.encode(), format=Format.MARKDOWN)
     assert await bond.read_text(whole(ref)) == raw
     assert await bond.read_bytes(ref) == raw.encode()
-    assert (await details.get_version(bond, ref)).format is Format.MARKDOWN
+    assert (await inspection.get_version(bond, ref)).format is Format.MARKDOWN
     assert (await bond.resolve_version_id("note")) == ref
     # An ingested file is a version that is a source throughout.
     [c] = await bond.list_citations(ref)
@@ -35,8 +35,8 @@ async def test_the_same_bytes_are_the_same_version_wherever_they_are_listed(bond
     b = await ingest(bond, "policy", (FIXTURES / "policy_ip112.md").read_bytes(), replace=True)
     c = await ingest(bond, "other name", str(FIXTURES / "policy_ip112.md"))
     assert a == b == c  # a folder's source is its sha256
-    assert await details.list_document_names(bond, a) == ["other name", "policy"]
-    assert len(await details.versions(bond)) == 1
+    assert await inspection.list_document_names(bond, a) == ["other name", "policy"]
+    assert len(await inspection.versions(bond)) == 1
 
 
 async def test_ingesting_the_same_bytes_elsewhere_is_the_same_version(bond):
@@ -48,7 +48,7 @@ async def test_ingesting_the_same_bytes_elsewhere_is_the_same_version(bond):
 
 async def test_format_inference(bond):
     async def fmt(r):
-        return (await details.get_version(bond, r)).format
+        return (await inspection.get_version(bond, r)).format
 
     assert await fmt(await ingest(bond, "fax", FIXTURES / "fax_case_001.pdf")) is Format.PDF
     assert await fmt(await ingest(bond, "pdf bytes", (FIXTURES / "fax_case_001.pdf").read_bytes())) is Format.PDF
@@ -76,7 +76,7 @@ async def test_malformed_sources_are_rejected(bond):
         with pytest.raises(WriteError) as e:
             await ingest(bond, name, data, format=fmt)
         assert e.value.codes == [IssueCode.INVALID_CONTENT]
-    assert await details.versions(bond) == []
+    assert await inspection.versions(bond) == []
 
 
 async def test_unknown_version(bond):
@@ -99,7 +99,7 @@ async def test_ingest_takes_a_path_or_bytes(bond, tmp_path):
     table.write_bytes(b"code,amount\nR300,1250.00\n")
     # A path's suffix names its format; bytes are sniffed, and tables are never sniffed, so name them.
     from_path = await ingest(bond, "claims", table)
-    assert (await details.get_version(bond, from_path)).format is Format.CSV
+    assert (await inspection.get_version(bond, from_path)).format is Format.CSV
     assert (await ingest(bond, "claims copy", table.read_bytes(), format=Format.CSV)) == from_path
     # A folder names a source by its bytes alone, so the same bytes are one version, read in the format they were
     # first listed in: a host whose refs are content hashes can't tell two formats of one file apart.

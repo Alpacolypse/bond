@@ -21,7 +21,7 @@ from .models import (
     StoredCitation,
     VersionId,
 )
-from .parsers import ParsedDoc
+from .parsers.base import ParsedDoc
 
 
 class Graph(Protocol):

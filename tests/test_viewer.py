@@ -11,7 +11,7 @@ from bond import (
     JsonLocator,
     TextLocator,
     WholeVersionLocator,
-    details,
+    inspection,
 )
 from bond.http import viewer
 from case_001 import SUMMARY, build_citations, claim_locator
@@ -78,7 +78,7 @@ async def test_trace_nodes_carry_display_data(bond, case):
 
 async def test_trace_of_a_confidence_reaches_the_transcribed_text(bond, case):
     block = "/result/chunks/0/blocks/0"
-    g = await viewer.trace_provenance(bond, await details.locate_pointer(bond, case["fax"], f"{block}/confidence"), max_depth=1)
+    g = await viewer.trace_provenance(bond, await inspection.locate_pointer(bond, case["fax"], f"{block}/confidence"), max_depth=1)
     [judged] = [n for n in g["nodes"] if n["locator"].get("pointer") == f"{block}/content"]
     assert judged["kinds"] == ["transcription"] and judged["text"] == "FAX COVER SHEET"
 
@@ -86,7 +86,7 @@ async def test_trace_of_a_confidence_reaches_the_transcribed_text(bond, case):
 async def test_graph(bond, case, summary):
     g = await viewer.graph(bond)
     nodes = {n["version"]: n for n in g["nodes"]}
-    assert list(nodes) == [v.id for v in await details.versions(bond)]
+    assert list(nodes) == [v.id for v in await inspection.versions(bond)]
     assert nodes[case["pdf"]]["is_source"] and nodes[case["policy"]]["is_source"]
     assert not nodes[case["fax"]]["is_source"] and not nodes[summary]["is_source"]
     assert nodes[summary]["name"] == "summary"
@@ -121,7 +121,7 @@ async def test_a_summary_names_where_its_version_is_listed(bond):
     v = (await ingest(bond, "note", b"Two."))
     await ingest(bond, "elsewhere", b"Two.")  # the same version, under a second name
     s = viewer.Summaries(bond)
-    summary = await s.summary(await details.get_version(bond, v))
+    summary = await s.summary(await inspection.get_version(bond, v))
     assert (summary["name"], summary["documents"]) == ("elsewhere", ["elsewhere", "note"])
 
 

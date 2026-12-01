@@ -20,7 +20,7 @@ from collections import OrderedDict
 from .formats import parse
 from .ids import hash_bytes
 from .models import Format
-from .parsers import Malformed, ParsedDoc
+from .parsers.base import Malformed, ParsedDoc
 
 DEFAULT_BUDGET = 64 * 2**20
 """Bytes of source content whose parses are kept, by default. What a parse holds in memory is a small multiple of

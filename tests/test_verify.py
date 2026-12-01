@@ -15,9 +15,9 @@ from bond import (
     TextLocator,
     VersionId,
     WholeVersionLocator,
-    details,
+    inspection,
 )
-from bond.host import VersionContent
+from bond.backend import VersionContent
 from bond.models import Issue, SourceChainStatus
 from case_001 import SUMMARY, build_citations
 from conftest import Log, planned_issues, rewrite_record, store_unchecked
@@ -73,11 +73,11 @@ def codes(issues: list[Issue]) -> set[IssueCode]:
 async def test_a_checked_write_finds_everything_and_stores_nothing(bond, case):
     content = f"{FIRST}\n\nLandlord ignored every notice.\n"
     citations = [await quote(bond, TextLocator(0, len(FIRST)), case["fax"], FIRST)]
-    before, documents = await details.versions(bond), await bond.list_documents()
+    before, documents = await inspection.versions(bond), await bond.list_documents()
     [gap] = await prepare_version(bond, content, citations)
     assert gap.code is IssueCode.UNCOVERED_CONTENT and gap.version_id is None
     assert await planned_issues(bond, "draft", content, citations, format=Format.MARKDOWN, policy=ALLOW_UNCOVERED_CONTENT) == []
-    assert await details.versions(bond) == before and await bond.list_documents() == documents  # nothing was stored
+    assert await inspection.versions(bond) == before and await bond.list_documents() == documents  # nothing was stored
     assert (await bond.write_version(content, citations, format=Format.MARKDOWN, policy=ALLOW_UNCOVERED_CONTENT, document_name="draft"))
 
 
@@ -186,7 +186,7 @@ async def test_every_written_version_verifies_under_the_policy_it_was_written_wi
     ], format=Format.MARKDOWN, document_name="self"))
     # Supports into the version itself are checked as they were written: as SELF.
     assert await bond.verify_provenance(v) == []
-    for written in await details.versions(bond):
+    for written in await inspection.versions(bond):
         assert await bond.verify_provenance(written.id) == []
 
 

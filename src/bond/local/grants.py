@@ -3,7 +3,7 @@
 The agent starts with what was granted and can't grant itself anything. `list_workspaces()` lists what it can work in
 and, with the app view, shows the person a picker: their click grants, revokes or creates a workspace
 (view_workspaces, grant_workspace and new_workspace, app-only and acting as the person), and from the next call
-the agent works there. Grants live in the home (bond.local.home), so they outlast the process.
+the agent works there. Grants live in the home (bond.local.workspace_registry), so they outlast the process.
 """
 
 from __future__ import annotations
@@ -13,11 +13,11 @@ from dataclasses import dataclass
 
 from mcp.server.mcpserver import MCPServer
 
-from ..api import Bond
+from ..engine import Bond
 from ..mcp.server import AuthoringService, ToolDefinition, reported
 from ..mcp.server import create_server as mcp_server
 from ..mcp.view import ACTING, READING, ViewTools
-from .home import LocalWorkspaceRegistry, check_config
+from .workspace_registry import LocalWorkspaceRegistry, check_config
 
 GRANTING = """
 A person grants you workspaces: list_workspaces() lists the ones you can work in, and shows them a picker to grant \

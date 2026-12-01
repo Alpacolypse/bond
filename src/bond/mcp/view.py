@@ -45,8 +45,8 @@ from mcp.server.context import CallNext, HandlerResult, ServerRequestContext
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import CallToolResult, ListToolsResult, TextContent, ToolAnnotations
 
-from .. import details
-from ..api import Bond
+from .. import inspection
+from ..engine import Bond
 from ..formats import spec
 from ..models import BondError, VersionId
 from ..sources import SourceAddOutcome, SourceFile, add_sources
@@ -190,7 +190,7 @@ def attach_view(
         end = min(offset + BLOB_CHUNK, len(data))
         return BlobChunk(base64.b64encode(data[offset:end]).decode("ascii"), offset,
                          end if end < len(data) else None, len(data),
-                         spec((await details.get_version(bond, v)).format).media_type)
+                         spec((await inspection.get_version(bond, v)).format).media_type)
 
     # A big file comes in parts, as view_blob sends one out: hosts drop tool calls over ~150k characters. Parts
     # wait in a spool directory this process owns; an upload a restart interrupts is simply sent again.

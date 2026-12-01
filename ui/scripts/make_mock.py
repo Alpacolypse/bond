@@ -26,8 +26,8 @@ from bond import (  # noqa: E402
     DraftRef,
     Format,
     VersionId,
-    WholeVersionLocator,
-    details,  # noqa: E402
+    WholeVersionLocator,  # noqa: E402
+    inspection,  # noqa: E402
 )
 from bond.folder import FolderBackend  # noqa: E402
 from bond.http import viewer  # noqa: E402
@@ -103,7 +103,7 @@ async def main() -> int:
 
         versions, citations = [], []
         summaries = viewer.Summaries(bond)
-        for version in await details.versions(bond):
+        for version in await inspection.versions(bond):
             summary = await summaries.summary(version)
             versions.append({
                 "version": version.id, "content_hash": version.content_hash, "name": summary["name"],
@@ -111,7 +111,7 @@ async def main() -> int:
                 "content": None if version.format is Format.PDF else await bond.read_text(ContentRef(version.id, WholeVersionLocator())),
                 # Each unit with its text as the server computes it, so the mock needn't parse every format.
                 "units": [{"locator": await viewer.shown(bond, u), "text": await bond.read_text(u)}
-                          for u in await details.claim_units(bond, version.id)],
+                          for u in await inspection.claim_units(bond, version.id)],
                 "gaps": (await viewer.claim_annotations(bond, version.id))["gaps"],
             })
             citations += await viewer.serialize_citations(bond, await bond.list_citations(version.id))

@@ -35,14 +35,15 @@ from bond import (
     JsonLocator,
     VersionId,
     WholeVersionLocator,
-    details,
+    inspection,
 )
 from bond.importers.reducto import import_parse
 from bond.jsonvalue import JsonObject
 from bond.local import DECISIONS, LocalWorkspaceRegistry
-from bond.local.home import WORKSPACES
+from bond.local.workspace_registry import WORKSPACES
 from bond.locators import format_pointer
-from bond.parsers import JsonDoc, Malformed
+from bond.parsers.base import Malformed
+from bond.parsers.json import JsonDoc
 from bond.sources import add_source
 from case_001 import (
     EXPENSE_CITATIONS,
@@ -299,7 +300,7 @@ async def seed_review(bond: Bond, docs: dict[str, VersionId]) -> None:
 
 
 async def print_summary(bond: Bond, root: Path, docs: dict[str, VersionId]) -> None:
-    versions = {await details.get_version(bond, v) for v in docs.values()}
+    versions = {await inspection.get_version(bond, v) for v in docs.values()}
     kinds = Counter([c.kind.value for version in versions for c in await bond.list_citations(version.id)])
     gaps = sum([len((await bond.get_citation_coverage(ContentRef(version.id, WholeVersionLocator()))).uncovered)
                 for version in versions if version.format is not Format.PDF])

@@ -10,6 +10,6 @@ and bond.http leave to whoever opens the workspaces. A deployment on its own sto
 out, and implements WorkspaceProvider itself.
 """
 
-from .home import DECISIONS, ENV, LocalWorkspaceRegistry, check_config, check_name, default_home
+from .workspace_registry import DECISIONS, ENV, LocalWorkspaceRegistry, check_config, check_name, default_home
 
 __all__ = ["DECISIONS", "ENV", "LocalWorkspaceRegistry", "check_config", "check_name", "default_home"]

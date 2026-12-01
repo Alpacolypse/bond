@@ -7,7 +7,7 @@ from typing import Any
 from mcp import Client
 from mcp_types import TextContent
 
-from bond import Bond, CitationKind, ContentRef, WholeVersionLocator, details
+from bond import Bond, CitationKind, ContentRef, WholeVersionLocator, inspection
 from bond.authoring import AuthoringTools
 from bond.ids import ref_digest
 from bond.mcp.server import create_server
@@ -191,7 +191,7 @@ async def test_a_call_that_cant_be_carried_out_is_an_error_the_agent_can_read(bo
 
 async def test_a_document_changed_outside_bond_is_explained_without_its_internals(bond, case):
     # A person edits a file Bond wrote: the version Bond checked is gone, and the agent is told so in its terms.
-    content_hash = (await details.get_version(bond, case["fax"])).content_hash
+    content_hash = (await inspection.get_version(bond, case["fax"])).content_hash
     (folder(bond).root / "fax_case_001.reducto").write_text("{}")
 
     async def steps(client: Client):

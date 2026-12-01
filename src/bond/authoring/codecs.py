@@ -13,7 +13,8 @@ from typing import Protocol
 
 from ..locators import JsonLocator, Locator, TextLocator, WholeVersionLocator
 from ..models import Citation, ContentRef, Format
-from ..parsers import JsonDoc, Malformed
+from ..parsers.base import Malformed
+from ..parsers.json import JsonDoc
 from . import jsonmarkup, markup, tablemarkup
 from .drafts import Compiled, Entry
 

@@ -15,7 +15,7 @@ from bond import (
     Format,
     VersionId,
     WholeVersionLocator,
-    details,
+    inspection,
 )
 from bond.authoring import AuthoringTools, Edit
 from bond.authoring.handles import Handle, format_handle, parse_handle
@@ -194,7 +194,7 @@ async def test_every_seeded_table_written_with_citations_round_trips(tmp_path):
     bond = local(tmp_path / "store")
     await seed.seed(bond)
     tools = AuthoringTools(bond, ALLOW_UNCOVERED_CONTENT)
-    tables = [d for d in await bond.list_documents() if (await details.get_version(bond, d.version_id)).format in (Format.CSV, Format.TSV)
+    tables = [d for d in await bond.list_documents() if (await inspection.get_version(bond, d.version_id)).format in (Format.CSV, Format.TSV)
               and not any(c.subject == WholeVersionLocator() for c in await bond.list_citations(d.version_id))]  # not sources
     assert [d.name for d in tables] == ["expense_rollup_case_001"]
     for doc in tables:

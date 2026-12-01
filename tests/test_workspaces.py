@@ -22,7 +22,7 @@ from bond import (
     VersionId,
     WholeVersionLocator,
     WriteError,
-    details,
+    inspection,
 )
 from bond.authoring import AuthoringTools, ProvenanceSpan, ToolError
 from conftest import FIXTURES, ingest, local, rewrite_record, written
@@ -74,12 +74,12 @@ async def test_a_case_cites_a_linked_workspace_where_it_is(spaces, policies):
     case.set_readable_workspaces([policies])
     summary, policy = await criteria_summary(policies), (await policies.resolve_version_id("policy/IP-112"))
     determination = await quote_the_criterion(case, summary)
-    assert [v.id for v in await details.versions(case)] == [determination]  # nothing was copied
+    assert [v.id for v in await inspection.versions(case)] == [determination]  # nothing was copied
     trace = await case.trace_provenance(ContentRef(determination, WholeVersionLocator()))
     assert [n.version_id for n in trace.nodes] == [determination, summary, policy] and trace.unreachable == frozenset()
     assert (await case.check_source_chains(ContentRef(determination, WholeVersionLocator()))).status is SourceChainStatus.COMPLETE
     assert await case.verify_provenance(determination) == []
-    assert await details.owner(case, summary) is policies and (await details.list_document_names(case, summary))[0] == "criteria/IP-112"
+    assert await inspection.owner(case, summary) is policies and (await inspection.list_document_names(case, summary))[0] == "criteria/IP-112"
     assert (await case.read_text(ContentRef(summary, WholeVersionLocator()))).startswith("Criterion 2")
 
 
@@ -143,7 +143,7 @@ async def test_a_case_cites_the_version_it_read_though_the_linked_workspace_move
         document_name="criteria/IP-112",
     )
     # The policies folder keeps no old bytes: what the case cited can't be read, said so, never re-pointed.
-    assert not await details.readable(case, summary)
+    assert not await inspection.readable(case, summary)
     report = await case.check_source_chains(ContentRef(determination, WholeVersionLocator()))
     assert report.status is SourceChainStatus.UNRESOLVED
 

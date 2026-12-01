@@ -22,7 +22,8 @@ from collections.abc import Callable, Sequence
 
 from ..locators import Locator, Span, TableLocator
 from ..models import Citation, ContentRef
-from ..parsers import Malformed, read_rows
+from ..parsers.base import Malformed
+from ..parsers.table import read_rows
 from . import markup
 from .drafts import Compiled, Entry
 from .markup import CLOSE_ANCHOR, CLOSE_TAG, Element, Unrenderable

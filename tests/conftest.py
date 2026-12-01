@@ -8,15 +8,17 @@ from typing import Any
 import pytest
 
 import case_001
-from bond import Bond, Citation, ContentRef, Format, VersionId, WriteError, api
+from bond import Bond, Citation, ContentRef, Format, VersionId, WriteError, engine
 from bond.authoring import WriteRejected, WriteResult, WriteSuccess
+from bond.backend import VersionContent
 from bond.folder import FolderBackend
-from bond.host import VersionContent
 from bond.ids import dumps, hash_bytes
-from bond.manifest import PreparedVersion, manifest, now
-from bond.models import DocumentEntry, Issue, WorkspaceInfo
-from bond.parsers import JsonDoc, Malformed
+from bond.manifest import manifest
+from bond.models import DocumentEntry, Issue, PreparedVersion, WorkspaceInfo
+from bond.parsers.base import Malformed
+from bond.parsers.json import JsonDoc
 from bond.sources import add_source
+from bond.timestamps import now
 from bond.workspaces import FixedWorkspaces
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -66,7 +68,7 @@ class Log:
         self.listed: list[VersionId] = []  # in the order they were added: the log
 
     def open_workspace(self, readable_workspaces: Iterable[Bond] = ()) -> Bond:
-        return api.Bond(self, self.workspace, readable_workspaces=list(readable_workspaces))
+        return engine.Bond(self, self.workspace, readable_workspaces=list(readable_workspaces))
 
     def _append(self, ref: VersionId, data: bytes, fmt: Format) -> VersionId:
         self.blobs[ref] = VersionContent(data, fmt)

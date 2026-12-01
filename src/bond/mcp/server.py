@@ -30,7 +30,6 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 
 from .. import authoring
-from ..api import Bond
 from ..authoring import (
     AGENT_POLICY,
     AuthoringTools,
@@ -41,7 +40,8 @@ from ..authoring import (
     SearchMatch,
     WriteResult,
 )
-from ..authoring.tools import SUPPORT_LIMIT
+from ..authoring.operations import SUPPORT_LIMIT
+from ..engine import Bond
 from ..locators import WholeVersionLocator
 from ..models import ContentRef, Format, SourceChainStatus
 from ..policies import CitationPolicy

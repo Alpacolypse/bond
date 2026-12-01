@@ -16,12 +16,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
-from .. import details
-from ..api import Bond
+from .. import inspection
+from ..engine import Bond
 from ..formats import spec
 from ..locators import LocatorError, WholeVersionLocator
 from ..models import ContentRef, UnknownDocumentName, UnknownVersionId, VersionId
-from ..parsers import Malformed, load_json
+from ..parsers.base import Malformed
+from ..parsers.json import load_json
 from ..workspaces import WorkspaceProvider
 from . import viewer
 from .viewer import GRAPH_LIMIT
@@ -98,7 +99,7 @@ def create_app(
 
     @app.get("/api/graph")
     async def graph(bond: SelectedBond) -> viewer.Graph:
-        count = len(await details.versions(bond))
+        count = len(await inspection.versions(bond))
         if count > graph_limit:
             raise HTTPException(400, f"the store has {count} versions, more than the {graph_limit} drawn whole; "
                                      "browse it with /api/documents and /api/neighborhood")
@@ -123,16 +124,16 @@ def create_app(
     @app.get("/api/versions")
     async def versions(bond: SelectedBond) -> list[viewer.VersionSummary]:
         summaries = viewer.Summaries(bond)
-        return [await summaries.summary(v) for v in await details.versions(bond)]
+        return [await summaries.summary(v) for v in await inspection.versions(bond)]
 
     @app.get("/api/versions/{version}")
     async def version(bond: SelectedBond, version: str) -> viewer.VersionDetail:
-        return await viewer.Summaries(bond).detail(await details.get_version(bond, VersionId(version)))
+        return await viewer.Summaries(bond).detail(await inspection.get_version(bond, VersionId(version)))
 
     @app.get("/api/versions/{version}/blob")
     async def read_bytes(bond: SelectedBond, version: str) -> Response:
         v = VersionId(version)
-        return Response(await bond.read_bytes(v), media_type=spec((await details.get_version(bond, v)).format).media_type)
+        return Response(await bond.read_bytes(v), media_type=spec((await inspection.get_version(bond, v)).format).media_type)
 
     @app.get("/api/versions/{version}/citations")
     async def list_citations(bond: SelectedBond, version: str) -> list[viewer.CitationView]:
@@ -213,7 +214,7 @@ async def _ref(bond: Bond, version: str, raw: str | None) -> ContentRef:
         raise LocatorError(f"locator is not valid JSON: {parsed.reason}")
     if not isinstance(parsed, dict):
         raise LocatorError(f"locator must be a JSON object, got {raw!r}")
-    await details.get_version(bond, v)  # an unknown version is a 404, before its locator is read
+    await inspection.get_version(bond, v)  # an unknown version is a 404, before its locator is read
     return ContentRef(v, await viewer.located(bond, v, parsed))
 
 
