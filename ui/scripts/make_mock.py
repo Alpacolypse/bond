@@ -18,7 +18,6 @@ sys.path.insert(0, str(ROOT / "examples"))
 
 from bond import (  # noqa: E402
     ALLOW_GAPS,
-    Bond,
     Citation,
     CitationKind,
     Format,
@@ -26,10 +25,10 @@ from bond import (  # noqa: E402
     SelfRef,
     VersionId,
     VersionLocator,
-    details,
 )
 from bond.folder import Folder  # noqa: E402
 from bond.http import viewer  # noqa: E402
+from bond.sync import Bond, call, details  # noqa: E402
 from case_001 import (  # noqa: E402
     EXPENSE_CITATIONS,
     EXPENSE_HISTORY,
@@ -70,7 +69,7 @@ def reviewed_citations(bond: Bond, docs: dict[str, VersionId]) -> list[Citation]
 
 def main() -> int:
     with tempfile.TemporaryDirectory() as root:
-        bond = Folder(root).bond()
+        bond = Bond(Folder(root).bond())
         docs = ingest(bond)
         expenses = ingest_expenses(bond)  # a CSV, for the table view; the summary's request rests on it too
         bond.write_document(
@@ -101,18 +100,19 @@ def main() -> int:
         retitle(bond)
 
         versions, citations = [], []
-        summaries = viewer.Summaries(bond)
+        summaries = viewer.Summaries(bond._inner)
         for version in details.versions(bond):
-            summary = summaries.summary(version)
+            summary = call(summaries.summary, version)
             versions.append({
                 "version": version.id, "content_hash": version.content_hash, "name": summary["name"],
                 "title": summary["title"], "documents": summary["documents"], "format": version.format.value,
                 "content": None if version.format is Format.PDF else bond.text(Ref(version.id, VersionLocator())),
                 # Each unit with its text as the server computes it, so the mock needn't parse every format.
-                "units": [{"locator": viewer.shown(bond, u), "text": bond.text(u)} for u in details.claim_units(bond, version.id)],
-                "gaps": viewer.claim_annotations(bond, version.id)["gaps"],
+                "units": [{"locator": call(viewer.shown, bond, u), "text": bond.text(u)}
+                          for u in details.claim_units(bond, version.id)],
+                "gaps": call(viewer.claim_annotations, bond, version.id)["gaps"],
             })
-            citations += viewer.citations(bond, bond.citations(version.id))
+            citations += call(viewer.citations, bond, bond.citations(version.id))
             if version.format is Format.PDF:
                 (OUT / "fax.pdf").write_bytes(bond.blob(version.id))
 

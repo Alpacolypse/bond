@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -10,7 +10,6 @@ import pytest
 
 import case_001
 from bond import Citation, Format, VersionId, WriteError, api
-from bond.api import Links
 from bond.authoring import Outcome, Refused, Written
 from bond.folder import Folder
 from bond.host import Document, filing_problem
@@ -26,7 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "fixtures"
 
 
-def local(root: Path, links: Links = ()) -> Bond:
+def local(root: Path, links: Iterable[Bond] = ()) -> Bond:
     """A workspace on the folder at root, made if missing."""
     root.mkdir(parents=True, exist_ok=True)
     return Bond(Folder(root).bond([b._inner for b in links]))
@@ -54,8 +53,8 @@ class Versioned:
         self.stored: dict[VersionId, bytes] = {}  # manifests by version
         self.docs: dict[str, Document] = {}
 
-    def bond(self, links: Links = ()) -> Bond:
-        return Bond(api.Bond(self, self.workspace, keep=self.keep, links=[getattr(b, "_inner", b) for b in links]))
+    def bond(self, links: Iterable[Bond] = ()) -> Bond:
+        return Bond(api.Bond(self, self.workspace, keep=self.keep, links=[b._inner for b in links]))
 
     async def names(self) -> list[str]:
         return list(self.docs)
@@ -194,7 +193,7 @@ class _Unwrapped(Mapping[str, api.Bond]):
 
     def __getitem__(self, name: str) -> api.Bond:
         b = self.workspaces[name]
-        return getattr(b, "_inner", b)
+        return b._inner if isinstance(b, Bond) else b
 
     def __iter__(self):
         return iter(self.workspaces)
