@@ -5,7 +5,8 @@ from __future__ import annotations
 import pytest
 
 from bond import Format
-from bond.cli import _is_loopback, main, mcp_served, parse, view_workspaces
+from bond.authoring import AuthoringTools
+from bond.cli import _is_loopback, main, mcp_workspaces, parse, view_workspaces
 from bond.local import LocalWorkspaceRegistry
 from conftest import ingest, local
 
@@ -50,16 +51,16 @@ async def test_mcp_serves_a_workspace_linked_to_what_it_may_cite(tmp_path):
     policies = home.open_workspace("policies")
     await ingest(policies, "policy", b"Six weeks.", format=Format.MARKDOWN)
     at_home = ["--home", str(home.root)]
-    served = mcp_served(parse(["mcp", "--workspace", "case-001", "--read-from", "policies", *at_home]))
-    [name] = served.workspaces.list_workspace_names()
-    tools = served.tools(name)
+    served = mcp_workspaces(parse(["mcp", "--workspace", "case-001", "--read-from", "policies", *at_home]))
+    [name] = served.list_workspace_names()
+    tools = AuthoringTools(served.open_workspace(name))
     assert (name, tools.bond.workspace.name, await tools.bond.list_documents()) == ("case-001", "case-001", [])
     assert [b.workspace.name for b in tools.bond.list_linked_workspaces()] == ["policies"]
     assert [d.document_name for d in await tools.list_documents("policies")] == ["policy"]
     [hit] = await tools.search_text("Six weeks")
     assert hit.workspace == "policies"
-    served = mcp_served(parse(["mcp", "--workspace", "case-001", *at_home]))
-    assert served.tools("case-001").bond.list_linked_workspaces() == []
+    served = mcp_workspaces(parse(["mcp", "--workspace", "case-001", *at_home]))
+    assert served.open_workspace("case-001").list_linked_workspaces() == []
 
 
 def test_mcp_needs_workspaces_that_exist(tmp_path, capsys):

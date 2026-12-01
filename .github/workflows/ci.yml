@@ -47,6 +47,9 @@ jobs:
         run: |
           uv build --wheel --out-dir dist
           uv venv /tmp/wheel
+          uv pip install --python /tmp/wheel/bin/python "$(ls dist/*.whl)"
+          /tmp/wheel/bin/python -c "import importlib.util; assert all(importlib.util.find_spec(name) is None for name in ('mcp', 'fastapi', 'uvicorn'))"
+          /tmp/wheel/bin/python examples/agent_tools.py
           uv pip install --python /tmp/wheel/bin/python "$(ls dist/*.whl)[view]"
           uv run python examples/seed.py --home /tmp/home
           /tmp/wheel/bin/bond view --home /tmp/home --port 8123 --no-browser &

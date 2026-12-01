@@ -69,6 +69,10 @@ async def main() -> None:                                    # Bond is async: a 
 asyncio.run(main())
 ```
 
+### Use with agents
+
+Import `TOOLS` and `INSTRUCTIONS` from `bond.tools` to register Bond's document tools with any agent framework. Each definition includes input/output JSON schemas, behavioral hints, validated workspace binding, and JSON result serialization. The base package supports this integration without MCP or web server dependencies. See [the agent guide](docs/agents.md#use-with-any-agent-framework) and the runnable [agent tools example](examples/agent_tools.py).
+
 ### See it
 
 ```bash

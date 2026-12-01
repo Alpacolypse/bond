@@ -11,6 +11,7 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "markdown-it-py>=4.2.0",
+    "pydantic>=2.10",
     "pypdf>=6.20.0",
     "symbolic-reasoning>=0.7.0",
 ]
