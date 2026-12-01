@@ -17,8 +17,8 @@ import re
 from collections.abc import Callable, Hashable, Sequence
 from dataclasses import dataclass, field
 
-from ..locators import Locator, TextLocator, VersionLocator
-from ..models import Citation, CitationKind, Ref, SelfRef, Support
+from ..locators import Locator, TextLocator, WholeVersionLocator
+from ..models import Citation, CitationKind, ContentRef, DraftRef, EvidenceRef
 
 TAG = "bond:cite"
 ANCHOR = "bond:anchor"
@@ -91,9 +91,9 @@ class Names[K: Hashable]:
     anchors: dict[K, str]  # each site rested on that no tag claims -> its anchor's id (a1, a2, …), in order
     site: Callable[[Locator], K | None]
 
-    def token(self, support: Support, evidence: Callable[[Ref], str]) -> str:
+    def token(self, support: EvidenceRef, evidence: Callable[[ContentRef], str]) -> str:
         """How a support is written in `from`."""
-        if isinstance(support, Ref):
+        if isinstance(support, ContentRef):
             return evidence(support)
         loc = support.locator
         key = self.site(loc)
@@ -109,13 +109,13 @@ def name[K: Hashable](
     """The ids a draft gives tags and anchors, with citations' tags in the order they appear (appear)."""
     claims: dict[K, int] = {}
     for i in appear:
-        if (key := site(citations[i].claim)) is not None:
+        if (key := site(citations[i].subject)) is not None:
             claims.setdefault(key, i)
     referenced: set[int] = set()
     rested: set[K] = set()
     for c in citations:
-        for s in c.supports:
-            if not isinstance(s, SelfRef):
+        for s in c.evidence_refs:
+            if not isinstance(s, DraftRef):
                 continue
             if (key := site(s.locator)) is None:
                 raise Unrenderable(f"a support inside the document addresses a {s.locator.type.value} locator")
@@ -145,7 +145,7 @@ def open_anchor(anchor_id: str, quote: str = '"') -> str:
     return f"<{ANCHOR} {attributes({'id': anchor_id}, quote)}>"
 
 
-def render(content: str, citations: Sequence[Citation], evidence: Callable[[Ref], str]) -> str:
+def render(content: str, citations: Sequence[Citation], evidence: Callable[[ContentRef], str]) -> str:
     """content with each citation as a tag around its claim, in the form agents read and edit.
 
     citations are as written, so supports inside the version are SELF. A support in another version
@@ -157,10 +157,10 @@ def render(content: str, citations: Sequence[Citation], evidence: Callable[[Ref]
         raise Unrenderable(f"the text contains {RESERVED!r}, which is reserved for citation tags")
     spans: dict[int, tuple[int, int]] = {}
     for i, c in enumerate(citations):
-        if isinstance(c.claim, TextLocator):
-            spans[i] = (c.claim.start, c.claim.end)
-        elif not isinstance(c.claim, VersionLocator):
-            raise Unrenderable(f"a citation claims a {c.claim.type.value} locator; only text ranges can be tags")
+        if isinstance(c.subject, TextLocator):
+            spans[i] = (c.subject.start, c.subject.end)
+        elif not isinstance(c.subject, WholeVersionLocator):
+            raise Unrenderable(f"a citation claims a {c.subject.type.value} locator; only text ranges can be tags")
     # The order tags appear in: whole-version tags first, then by where each claim starts, outermost first.
     appear = [i for i in range(len(citations)) if i not in spans]
     appear += sorted(spans, key=lambda i: (spans[i][0], -spans[i][1], i))
@@ -168,7 +168,7 @@ def render(content: str, citations: Sequence[Citation], evidence: Callable[[Ref]
 
     def open_for(i: int) -> str:
         c = citations[i]
-        return open_tag(c, names.tags.get(i), [names.token(s, evidence) for s in c.supports], whole=i not in spans)
+        return open_tag(c, names.tags.get(i), [names.token(s, evidence) for s in c.evidence_refs], whole=i not in spans)
 
     place = {i: n for n, i in enumerate(appear)}
     elements = [Element(s, e, place[i], open_for(i), CLOSE_TAG) for i, (s, e) in spans.items()]

@@ -3,9 +3,9 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from bond import Bond, Citation, CitationKind, Format, Ref, TextLocator, details
+from bond import Bond, Citation, CitationKind, ContentRef, Format, TextLocator, details
 from bond.http.server import create_app
-from bond.workspaces import Fixed
+from bond.workspaces import FixedWorkspaces
 from case_001 import SUMMARY, build_citations, claim_locator
 from conftest import fixed, ingest, local, written
 
@@ -13,11 +13,11 @@ from conftest import fixed, ingest, local, written
 @pytest.fixture
 async def docs(bond, case):
     """Case 001's documents, plus its summary: document -> version."""
-    summary = (await bond.write(
+    summary = (await bond.write_version(
         SUMMARY.encode(),
         await build_citations(bond, case),
         format=Format.MARKDOWN,
-        name="summary",
+        document_name="summary",
     ))
     return {**case, "summary": summary}
 
@@ -28,7 +28,7 @@ def client(bond, docs):
         yield c
 
 
-def offered(*bonds: Bond) -> Fixed:
+def offered(*bonds: Bond) -> FixedWorkspaces:
     """These workspaces, offered by their names."""
     return fixed({b.workspace.name: b for b in bonds})
 
@@ -40,7 +40,7 @@ def loc(d: dict) -> str:
 async def test_versions(bond, client, docs):
     vs = client.get("/api/versions").json()
     assert [v["version"] for v in vs] == [docs[k] for k in ("pdf", "fax", "policy", "summary")]
-    pdf = await details.version(bond, docs["pdf"])
+    pdf = await details.get_version(bond, docs["pdf"])
     assert vs[0] == {
         "version": docs["pdf"], "workspace": "case", "content_hash": pdf.content_hash, "name": "fax_case_001",
         "title": None,
@@ -275,10 +275,10 @@ async def test_a_workspace_shows_what_it_cites_in_linked_workspaces_and_what_is_
     case = local(tmp_path / "case-001")
     policy = (await ingest(policies, "policy", b"Six weeks of written notice.\n", format=Format.MARKDOWN))
     text = "Six weeks"
-    case.set_links([policies])
-    note = (await case.write(text.encode(), [
-        Citation(CitationKind.QUOTE, TextLocator(0, len(text)), [Ref(policy, TextLocator(0, len(text)))]),
-    ], format=Format.MARKDOWN, name="note"))
+    case.set_readable_workspaces([policies])
+    note = (await case.write_version(text.encode(), [
+        Citation(CitationKind.QUOTE, TextLocator(0, len(text)), [ContentRef(policy, TextLocator(0, len(text)))]),
+    ], format=Format.MARKDOWN, document_name="note"))
     with TestClient(create_app(offered(case), static_dir=None)) as c:
         overview = c.get("/api/overview").json()
         graph = c.get("/api/graph").json()
@@ -287,7 +287,7 @@ async def test_a_workspace_shows_what_it_cites_in_linked_workspaces_and_what_is_
         trace = c.get(f"/api/trace?version={note}").json()
         [listed] = c.get("/api/documents").json()["documents"]
         opened = c.get(f"/api/versions/{policy}").json()
-        case.set_links([])  # the link is removed
+        case.set_readable_workspaces([])  # the link is removed
         unlinked = c.get("/api/overview").json()
         gone = c.get("/api/graph").json()
         missing = c.get(f"/api/versions/{policy}")
@@ -307,12 +307,12 @@ async def test_a_workspace_shows_what_it_cites_in_linked_workspaces_and_what_is_
 
 
 async def test_provenance_api_uses_display_refs_in_search_and_provenance(bond):
-    from bond.authoring import Tools
+    from bond.authoring import AuthoringTools
 
-    tools = Tools(bond)
+    tools = AuthoringTools(bond)
     source = await ingest(bond, "source", b'{"x":"alpha beta"}', format=Format.JSON)
-    [hit] = await tools.search("alpha")
-    written(await tools.write("mixed", '{"x": "<bond:cite kind=\'quote\' from=\'' + hit.handle +
+    [hit] = await tools.search_text("alpha")
+    written(await tools.write_document("mixed", '{"x": "<bond:cite kind=\'quote\' from=\'' + hit.citation_handle +
                         '\'>alpha</bond:cite> <bond:cite kind=\'unsourced\'>beta</bond:cite>"}', format=Format.JSON))
     with TestClient(create_app(offered(bond), static_dir=None)) as client:
         # Search returns every match, with its direct declarations; check-support judges ancestry.
@@ -322,7 +322,7 @@ async def test_provenance_api_uses_display_refs_in_search_and_provenance(bond):
         assert {c["kind"] for c in p["citations"]} == {"quote", "unsourced"}
         unsourced = next(c for c in p["citations"] if c["kind"] == "unsourced")
         assert unsourced["claim"] == {"type": "json", "pointer": "/x", "start": 6, "end": 10}
-        mixed = (await bond.ref("mixed"))
+        mixed = (await bond.resolve_version_id("mixed"))
         response = client.get("/api/declarations", params={
             "version": mixed, "locator": json.dumps(found["ref"]["locator"]),
         })
@@ -333,11 +333,11 @@ async def test_provenance_api_uses_display_refs_in_search_and_provenance(bond):
 
 
 async def test_support_endpoint_has_display_regions_paths_and_validated_enum(bond):
-    from bond import ALLOW_GAPS, Citation, CitationKind, Format, JsonLocator
+    from bond import ALLOW_UNCOVERED_CONTENT, Citation, CitationKind, Format, JsonLocator
 
-    v = (await bond.write(b'{"x":"alpha beta"}', [
+    v = (await bond.write_version(b'{"x":"alpha beta"}', [
         Citation(CitationKind.SOURCE, JsonLocator((0,), (0, 5)), []),
-    ], format=Format.JSON, policy=ALLOW_GAPS, name="mixed"))
+    ], format=Format.JSON, policy=ALLOW_UNCOVERED_CONTENT, document_name="mixed"))
     with TestClient(create_app(offered(bond), static_dir=None)) as client:
         r = client.get("/api/check-support", params={"version": v})
         assert r.status_code == 200

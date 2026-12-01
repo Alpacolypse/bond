@@ -10,7 +10,7 @@ import { useAsync, useLatest } from "../api/useAsync";
 import { AddSourcesButton } from "../upload/AddSources";
 import { type Host, useHost } from "./host";
 import { callTool, mcpAddSources, mcpBackend } from "./mcp";
-import { grantsContext, SUPPORT_LABEL, viewFor, type Change, type Support, type View } from "./mode";
+import { grantsContext, SOURCE_CHAIN_LABEL, viewFor, type Change, type SourceChainStatus, type View } from "./mode";
 
 export function McpView({ host }: { host: Host }) {
   const state = useHost(host);
@@ -20,7 +20,7 @@ export function McpView({ host }: { host: Host }) {
   switch (view.kind) {
     case "waiting":
       return (
-        <Card title={typeof state.input?.document === "string" ? state.input.document : "Bond"}>
+        <Card title={typeof state.input?.document_name === "string" ? state.input.document_name : "Bond"}>
           <p className="muted">Working…</p>
         </Card>
       );
@@ -61,9 +61,9 @@ function useCompact(compact: boolean) {
   }, [compact]);
 }
 
-function SupportBadge({ support }: { support: Support | null }) {
+function SourceChainBadge({ support }: { support: SourceChainStatus | null }) {
   if (!support) return null;
-  return <span className={`support support-${support}`}>{SUPPORT_LABEL[support]}</span>;
+  return <span className={`support support-${support}`}>{SOURCE_CHAIN_LABEL[support]}</span>;
 }
 
 // --- a document --------------------------------------------------------------------------------
@@ -125,7 +125,7 @@ function DocumentCard({ host, view }: { host: Host; view: Extract<View, { kind: 
   }
 
   return (
-    <Card title={document} badge={<SupportBadge support={view.support} />}>
+    <Card title={document} badge={<SourceChainBadge support={view.support} />}>
       <p className="card-meta muted">
         {view.written ? "Written" : "Shown"}
         {workspace && (
@@ -157,7 +157,7 @@ function FullViewer({ children }: { children: ReactNode }) {
 function IssuesCard({ view }: { view: Extract<View, { kind: "refused" | "checked" }> }) {
   const refused = view.kind === "refused";
   return (
-    <Card title={view.document ?? "Write"} badge={<SupportBadge support={view.support} />}>
+    <Card title={view.document ?? "Write"} badge={<SourceChainBadge support={view.support} />}>
       <p className="card-meta muted">
         {refused ? "Refused: nothing was written." : "Checked only (dry run): nothing was written."}
       </p>

@@ -20,16 +20,16 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
-from .ids import canonical, dumps, hash_bytes, supports
+from .ids import canonical, dumps, evidence_refs, hash_bytes
 from .jsonvalue import JsonObject, JsonValue
-from .locators import VersionLocator, locator_from_dict
+from .locators import WholeVersionLocator, locator_from_dict
 from .models import (
     SELF,
     BondError,
     Citation,
     CitationKind,
+    ContentRef,
     Format,
-    Ref,
     StoredCitation,
     Version,
     VersionId,
@@ -40,7 +40,7 @@ FORMAT = 3  # the manifest format this Bond writes and reads
 
 
 @dataclass(frozen=True)
-class Output:
+class PreparedVersion:
     """A version Bond checked, for its host to keep: its bytes and format, its manifest, and what its writer said of
     where it goes.
 
@@ -50,33 +50,33 @@ class Output:
 
     data: bytes
     format: Format
-    manifest: bytes  # what the host keeps beside the bytes, and gives back from Corpus.records
-    name: str | None = None  # what the writer would call it
-    replaces: VersionId | None = None  # the version the writer started from, if it changes one
+    manifest: bytes  # what the host keeps beside the bytes, and gives back from WorkspaceBackend.read_manifests
+    document_name: str | None = None  # what the writer would call it
+    base_version_id: VersionId | None = None  # the version the writer started from, if it changes one
 
     @property
-    def digest(self) -> str:
+    def manifest_hash(self) -> str:
         """The sha256 of the manifest: a content address for the whole version, which commits to its bytes, its
         citations and everything they rest on. A host whose refs are content addresses may use it as the ref."""
         return hash_bytes(self.manifest)
 
 
 @dataclass(frozen=True)
-class Record:
+class VersionRecord:
     """One version as Bond reads it: its row, its citations (supports inside it under its own ref), the pins of
     what it cites, and its own pin."""
 
-    version: Version
+    version_info: Version
     citations: list[StoredCitation]
-    pins: Mapping[VersionId, str] = field(default_factory=dict)
-    pin: str = ""  # what a citation of this version pins: its content hash (a source), or its manifest's sha256
+    dependency_hashes: Mapping[VersionId, str] = field(default_factory=dict)
+    integrity_hash: str = ""  # what a citation of this version pins: its content hash (a source), or its manifest's sha256
 
 
 def manifest(content_hash: str, format: Format, citations: Sequence[Citation], pins: Mapping[VersionId, str]) -> bytes:
     """A version's manifest: canonical JSON of its format number, content hash, format, citations and pins."""
     stored: list[JsonValue] = [
-        {"id": cid, "kind": c.kind.value, "claim": c.claim.to_dict(),
-         "supports": [[version, locator] for version, locator in supports(c)]}
+        {"id": cid, "kind": c.kind.value, "claim": c.subject.to_dict(),
+         "supports": [[version, locator] for version, locator in evidence_refs(c)]}
         for cid, c in canonical(citations)
     ]
     value: JsonObject = {"bond_manifest": FORMAT, "content_hash": content_hash, "format": format.value,
@@ -84,7 +84,7 @@ def manifest(content_hash: str, format: Format, citations: Sequence[Citation], p
     return dumps(value).encode()
 
 
-def from_manifest(data: bytes, ref: VersionId) -> Record:
+def from_manifest(data: bytes, ref: VersionId) -> VersionRecord:
     """The record a manifest holds, of the version its host keeps under ref. Raises BondError for a manifest of a
     format this Bond doesn't read."""
     obj = _mapping(_load(data), "a manifest")
@@ -98,24 +98,24 @@ def from_manifest(data: bytes, ref: VersionId) -> Record:
         for pair in _items(c.get("supports"), "supports"):
             match pair:
                 case [str(sv), Mapping() as locator]:
-                    refs.append(Ref(ref if sv == SELF else VersionId(sv), locator_from_dict(locator)))
+                    refs.append(ContentRef(ref if sv == SELF else VersionId(sv), locator_from_dict(locator)))
                 case _:
                     raise BondError(f"a manifest holds {pair!r} where a support belongs; it is corrupt")
         citations.append(StoredCitation(
-            id=_text(c, "id"), owner_version=ref, kind=CitationKind(_text(c, "kind")),
-            claim=locator_from_dict(_mapping(c.get("claim"), "a locator")), supports=refs,
+            id=_text(c, "id"), version_id=ref, kind=CitationKind(_text(c, "kind")),
+            subject=locator_from_dict(_mapping(c.get("claim"), "a locator")), evidence_refs=refs,
         ))
     pins = {VersionId(k): _pin(v) for k, v in _mapping(obj.get("pins"), "pins").items()}
-    return Record(v, citations, pins, hash_bytes(data))
+    return VersionRecord(v, citations, pins, hash_bytes(data))
 
 
-def source_record(ref: VersionId, content_hash: str, format: Format) -> Record:
+def source_record(ref: VersionId, content_hash: str, format: Format) -> VersionRecord:
     """The record of a source: its bytes (by their sha256) in its format, declared a source throughout. A host keeps
     nothing for a source but its bytes."""
-    whole = [Citation(CitationKind.SOURCE, VersionLocator(), [])]
+    whole = [Citation(CitationKind.SOURCE, WholeVersionLocator(), [])]
     [(cid, c)] = canonical(whole)
-    return Record(Version(ref, content_hash, format),
-                  [StoredCitation(cid, ref, c.kind, c.claim, [])], {}, content_hash)
+    return VersionRecord(Version(ref, content_hash, format),
+                  [StoredCitation(cid, ref, c.kind, c.subject, [])], {}, content_hash)
 
 
 def _pin(value: JsonValue) -> str:

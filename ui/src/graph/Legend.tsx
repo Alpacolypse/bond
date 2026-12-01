@@ -11,7 +11,7 @@ export function Legend() {
           <svg width="14" height="14" aria-hidden>
             <circle cx="7" cy="7" r="4.5" fill={FORMAT_COLOR[f]} />
           </svg>
-          {f}
+          {f === "srg" ? "Symbolic reasoning policy (.srg)" : f}
         </span>
       ))}
       <span className="legend-row">
@@ -19,13 +19,13 @@ export function Legend() {
           <circle cx="7" cy="7" r="3.5" fill="#9aa1ad" />
           <circle cx="7" cy="7" r="6" fill="none" stroke="#9aa1ad" strokeWidth="1" />
         </svg>
-        ingested source
+        whole-version source declaration
       </span>
       <span className="legend-row">
         <svg width="14" height="14" aria-hidden>
           <circle cx="7" cy="7" r="4.5" fill="none" stroke={UNREACHABLE_COLOR} strokeWidth="1.2" strokeDasharray="2.5 2" />
         </svg>
-        unreachable
+        evidence unavailable here
       </span>
       <span className="legend-row">
         <svg width="22" height="14" aria-hidden>

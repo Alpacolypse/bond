@@ -6,5 +6,5 @@
   tools; a deployment can add app-only tools of its own (ViewTools).
 
 Built on the core, and on bond.http for the view's reads. It decides nothing about where workspaces live or who
-may reach them: it serves the Workspaces it is given. tests/test_layers.py checks that it never imports bond.local.
+may reach them: it serves the WorkspaceProvider it is given. tests/test_layers.py checks that it never imports bond.local.
 """

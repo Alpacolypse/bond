@@ -2,7 +2,7 @@
   --cited: #4d7c5b;
   --source: #4a6fa5;
   --unsourced: #b07a2a;
-  --uncited: #c0504d;
+  --uncovered: #c0504d;
   --accent: #e8a33d;
   --bg: #fafaf8;
   --surface: #ffffff;
@@ -34,7 +34,7 @@ button {
   color: var(--muted);
 }
 .error {
-  color: var(--uncited);
+  color: var(--uncovered);
   padding: 6px 0;
 }
 .fatal {
@@ -358,7 +358,7 @@ button {
   background: rgba(176, 122, 42, 0.1);
   box-shadow: inset 0 -1.5px 0 rgba(176, 122, 42, 0.45);
 }
-.hl-uncited {
+.hl-uncovered {
   background: rgba(192, 80, 77, 0.06);
   text-decoration: underline wavy rgba(192, 80, 77, 0.55);
   text-decoration-thickness: 1px;
@@ -373,7 +373,7 @@ button {
 .hl-unsourced:hover {
   background: rgba(176, 122, 42, 0.2);
 }
-.hl-uncited:hover {
+.hl-uncovered:hover {
   background: rgba(192, 80, 77, 0.12);
 }
 [data-target] {

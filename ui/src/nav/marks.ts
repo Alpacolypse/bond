@@ -4,7 +4,7 @@
 // slicing a JS string. Each mark's sourcing comes from the kinds of the citations covering it: text
 // covered by a citation that rests on something is "cited", else by a SOURCE citation "source", else
 // by an UNSOURCED one "unsourced". A gap (text in a claim unit that no citation covers, from
-// /annotations) is "uncited"; anything else, like syntax and punctuation, is left unmarked.
+// /annotations) is "uncovered"; anything else, like syntax and punctuation, is left unmarked.
 
 import { isPointerPrefix, parsePointer } from "../api/locators";
 import type { Annotations, Citation, Kind, Locator } from "../api/types";
@@ -32,7 +32,7 @@ export function kindSourcing(kind: Kind): Sourcing {
 
 /** The sourcing of text covered by citations of these kinds: the strongest wins. */
 export function kindsSourcing(kinds: readonly Kind[]): Sourcing {
-  if (kinds.length === 0) return "uncited";
+  if (kinds.length === 0) return "uncovered";
   const s = new Set(kinds.map(kindSourcing));
   return s.has("cited") ? "cited" : s.has("source") ? "source" : "unsourced";
 }
@@ -88,7 +88,7 @@ function cutPoints(length: number, ranges: readonly CpRange[]): number[] {
 
 function markSourcing(citations: readonly Citation[], inGap: boolean): Sourcing | null {
   if (citations.length > 0) return kindsSourcing(citations.map((c) => c.kind));
-  return inGap ? "uncited" : null;
+  return inGap ? "uncovered" : null;
 }
 
 /** True if adjacent marks render and behave identically, so they can be merged. */

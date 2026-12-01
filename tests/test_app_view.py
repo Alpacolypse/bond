@@ -14,12 +14,12 @@ from mcp.server.apps import APP_MIME_TYPE, EXTENSION_ID
 from mcp_types import TextContent
 
 from bond import Format
-from bond.local import DECISIONS, Home
+from bond.local import DECISIONS, LocalWorkspaceRegistry
 from bond.local.grants import GrantedWorkspaces
 from bond.local.grants import create_server as grant_server
 from bond.mcp.server import create_server
 from bond.mcp.view import BLOB_CHUNK, VIEW_URI
-from bond.workspaces import Workspaces
+from bond.workspaces import WorkspaceProvider
 from conftest import fixed, ingest
 
 VIEW = "<!doctype html><html><head><title>Bond</title></head><body><p>the view</p></body></html>"
@@ -28,7 +28,7 @@ APP_ONLY = {"view_api", "view_version", "view_blob", "upload_part", "add_sources
 GRANTING = {"view_workspaces", "grant_workspace", "new_workspace"}  # app-only too, in grant mode
 
 
-async def serve(workspaces: Workspaces, steps: Callable[[Client], Awaitable[Any]], *, apps: bool = True,
+async def serve(workspaces: WorkspaceProvider, steps: Callable[[Client], Awaitable[Any]], *, apps: bool = True,
           grants: GrantedWorkspaces | None = None) -> Any:
     async def run() -> Any:
         server = (grant_server(grants, view=VIEW) if grants is not None
@@ -78,9 +78,9 @@ async def test_show_write_and_edit_render_the_view_and_the_view_is_served(bond):
 
     tools, resource = await serve(fixed({"case": bond}), steps)
     renders = {n for n, t in tools.items() if (t.meta or {}).get("ui", {}).get("resourceUri") == VIEW_URI}
-    assert renders == {"show", "write", "edit", *APP_ONLY} and "workspaces" not in tools  # only in grant mode
+    assert renders == {"show_document", "write_document", "edit_document", *APP_ONLY} and "workspaces" not in tools  # only in grant mode
     assert {n for n, t in tools.items() if t.meta and t.meta["ui"].get("visibility") == ["app"]} == APP_ONLY
-    assert "visibility" not in tools["show"].meta["ui"]  # the model calls it; the host shows its result
+    assert "visibility" not in tools["show_document"].meta["ui"]  # the model calls it; the host shows its result
     [content] = resource.contents
     text = getattr(content, "text", "")
     assert content.mime_type == APP_MIME_TYPE and re.fullmatch(
@@ -95,9 +95,9 @@ async def test_a_client_that_doesnt_render_apps_neither_sees_nor_calls_the_tools
                                   files=[{"name": "fax.md", "upload": "u-12345678"}])
 
     names, refused = await serve(fixed({"case": bond}), steps, apps=False)
-    assert not names & (APP_ONLY | {"show"}) and {"read", "write"} <= names  # read is the whole document there
+    assert not names & (APP_ONLY | {"show_document"}) and {"read_document", "write_document"} <= names  # read is the whole document there
     assert "only offered in a host that shows Bond's view" in refused
-    assert await bond.listing() == []
+    assert await bond.list_documents() == []
 
 
 async def test_without_the_view_the_server_is_text_only(bond):
@@ -116,12 +116,12 @@ async def test_show_names_the_document_for_the_view_and_says_whether_it_rests_on
     await ingest(bond, "fax.md", b"Fax.", format=Format.MARKDOWN)
 
     async def steps(client: Client):
-        return (await call(client, "show", workspace="case", document="fax.md"),
-                await error(client, "show", workspace="case", document="fax"),
-                await error(client, "show", workspace="elsewhere", document="fax.md"))
+        return (await call(client, "show_document", workspace="case", document_name="fax.md"),
+                await error(client, "show_document", workspace="case", document_name="fax"),
+                await error(client, "show_document", workspace="elsewhere", document_name="fax.md"))
 
     shown, missing, elsewhere = await serve(fixed({"case": bond}), steps)
-    assert shown == {"document": "fax.md", "support": "supported", "status": "shown"}  # the view fetches the rest
+    assert shown == {"document_name": "fax.md", "source_chain_status": "supported", "status": "shown"}  # the view fetches the rest
     assert "no document named 'fax'" in missing and "isn't a workspace you can work in" in elsewhere
 
 
@@ -177,15 +177,15 @@ async def test_a_person_adds_sources_from_the_view(bond):
     assert "didn't arrive whole" in garbled and "can't read x.docx" in unread
 
 
-async def workspace(home: Home, name: str, text: str | None = None) -> None:
+async def workspace(home: LocalWorkspaceRegistry, name: str, text: str | None = None) -> None:
     if not home.exists(name):
         home.create(name)
     if text is not None:
-        await ingest(home.open(name), "notes.md", text.encode(), format=Format.MARKDOWN)
+        await ingest(home.open_workspace(name), "notes.md", text.encode(), format=Format.MARKDOWN)
 
 
 async def test_in_grant_mode_a_person_grants_from_the_picker_and_the_agent_works_there_at_once(tmp_path):
-    home = Home(tmp_path / "home")
+    home = LocalWorkspaceRegistry(tmp_path / "home")
     await workspace(home, "smith", "Ceiling leak for six weeks.")
     await workspace(home, "jones")
     grants = GrantedWorkspaces(home, "desktop")
@@ -193,35 +193,35 @@ async def test_in_grant_mode_a_person_grants_from_the_picker_and_the_agent_works
     async def steps(client: Client):
         me = await person(client)
         names = {t.name for t in (await client.list_tools()).tools}
-        before = await call(client, "workspaces")
-        refused = await error(client, "documents", workspace="smith")
+        before = await call(client, "list_workspaces")
+        refused = await error(client, "list_documents", workspace="smith")
         await call(client, "grant_workspace", person=me, name="smith", granted=True)
-        listed = await call(client, "documents", workspace="smith")
+        listed = await call(client, "list_documents", workspace="smith")
         picker = await call(client, "view_workspaces")
         await call(client, "new_workspace", person=me, name="brown")
-        after = await call(client, "workspaces")
+        after = await call(client, "list_workspaces")
         await call(client, "grant_workspace", person=me, name="smith", granted=False)
-        revoked = await error(client, "documents", workspace="smith")
+        revoked = await error(client, "list_documents", workspace="smith")
         return names, before, refused, listed, picker, after, revoked
 
     names, before, refused, listed, picker, after, revoked = await serve(grants, steps, grants=grants)
-    assert GRANTING | {"workspaces"} <= names
+    assert GRANTING | {"list_workspaces"} <= names
     assert before == {"workspaces": []} and "isn't a workspace you can work in" in refused
-    assert listed == [{"document": "notes.md", "format": "markdown"}]
+    assert listed == [{"document_name": "notes.md", "format": "markdown"}]
     assert picker["workspaces"] == [{"name": "jones", "granted": False, "links": []},
                                     {"name": "smith", "granted": True, "links": []}]
     assert after == {"workspaces": ["smith", "brown"]}
-    assert "isn't a workspace you can work in" in revoked and home.names() == ["brown", "jones", "smith"]
+    assert "isn't a workspace you can work in" in revoked and home.list_workspace_names() == ["brown", "jones", "smith"]
 
 
 async def test_grants_belong_to_a_configuration_and_outlast_its_processes(tmp_path):
-    home = Home(tmp_path / "home")
+    home = LocalWorkspaceRegistry(tmp_path / "home")
     await workspace(home, "smith")
     home.grant("desktop", "smith")
     again, other = GrantedWorkspaces(home, "desktop"), GrantedWorkspaces(home, "claude-code")
-    assert again.names() == ["smith"] and other.names() == []  # a new process for desktop; another configuration
-    assert again.open("smith").workspace.name == "smith"
-    assert Home(home.root).grantees("smith") == ["desktop"]
+    assert again.list_workspace_names() == ["smith"] and other.list_workspace_names() == []  # a new process for desktop; another configuration
+    assert again.open_workspace("smith").workspace.name == "smith"
+    assert LocalWorkspaceRegistry(home.root).grantees("smith") == ["desktop"]
     assert home.revoke("desktop", "smith") and not home.revoke("desktop", "smith")
     assert (tmp_path / "home" / DECISIONS).is_file()  # in the home, beside the workspaces
 
@@ -246,13 +246,13 @@ async def test_a_big_file_comes_in_parts_and_is_added_as_one(bond):
     assert len(parts) > 2 and offset == len(big)
     assert f"next part goes at offset {len(big)}, not 0" in out_of_order and "can't name an upload" in bad_name
     assert added["added"] == [{"name": "notes.md", "added": True}]
-    assert await bond.blob((await bond.find("notes.md")).ref) == big  # the parts, in order, as one file
+    assert await bond.read_bytes((await bond.find_document("notes.md")).version_id) == big  # the parts, in order, as one file
     assert "has no parts here" in gone  # an upload is added once
 
 
 async def test_a_model_that_sees_the_app_only_tools_still_cant_act_as_the_person(tmp_path):
     # As if a host let its model call app-only tools: without the secret only the view holds, nothing changes.
-    home = Home(tmp_path / "home")
+    home = LocalWorkspaceRegistry(tmp_path / "home")
     await workspace(home, "smith")
     grants = GrantedWorkspaces(home, "desktop")
     fax = [{"name": "fax.md", "upload": "u-12345678"}]
@@ -269,5 +269,5 @@ async def test_a_model_that_sees_the_app_only_tools_still_cant_act_as_the_person
 
     refusals = await serve(grants, steps, grants=grants)
     assert all("only the person using Bond's view can do this" in r for r in refusals), refusals
-    assert grants.names() == ["smith"] and home.names() == ["smith"]  # granted by the view only; nothing created
-    assert await home.open("smith").listing() == []
+    assert grants.list_workspace_names() == ["smith"] and home.list_workspace_names() == ["smith"]  # granted by the view only; nothing created
+    assert await home.open_workspace("smith").list_documents() == []

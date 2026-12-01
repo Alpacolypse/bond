@@ -1,0 +1,57 @@
+{
+  "manifest": {
+    "bond_manifest": 3,
+    "citations": [
+      {
+        "claim": {
+          "end": 5,
+          "start": 0,
+          "type": "text"
+        },
+        "id": "53ee9c8529f1f8cba7872f6cbb737a146c4ba4a2982f5c07ffcdf76db8147bad",
+        "kind": "quote",
+        "supports": [
+          [
+            "source-123",
+            {
+              "end": 5,
+              "start": 0,
+              "type": "text"
+            }
+          ]
+        ]
+      },
+      {
+        "claim": {
+          "end": 10,
+          "start": 6,
+          "type": "text"
+        },
+        "id": "cda094c8e9bd4c321bce5e721c188368baaf2646e68e6a30f5435f21709a7536",
+        "kind": "paraphrase",
+        "supports": [
+          [
+            "self",
+            {
+              "end": 5,
+              "start": 0,
+              "type": "text"
+            }
+          ]
+        ]
+      }
+    ],
+    "content_hash": "1a989ea86150171c687b0727f218eedbb94c4665a7da9b0add1bf5de607f2bf1",
+    "format": "markdown",
+    "pins": {
+      "source-123": "8ed3f6ad685b959ead7022518e1af76cd816f8e8ec7ccdda1ed4018e8f2223f8"
+    }
+  },
+  "manifest_bytes": "{\"bond_manifest\":3,\"citations\":[{\"claim\":{\"end\":5,\"start\":0,\"type\":\"text\"},\"id\":\"53ee9c8529f1f8cba7872f6cbb737a146c4ba4a2982f5c07ffcdf76db8147bad\",\"kind\":\"quote\",\"supports\":[[\"source-123\",{\"end\":5,\"start\":0,\"type\":\"text\"}]]},{\"claim\":{\"end\":10,\"start\":6,\"type\":\"text\"},\"id\":\"cda094c8e9bd4c321bce5e721c188368baaf2646e68e6a30f5435f21709a7536\",\"kind\":\"paraphrase\",\"supports\":[[\"self\",{\"end\":5,\"start\":0,\"type\":\"text\"}]]}],\"content_hash\":\"1a989ea86150171c687b0727f218eedbb94c4665a7da9b0add1bf5de607f2bf1\",\"format\":\"markdown\",\"pins\":{\"source-123\":\"8ed3f6ad685b959ead7022518e1af76cd816f8e8ec7ccdda1ed4018e8f2223f8\"}}",
+  "manifest_hash": "b31a8cf04b6dc9e5689357c520034cc21fe4a67f86975b2daaeee844f4e3582c",
+  "citation_ids": [
+    "53ee9c8529f1f8cba7872f6cbb737a146c4ba4a2982f5c07ffcdf76db8147bad",
+    "cda094c8e9bd4c321bce5e721c188368baaf2646e68e6a30f5435f21709a7536"
+  ],
+  "handle_prefix": "e996b8e06628"
+}

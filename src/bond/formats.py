@@ -23,7 +23,7 @@ class FormatSpec:
     suffixes: tuple[str, ...]
     parse: Callable[[bytes], ParsedDoc | Malformed]
     looks_like: Callable[[bytes], bool]  # whether unlabelled bytes are this format; see sniff
-    has_text: bool  # its content is text to read, search and quote; a PDF's is a picture of pages
+    supports_text_queries: bool  # its content is text to read, search and quote; a PDF's is a picture of pages
 
 
 def _is_pdf(data: bytes) -> bool:
@@ -46,18 +46,18 @@ def _always(data: bytes) -> bool:
 
 # In the order sniff tries them; the last accepts anything.
 FORMATS: dict[Format, FormatSpec] = {spec.format: spec for spec in (
-    FormatSpec(Format.PDF, "application/pdf", (".pdf",), PdfDoc.from_bytes, _is_pdf, has_text=False),
-    FormatSpec(Format.JSON, "application/json", (".json",), JsonDoc.from_bytes, _is_json, has_text=True),
+    FormatSpec(Format.PDF, "application/pdf", (".pdf",), PdfDoc.from_bytes, _is_pdf, supports_text_queries=False),
+    FormatSpec(Format.JSON, "application/json", (".json",), JsonDoc.from_bytes, _is_json, supports_text_queries=True),
     # A table is only ever named by its suffix or its writer: any text would pass for one, and the delimiter is
     # fixed by the format, never guessed.
-    FormatSpec(Format.CSV, "text/csv; charset=utf-8", (".csv",), CsvDoc.comma, _never, has_text=True),
+    FormatSpec(Format.CSV, "text/csv; charset=utf-8", (".csv",), CsvDoc.comma, _never, supports_text_queries=True),
     FormatSpec(Format.TSV, "text/tab-separated-values; charset=utf-8", (".tsv", ".tab"), CsvDoc.tab, _never,
-               has_text=True),
+               supports_text_queries=True),
     # A policy in the SRG language (github.com/anteriorai/symbolic-reasoning): named by its suffix or its writer,
     # since plain text can parse as SRG.
-    FormatSpec(Format.SRG, "text/x-srg; charset=utf-8", (".srg",), SrgDoc.from_bytes, _never, has_text=True),
+    FormatSpec(Format.SRG, "text/x-srg; charset=utf-8", (".srg",), SrgDoc.from_bytes, _never, supports_text_queries=True),
     FormatSpec(Format.MARKDOWN, "text/markdown; charset=utf-8", (".md", ".markdown", ".txt"), MarkdownDoc.from_bytes,
-               _always, has_text=True),
+               _always, supports_text_queries=True),
 )}
 
 

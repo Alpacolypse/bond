@@ -13,8 +13,8 @@ from .models import (
     CitationCounts,
     CitationEdge,
     CitationKind,
+    ContentRef,
     Format,
-    Ref,
     StoredCitation,
     Version,
     VersionId,
@@ -22,9 +22,9 @@ from .models import (
 from .parsers import JsonDoc, Malformed
 
 
-async def version(bond: Bond, version: VersionId) -> Version:
-    """A version's record (its format, content hash and creation time), here or in a workspace this one links to;
-    raises UnknownVersion if none."""
+async def get_version(bond: Bond, version: VersionId) -> Version:
+    """A version's record (its format and content hash), here or in a workspace this one links to;
+    raises UnknownVersionId if none."""
     return await bond._version(version)
 
 
@@ -37,7 +37,7 @@ async def refs(bond: Bond) -> list[VersionId]:
     """Every version bond can name: those its host lists and those they cite, here and in the workspaces it links
     to, each once. What a handle can resolve to."""
     found: dict[VersionId, None] = {}
-    for b in [bond, *bond.reachable()]:
+    for b in [bond, *bond.list_readable_workspaces()]:
         for v in await b._source.versions():
             found.setdefault(v.id)
         for v in await b._source.outside():
@@ -52,20 +52,20 @@ async def owner(bond: Bond, version: VersionId) -> Bond | None:
 
 
 async def held_by(bond: Bond, version: VersionId) -> Bond:
-    """The workspace a version is read from (see owner); raises UnknownVersion if none reachable holds it."""
+    """The workspace a version is read from (see owner); raises UnknownVersionId if none reachable holds it."""
     return await bond._held(version)
 
 
-async def names(bond: Bond, version: VersionId) -> list[str]:
+async def list_document_names(bond: Bond, version: VersionId) -> list[str]:
     """The names a version is listed under, in the workspace it is read from (see owner)."""
-    return await (await bond._held(version))._source.names(version)
+    return await (await bond._held(version))._source.list_document_names(version)
 
 
-async def locator_problem(bond: Bond, ref: Ref) -> str | None:
+async def locator_problem(bond: Bond, ref: ContentRef) -> str | None:
     """Why a reference names nothing here: its version is in neither the workspace nor any it links to, or its
     locator isn't valid in it. None if it names something."""
-    if await bond._owner(ref.version) is None:
-        return f"version {ref.version[:12]}… isn't in this workspace or any it links to"
+    if await bond._owner(ref.version_id) is None:
+        return f"version {ref.version_id[:12]}… isn't in this workspace or any it links to"
     return await bond._locator_problem(ref)
 
 
@@ -75,39 +75,39 @@ async def readable(bond: Bond, version: VersionId) -> bool:
     return not isinstance(await bond._loaded(version), Malformed)
 
 
-async def where(bond: Bond, ref: Ref) -> str:
+async def describe_location(bond: Bond, ref: ContentRef) -> str:
     """Where a reference is, as a reader would find it: a heading path and line, a JSON path, a page.
 
     Computed by the format's parser; raises ValueError if the locator isn't valid.
     """
     await bond._check_ref(ref)
-    return (await bond._doc(ref.version)).where(ref.locator)
+    return (await bond._doc(ref.version_id)).where(ref.locator)
 
 
-async def excerpt(bond: Bond, ref: Ref, pad: int = 40) -> tuple[str, str, str]:
+async def excerpt(bond: Bond, ref: ContentRef, pad: int = 40) -> tuple[str, str, str]:
     """(text before, text at, text after) a reference, up to pad characters each side; empty if it has no text."""
     await bond._check_ref(ref)
-    return (await bond._doc(ref.version)).excerpt(ref.locator, pad)
+    return (await bond._doc(ref.version_id)).excerpt(ref.locator, pad)
 
 
-async def claim_units(bond: Bond, version: VersionId) -> list[Ref]:
+async def claim_units(bond: Bond, version: VersionId) -> list[ContentRef]:
     """A version's claim units in document order: the blocks whose words coverage requires citations for.
 
     Computed by the format's parser; empty for PDFs.
     """
-    return [Ref(version, unit) for unit in (await bond._doc(version)).claims()]
+    return [ContentRef(version, unit) for unit in (await bond._doc(version)).claims()]
 
 
 async def json_doc(bond: Bond, version: VersionId) -> JsonDoc | None:
     """A stored JSON version, parsed, to translate between JSON Pointers and locators in it; None for another
-    format. Raises UnknownVersion if there is no such version."""
+    format. Raises UnknownVersionId if there is no such version."""
     if (await bond._version(version)).format is not Format.JSON:
         return None
     doc = await bond._doc(version)
     return doc if isinstance(doc, JsonDoc) else None
 
 
-async def locate_pointer(bond: Bond, version: VersionId, pointer: str, span: Span | None = None) -> Ref:
+async def locate_pointer(bond: Bond, version: VersionId, pointer: str, span: Span | None = None) -> ContentRef:
     """The reference to the value a JSON Pointer names in a JSON version, optionally a range in it.
 
     Bond stores JSON locators as positional paths, which hold no keys; this is how a caller who names a value
@@ -119,15 +119,15 @@ async def locate_pointer(bond: Bond, version: VersionId, pointer: str, span: Spa
     located = doc.locate(pointer, span)
     if located is None:
         raise ValueError(f"json pointer {pointer!r} does not exist in version {version[:12]}…")
-    return Ref(version, located)
+    return ContentRef(version, located)
 
 
-async def pointer(bond: Bond, ref: Ref) -> str:
+async def pointer(bond: Bond, ref: ContentRef) -> str:
     """The JSON Pointer of the value a JSON reference names; the inverse of locate_pointer.
 
     Raises ValueError if the reference isn't a JSON locator naming a value in its version.
     """
-    doc = await json_doc(bond, ref.version)
+    doc = await json_doc(bond, ref.version_id)
     if doc is None or not isinstance(ref.locator, JsonLocator):
         raise ValueError(f"a {ref.locator.type.value} locator has no JSON Pointer")
     return doc.pointer(ref.locator)
@@ -135,7 +135,7 @@ async def pointer(bond: Bond, ref: Ref) -> str:
 
 def covering_kinds(citations: list[StoredCitation], locator: Locator) -> frozenset[CitationKind]:
     """Kinds of the citations, all owned by one version, whose claims overlap a locator in it."""
-    return frozenset(c.kind for c in citations if overlaps(c.claim, locator))
+    return frozenset(c.kind for c in citations if overlaps(c.subject, locator))
 
 
 # --- whole-workspace reads, for the viewer --------------------------------------------------------
@@ -143,7 +143,7 @@ def covering_kinds(citations: list[StoredCitation], locator: Locator) -> frozens
 
 async def stored_citations(bond: Bond, version: VersionId) -> list[StoredCitation]:
     """The citations a version was written with, wherever bond reads it from, in id order and without reading its
-    bytes; none if it is unreachable. Bond.citations gives them in reading order."""
+    bytes; none if it is unreachable. Bond.list_citations gives them in reading order."""
     owner = await bond._owner(version)
     return [] if owner is None else await owner._citations_here(version)
 

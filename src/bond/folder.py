@@ -10,7 +10,7 @@ like (an editor, a synced drive, git). Bond adds a .bond directory and nothing e
                                       (retitle), and the format of a source whose suffix doesn't say it
 
 Refs are content addresses: a source's is the sha256 of its bytes, and a version Bond wrote is the sha256 of its
-manifest (Output.digest), which commits to its bytes and everything it cites. So a ref never changes what it names.
+manifest (PreparedVersion.digest), which commits to its bytes and everything it cites. So a ref never changes what it names.
 
 Bond keeps no copy of any document: the folder's files are the only bytes there are. Removing a file takes it out of
 what agents can read. A file people put there is a source if Bond reads its suffix (.md, .json, .csv, .tsv, .srg,
@@ -34,12 +34,12 @@ from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 
-from .api import Bond, Links
+from .api import Bond, ReadableWorkspaces
 from .formats import from_suffix
-from .host import Blob
+from .host import VersionContent
 from .ids import hash_bytes
-from .manifest import Output, from_manifest, now
-from .models import BondError, Format, Issue, IssueCode, Listing, VersionId, Workspace, WriteError
+from .manifest import PreparedVersion, from_manifest, now
+from .models import BondError, DocumentEntry, Format, Issue, IssueCode, VersionId, WorkspaceInfo, WriteError
 
 META = ".bond"
 LOCK_TIMEOUT = 10.0  # seconds a write waits for another writer's lock before giving up
@@ -47,8 +47,8 @@ LOCK_TIMEOUT = 10.0  # seconds a write waits for another writer's lock before gi
 _Names = dict[str, dict[str, str]]  # path -> what the folder notes of it: "ref", "title", "format"
 
 
-class Folder:
-    """A folder of files as one workspace, read and written in place: a Corpus, to which people add sources."""
+class FolderBackend:
+    """A folder of files as one workspace, read and written in place: a WorkspaceBackend, to which people add sources."""
 
     def __init__(self, root: str | os.PathLike[str], name: str | None = None):
         """The folder at root (it must exist), as the workspace called name (by default, the folder's name)."""
@@ -61,11 +61,11 @@ class Folder:
         self._hashes: dict[Path, tuple[tuple[int, int], str]] = {}  # file -> (mtime and size, its bytes' sha256)
         self._records: dict[str, tuple[str, Format]] = {}  # ref -> (content hash, format): manifests never change
 
-    def bond(self, links: Links = ()) -> Bond:
+    def open_workspace(self, readable_workspaces: ReadableWorkspaces = ()) -> Bond:
         """The engine on this folder: it reads the folder's files and keeps its writes here."""
-        return Bond(self, self.workspace, links=links)
+        return Bond(self, self.workspace, readable_workspaces=readable_workspaces)
 
-    def _workspace(self, name: str) -> Workspace:
+    def _workspace(self, name: str) -> WorkspaceInfo:
         path = self.meta / "workspace.json"
         try:
             with open(path, "x", encoding="utf-8") as f:  # made once; another process making it first wins
@@ -73,14 +73,14 @@ class Folder:
         except FileExistsError:
             pass
         obj = json.loads(path.read_text(encoding="utf-8"))
-        return Workspace(obj["id"], name, obj["created_at"])
+        return WorkspaceInfo(obj["id"], name, obj["created_at"])
 
     # --- the Corpus ---
 
-    async def catalog(self) -> Sequence[Listing]:
+    async def list_documents(self) -> Sequence[DocumentEntry]:
         return self._listing()
 
-    def _listing(self) -> list[Listing]:
+    def _listing(self) -> list[DocumentEntry]:
         """Every file that is a document: one Bond wrote, as the version Bond wrote there (whatever the file holds
         now); any other, a source, as its bytes now, in the format it was added in or its suffix says."""
         names, found = self._names(), []
@@ -95,58 +95,58 @@ class Folder:
                 ref = VersionId(sha) if sha is not None else None
                 fmt = Format(noted["format"]) if "format" in noted else from_suffix(path.suffix)
             if ref is not None and fmt is not None:
-                found.append(Listing(name, ref, fmt, noted.get("title")))
+                found.append(DocumentEntry(name, ref, fmt, noted.get("title")))
         return found
 
-    async def read(self, refs: Sequence[VersionId]) -> Mapping[VersionId, Blob]:
+    async def read_contents(self, version_ids: Sequence[VersionId]) -> Mapping[VersionId, VersionContent]:
         listed: dict[VersionId, Format] | None = None
         wanted: dict[str, list[tuple[VersionId, Format]]] = {}  # content hash -> the refs that name it
-        for ref in refs:
+        for ref in version_ids:
             if (written := self._record(ref)) is not None:
                 wanted.setdefault(written[0], []).append((ref, written[1]))
                 continue
             if listed is None:  # a source is read in the format it is listed in
-                listed = {d.ref: d.format for d in self._listing()}
+                listed = {d.version_id: d.format for d in self._listing()}
             if ref in listed:  # a source no file holds now is gone: a folder keeps no old bytes
                 wanted.setdefault(ref, []).append((ref, listed[ref]))
-        found: dict[VersionId, Blob] = {}
+        found: dict[VersionId, VersionContent] = {}
         for path in self._files():
             if not wanted:
                 break
             if (sha := self._hash(path)) not in wanted or (data := _read(path)) is None or hash_bytes(data) != sha:
                 continue
             for ref, fmt in wanted.pop(sha):
-                found[ref] = Blob(data, fmt)
+                found[ref] = VersionContent(data, fmt)
         return found
 
-    async def records(self, refs: Sequence[VersionId]) -> Mapping[VersionId, bytes]:
-        return {v: body for v in refs if (body := self._manifest(v)) is not None}
+    async def read_manifests(self, version_ids: Sequence[VersionId]) -> Mapping[VersionId, bytes]:
+        return {v: body for v in version_ids if (body := self._manifest(v)) is not None}
 
-    async def check(self, output: Output) -> Sequence[Issue]:
-        """Why the folder wouldn't put output where it asks to go (bond.host.Checks): a name that isn't a path in the
+    async def validate_write(self, prepared_version: PreparedVersion) -> Sequence[Issue]:
+        """Why the folder wouldn't put output where it asks to go (bond.host.WriteValidator): a name that isn't a path in the
         folder, or one that would replace a file other than the version it says it replaces (stale_base), or replace
         one without saying so (name_taken)."""
-        return self._placement(output)
+        return self._placement(prepared_version)
 
-    async def put(self, output: Output) -> VersionId:
-        """Keep a version in the file output.name: its manifest, then the note of what the file holds, then the file.
+    async def save_version(self, prepared_version: PreparedVersion) -> VersionId:
+        """Keep a version in the file output.document_name: its manifest, then the note of what the file holds, then the file.
         Refuses (WriteError) whatever check would find, checked again under the lock."""
         with self._lock():
-            if issues := self._placement(output):
+            if issues := self._placement(prepared_version):
                 raise WriteError(issues)
-            name, ref = output.name, VersionId(output.digest)
+            name, ref = prepared_version.document_name, VersionId(prepared_version.manifest_hash)
             assert name is not None  # placement refuses a nameless output
             path = self._file(name)
-            if (next((d.ref for d in self._listing() if d.name == name), None) == ref
-                    and _read(path) == output.data):  # kept already: a retry
+            if (next((d.version_id for d in self._listing() if d.name == name), None) == ref
+                    and _read(path) == prepared_version.data):  # kept already: a retry
                 return ref
-            _create(self.meta / "manifests" / f"{ref}.json", output.manifest)
+            _create(self.meta / "manifests" / f"{ref}.json", prepared_version.manifest)
             self._note(name, ref=ref, format=None)
-            if _read(path) != output.data:
-                _write(path, output.data)
+            if _read(path) != prepared_version.data:
+                _write(path, prepared_version.data)
             return ref
 
-    async def add(self, name: str, data: bytes, format: Format, *, replace: bool = False) -> VersionId:
+    async def add_source(self, name: str, data: bytes, format: Format, *, replace: bool = False) -> VersionId:
         """Put a file in the folder as a source, under name; raises BondError if a file has that name, unless
         replace, and WriteError for a name that isn't a path in the folder."""
         path = self._path(name)
@@ -180,24 +180,24 @@ class Folder:
 
     # --- the folder ---
 
-    def _placement(self, output: Output) -> list[Issue]:
+    def _placement(self, output: PreparedVersion) -> list[Issue]:
         """Why output can't go in the file it names, as the folder stands now."""
-        if output.name is None:
+        if output.document_name is None:
             return [Issue(IssueCode.INVALID_NAME, "a folder keeps each document in a file: name it")]
         try:
-            self._path(output.name)
+            self._path(output.document_name)
         except WriteError as e:
-            return list(e.errors)
-        name, ref = output.name, VersionId(output.digest)
-        current = next((d.ref for d in self._listing() if d.name == name), None)
+            return list(e.issues)
+        name, ref = output.document_name, VersionId(output.manifest_hash)
+        current = next((d.version_id for d in self._listing() if d.name == name), None)
         if current == ref:  # kept already, or the same again: a retry
             return []
-        if current is not None and output.replaces is None:
+        if current is not None and output.base_version_id is None:
             return [Issue(IssueCode.NAME_TAKEN, f"{name!r} already exists",
                           hint="pass the version it holds as the one this replaces, or choose a new name")]
-        if output.replaces is not None and current != output.replaces:
+        if output.base_version_id is not None and current != output.base_version_id:
             now_holds = "no longer exists" if current is None else f"holds {current[:12]}… now"
-            return [Issue(IssueCode.STALE_BASE, f"{name!r} {now_holds}, not {output.replaces[:12]}…",
+            return [Issue(IssueCode.STALE_BASE, f"{name!r} {now_holds}, not {output.base_version_id[:12]}…",
                           hint="read it again, reconcile your changes with it, and write again")]
         return []
 
@@ -227,7 +227,7 @@ class Folder:
         if ref not in self._records:
             if (body := self._manifest(ref)) is None:
                 return None
-            version = from_manifest(body, VersionId(ref)).version
+            version = from_manifest(body, VersionId(ref)).version_info
             self._records[ref] = (version.content_hash, version.format)
         return self._records[ref]
 

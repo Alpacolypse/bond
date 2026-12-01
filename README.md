@@ -1,12 +1,12 @@
 # Bond
 
-Bond is a virtual file system that makes it easy for AI agents to write documents with provenance. It gives agents search tools and a unified citation mechanism that let them cite as precisely as they need, across all document types, with minimal token spend. Human reviewers can trace any claim back to its source through a provenance graph.
+Bond helps AI agents write documents with traceable citations. It gives agents search tools and a unified citation mechanism that let them cite as precisely as they need, across all document types, with compact citation handles. Human reviewers can trace any claim back to its source through a provenance graph.
 
 > **Research preview: source available, not licensed for use.** Bond is under active development and testing. The source is published to be read, and run locally to evaluate it; no other use, copying, modification or distribution is licensed (see [LICENSE](LICENSE)). Don't use it with real personal or health data. There is no release, and the manifest format changes without migrations.
 
 ## What it looks like
 
-For e.g, an agent writes Markdown with inline citations. The handles come from Bond's `search`:
+For e.g, an agent writes Markdown with inline citations. The handles come from Bond's `search_text`:
 
 ```
 <bond:cite kind="quote" from="d246983a71c5/result/chunks/1/blocks/4/content@12-63"><bond:anchor id="drip">Active drip</bond:anchor> from the bathroom ceiling light fixture</bond:cite>.
@@ -36,34 +36,34 @@ uv sync --extra mcp
 ### Give an agent a case
 
 ```bash
-uv run bond new case-001 --folder ~/Cases/case-001         # a folder of files, as a workspace
+uv run bond create-workspace case-001 --folder ~/Cases/case-001         # a folder of files, as a workspace
 cp fixtures/policy_ip112.md fixtures/expenses_case_001.csv ~/Cases/case-001/     # its files are its documents
 claude mcp add bond -- uv run --directory "$PWD" --extra mcp bond mcp --workspace case-001
 ```
 
-The agent gets the authoring tools (`documents`, `read`, `search`, `trace`, `write` and `edit`) and instructions on how to cite. It can reach only the workspaces its server was given, and its tools can't add sources: only people do, by putting files in the folder (or with `bond add`). What it writes lands in the folder as plain files, and Bond keeps their citations beside them in `.bond/`. `bond mcp` speaks MCP over stdio, so any MCP client works the same way. Before you give an agent a shell, read [Running Bond locally](docs/local.md#only-people-add-sources).
+The agent gets the authoring tools (`list_documents`, `read_document`, `search_text`, `trace_provenance`, `write_document` and `edit_document`) and instructions on how to cite. It can reach only the workspaces its server was given, and its tools can't add sources: only people do, by putting files in the folder (or with `bond add-sources`). What it writes lands in the folder as plain files, and Bond keeps their citations beside them in `.bond/`. `bond mcp` speaks MCP over stdio, so any MCP client works the same way. Before you give an agent a shell, read [Running Bond locally](docs/local.md#only-people-add-sources).
 
 ### Use it from Python
 
 ```python
 import asyncio
 
-from bond import Citation, CitationKind, Ref, TextLocator, VersionLocator
-from bond.folder import Folder
-from bond.sources import add
+from bond import Citation, CitationKind, ContentRef, TextLocator, WholeVersionLocator
+from bond.folder import FolderBackend
+from bond.sources import add_source
 
 
 async def main() -> None:                                    # Bond is async: a script enters a loop once
-    bond = Folder("./cases/case-001").bond()                 # a folder of files, as a workspace
-    await add(bond, "policy.md", "fixtures/policy_ip112.md")  # a source, put in the folder as "policy.md"
-    [hit] = await bond.search("at least 6 weeks of written notice")
+    bond = FolderBackend("./cases/case-001").open_workspace()                 # a folder of files, as a workspace
+    await add_source(bond, "policy.md", "fixtures/policy_ip112.md")  # a source, put in the folder as "policy.md"
+    [hit] = await bond.search_text("at least 6 weeks of written notice")
 
     note = "Policy requires at least 6 weeks of written notice."
-    cited = [Citation(CitationKind.PARAPHRASE, TextLocator(0, len(note)), [hit.ref])]
-    version = await bond.write(note, cited, name="note.md")    # the ref the folder keeps it under
+    cited = [Citation(CitationKind.PARAPHRASE, TextLocator(0, len(note)), [hit.content_ref])]
+    version = await bond.write_version(note, cited, document_name="note.md")    # the ref the folder keeps it under
 
-    (await bond.check_support(Ref(version, VersionLocator()))).status  # SupportStatus.SUPPORTED
-    await bond.write("An uncited claim.", [], name="other.md")  # WriteError: no citation covers 'An uncited claim.'
+    (await bond.check_source_chains(ContentRef(version, WholeVersionLocator()))).status  # SourceChainStatus.COMPLETE
+    await bond.write_version("An uncited claim.", [], document_name="other.md")  # WriteError: no citation covers 'An uncited claim.'
 
 
 asyncio.run(main())
@@ -87,15 +87,15 @@ Bond checks structure, not meaning. It validates that every reference points at 
 | `unsourced` | No supporting evidence is declared. This can describe a heading or an unsupported assertion; it says nothing about whether the text is true. |
 | `quote` | The text matches its support under Bond's normalization. The support may itself be unsourced. |
 | `paraphrase` | The writer declares that the cited material supports the claim. Semantic support is not evaluated. |
-| `STRICT` (default policy) | Every required word has a declaration, including explicit `unsourced` ones. |
-| `verify(version)` | Recomputes hashes and pins and re-runs the write checks down the chain, and reports missing dependencies explicitly. |
+| `REQUIRE_CITATION_COVERAGE` (default policy) | Every required word has a declaration, including explicit `unsourced` ones. |
+| `verify_provenance(version)` | Recomputes hashes and pins and re-runs the write checks down the chain, and reports missing dependencies explicitly. |
 
 [tests/test_provenance.py](tests/test_provenance.py) exercises these boundaries, including structurally valid contradictory paraphrases and entirely unsourced drafts.
 
 ## Concepts
 
 - **Version**: one exact file plus its citations, immutable, named by the ref its host keeps it under. The only thing a citation can point at.
-- **Listing**: a name the host lists a version under, like a file path. What a name holds is the host's: Bond keeps no filing.
+- **Document**: a name the host lists a version under, like a file path. What a name holds is the host's: Bond keeps no filing.
 - **Citation**: this span of a version rests on these spans of other versions, in this way (`quote`, `paraphrase`, `transcription`, …); or it declares a `source`; or it declares itself `unsourced`.
 - **Locator**: the address of a span in its version's format: a character range, a JSON value, a table cell, or a region of a PDF page.
 - **Workspace**: a world of documents, such as one case. Writes cite what is in it, or in the workspaces it links to (a shared policy library, say), where they are.
@@ -108,9 +108,9 @@ Bond is a **core**, two **APIs** over it, and **deployments** that decide where 
 
 - **`bond`**, the core, keeps provenance. Programs call `Bond` directly.
 - **`bond.mcp`** is the API for agents: authoring tools over MCP, plus an in-chat view of the document. **`bond.http`** is the read-only JSON API behind the viewer.
-- **`bond.local`** is one deployment: one person's computer, with workspaces in a Bond home and the person granting access. Another deployment implements the `Workspaces` protocol over its own stores and access control and leaves `bond.local` out.
+- **`bond.local`** is one deployment: one person's computer, with workspaces in a Bond home and the person granting access. Another deployment implements the `WorkspaceProvider` protocol over its own stores and access control and leaves `bond.local` out.
 
-Bond isn't the system of record. A **host** keeps the versions and decides who may read them, and gives Bond a **corpus**: its catalog (what may be listed and searched), bytes by ref, the manifests of what Bond wrote, and `put` (keep a checked version, return its ref). Refs are the host's own, and must never change what they name; sources need nothing from Bond. For what Bond writes, the host keeps the bytes and a small [manifest](docs/hosts.md#the-manifest) beside them, which pins everything it cites. Bond keeps no filing: a write is a new version, and what the host lists under which name is the host's. `bond.folder` is the host Bond ships: a plain folder of files, with Bond's manifests beside them in `.bond/`.
+Bond isn't the system of record. A **host application** keeps the versions and decides who may read them, and gives Bond a **workspace backend**: its named document entries, bytes and manifests by version ID, and `save_version` (keep a checked version, return its ref). Refs are the host's own, and must never change what they name; sources need nothing from Bond. For what Bond writes, the host keeps the bytes and a small [manifest](docs/hosts.md#the-manifest) beside them, which pins everything it cites. Bond keeps no filing: a write is a new version, and what the host lists under which name is the host's. `bond.folder` is the host Bond ships: a plain folder of files, with Bond's manifests beside them in `.bond/`.
 
 ## Documentation
 

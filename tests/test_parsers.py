@@ -1,6 +1,6 @@
 import pytest
 
-from bond import Format, JsonLocator, Locator, PdfLocator, TextLocator, VersionLocator
+from bond import Format, JsonLocator, Locator, PdfLocator, TextLocator, WholeVersionLocator
 from bond.formats import FORMATS, from_suffix, parse, sniff, spec
 from bond.locators import LocatorError
 from bond.parsers import MAX_JSON_DEPTH, JsonDoc, KeysContext, LineContext, Malformed, MarkdownDoc, ParsedDoc, load_json
@@ -48,7 +48,7 @@ code is a claim
 
 
 def unit_texts(doc):
-    return [doc.text(u) for u in doc.claims()]
+    return [doc.read_text(u) for u in doc.claims()]
 
 
 def test_markdown_claim_units():
@@ -76,21 +76,21 @@ def test_markdown_crlf_offsets_stay_raw():
 
 
 def _problem(doc: ParsedDoc, locator: Locator) -> str:
-    problem = doc.check(locator)
+    problem = doc.locator_problem(locator)
     assert problem is not None
     return problem
 
 
 def test_markdown_locators():
     doc = MarkdownDoc("hello")
-    assert doc.check(TextLocator(0, 5)) is None
-    assert doc.check(VersionLocator()) is None
+    assert doc.locator_problem(TextLocator(0, 5)) is None
+    assert doc.locator_problem(WholeVersionLocator()) is None
     assert "past the document" in _problem(doc, TextLocator(0, 6))
     assert "not valid in a markdown" in _problem(doc, JsonLocator((0,)))
 
 
 def test_markdown_search_context():
-    [hit] = MarkdownDoc("# A\n\n## B\n\nfind me\n\n# C\n").search("FIND ME")
+    [hit] = MarkdownDoc("# A\n\n## B\n\nfind me\n\n# C\n").search_text("FIND ME")
     assert hit.locator == TextLocator(11, 18)
     assert hit.context == LineContext(5, ("A", "B"))
     assert hit.context.to_dict() == {"line": 5, "headings": ["A", "B"]}  # as the viewer's API shows it
@@ -120,9 +120,9 @@ async def test_json_claims_default_to_leaves():
 
 async def test_json_locators():
     doc = json_doc('{"a": "hello", "b": 2}')
-    assert doc.check(JsonLocator((0,), (1, 3))) is None
-    assert doc.text(JsonLocator((0,), (1, 3))) == "el"
-    assert doc.text(JsonLocator((1,))) == "2"
+    assert doc.locator_problem(JsonLocator((0,), (1, 3))) is None
+    assert doc.read_text(JsonLocator((0,), (1, 3))) == "el"
+    assert doc.read_text(JsonLocator((1,))) == "2"
     assert "does not exist" in _problem(doc, JsonLocator((2,)))
     assert "needs a string" in _problem(doc, JsonLocator((1,), (0, 1)))
     assert "past the string at '/a'" in _problem(doc, JsonLocator((0,), (0, 9)))
@@ -146,7 +146,7 @@ async def test_json_locators_are_positions_and_translate_to_and_from_pointers():
 
 
 async def test_json_search_ignores_escapes():
-    [m] = (json_doc('{"q": "say \\"hi\\" now"}')).search('"hi"')
+    [m] = (json_doc('{"q": "say \\"hi\\" now"}')).search_text('"hi"')
     assert m.locator == JsonLocator((0,), (4, 8))
 
 
@@ -154,16 +154,16 @@ async def test_json_search_finds_whole_numbers_and_booleans():
     doc = json_doc('{"a1c": 7.20, "n": 12, "diabetic": true, "on": false, "x": null, "note": "A1c 7.2"}')
 
     def found(phrase: str) -> list[Locator]:
-        return [m.locator for m in doc.search(phrase)]
+        return [m.locator for m in doc.search_text(phrase)]
 
     assert found("7.20") == [JsonLocator((0,))]  # the number whole, as the file writes it
-    assert doc.text(JsonLocator((0,))) == "7.20"
+    assert doc.read_text(JsonLocator((0,))) == "7.20"
     assert found("7.2") == [JsonLocator((5,), (4, 7))]  # only in the string: the same number written otherwise
     assert found("12") == [JsonLocator((1,))] and found("12.0") == []
     assert found("TRUE") == [JsonLocator((2,))] and found("false") == [JsonLocator((3,))]
     assert all(isinstance(at, JsonLocator) and at.span for p in ["7", "1", "1 2"] for at in found(p))  # indivisible
     assert found("null") == []  # null is nothing to cite
-    [m] = doc.search("true")
+    [m] = doc.search_text("true")
     assert (m.snippet, m.context) == ("true", KeysContext(()))
 
 
@@ -172,17 +172,17 @@ async def test_json_numbers_keep_how_they_were_written():
 
     written = '{"a": 7.20, "b": 1e3, "c": -0, "d": [1.50]}'
     doc = json_doc(written)
-    assert [doc.text(JsonLocator((i,))) for i in range(3)] == ["7.20", "1e3", "-0"]
+    assert [doc.read_text(JsonLocator((i,))) for i in range(3)] == ["7.20", "1e3", "-0"]
     assert doc.value == {"a": 7.2, "b": 1000.0, "c": 0, "d": [1.5]}  # the same numbers
     assert canonical(doc.value) == '{\n  "a": 7.20,\n  "b": 1e3,\n  "c": -0,\n  "d": [\n    1.50\n  ]\n}\n'
 
 
 def test_pdf_page_validation():
     doc = parsed(Format.PDF, (FIXTURES / "fax_case_001.pdf").read_bytes())
-    assert doc.check(PdfLocator(1, (0, 0, 1, 1))) is None
+    assert doc.locator_problem(PdfLocator(1, (0, 0, 1, 1))) is None
     assert "does not exist" in _problem(doc, PdfLocator(2, (0, 0, 1, 1)))
     assert "not valid in a pdf" in _problem(doc, TextLocator(0, 1))
-    assert doc.claims() == [] and doc.search("fax") == []
+    assert doc.claims() == [] and doc.search_text("fax") == []
 
 
 def test_invalid_content():
@@ -205,7 +205,7 @@ def test_every_format_has_one_registry_entry():
     assert set(FORMATS) == set(Format)
     assert from_suffix(".MD") is Format.MARKDOWN and from_suffix(".txt") is Format.MARKDOWN
     assert from_suffix(".json") is Format.JSON and from_suffix(".pdf") is Format.PDF and from_suffix(".xyz") is None
-    assert [f for f in Format if not spec(f).has_text] == [Format.PDF]
+    assert [f for f in Format if not spec(f).supports_text_queries] == [Format.PDF]
     assert spec(Format.JSON).media_type == "application/json"
 
 
@@ -219,4 +219,4 @@ async def test_a_document_says_where_a_locator_is_and_what_is_around_it():
     assert js.where(JsonLocator((0, 0, 0), (3, 14))) == "/blocks/0/text"
     assert js.excerpt(JsonLocator((0, 0, 0), (3, 14)), pad=3) == ("No ", "significant", " da")
     pdf = parsed(Format.PDF, (FIXTURES / "fax_case_001.pdf").read_bytes())
-    assert pdf.where(PdfLocator(1, (0.1, 0.1, 0.9, 0.2))) == "page 2" and pdf.excerpt(VersionLocator()) == ("", "", "")
+    assert pdf.where(PdfLocator(1, (0.1, 0.1, 0.9, 0.2))) == "page 2" and pdf.excerpt(WholeVersionLocator()) == ("", "", "")

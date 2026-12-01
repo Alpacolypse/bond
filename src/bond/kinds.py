@@ -15,15 +15,15 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from .locators import Addresses, VersionLocator, names_of
-from .models import Citation, CitationKind, Issue, IssueCode, SelfRef, Support
+from .locators import LocatorTarget, WholeVersionLocator, names_of
+from .models import Citation, CitationKind, DraftRef, EvidenceRef, Issue, IssueCode
 from .normalize import clip, normalize
 
 # Text at a support, or at a claim given as a SelfRef; None if it addresses none.
-TextAt = Callable[[Support], str | None]
+TextAt = Callable[[EvidenceRef], str | None]
 
-_TEXT = names_of(Addresses.TEXT)  # e.g. "text, json or csv", for messages
-_REGION = names_of(Addresses.REGION)
+_TEXT = names_of(LocatorTarget.TEXT)  # e.g. "text, json or csv", for messages
+_REGION = names_of(LocatorTarget.REGION)
 _CITE_THE_TRANSCRIPTION = "cite the text transcribed from a region of a page, not the region itself"
 
 
@@ -48,9 +48,9 @@ def _invalid(message: str, hint: str | None = None) -> _Problem:
 
 
 def _check_claim_is_text(c: Citation, text_at: TextAt) -> list[_Problem]:
-    if c.claim.addresses is not Addresses.TEXT:
-        return [_invalid(f"{c.kind.value} claim must be a {_TEXT} locator, got {c.claim.type.value}")]
-    if text_at(SelfRef(c.claim)) is None:
+    if c.subject.addresses is not LocatorTarget.TEXT:
+        return [_invalid(f"{c.kind.value} claim must be a {_TEXT} locator, got {c.subject.type.value}")]
+    if text_at(DraftRef(c.subject)) is None:
         return [_invalid(f"{c.kind.value} claim must address text, but its locator holds none",
                          "point at a string value or a range inside one")]
     return []
@@ -58,10 +58,10 @@ def _check_claim_is_text(c: Citation, text_at: TextAt) -> list[_Problem]:
 
 def _check_one_region_support(c: Citation) -> list[_Problem]:
     """Exactly one support, addressing a region of a page: what a transcription reads, or a classification labels."""
-    if len(c.supports) != 1:
-        return [_invalid(f"{c.kind.value} needs exactly 1 support, got {len(c.supports)}")]
-    locator = c.supports[0].locator
-    if locator.addresses is not Addresses.REGION:
+    if len(c.evidence_refs) != 1:
+        return [_invalid(f"{c.kind.value} needs exactly 1 support, got {len(c.evidence_refs)}")]
+    locator = c.evidence_refs[0].locator
+    if locator.addresses is not LocatorTarget.REGION:
         return [_invalid(f"{c.kind.value} support must be a region of a page (a {_REGION} locator), "
                          f"got {locator.type.value}")]
     return []
@@ -70,8 +70,8 @@ def _check_one_region_support(c: Citation) -> list[_Problem]:
 def _check_supports_are_text(c: Citation, hint: str | None = None) -> list[_Problem]:
     return [
         _invalid(f"{c.kind.value} support {i} must be a {_TEXT} locator, got {s.locator.type.value}", hint)
-        for i, s in enumerate(c.supports)
-        if s.locator.addresses is not Addresses.TEXT
+        for i, s in enumerate(c.evidence_refs)
+        if s.locator.addresses is not LocatorTarget.TEXT
     ]
 
 
@@ -82,17 +82,17 @@ def _validate_region_reading(c: Citation, text_at: TextAt) -> list[_Problem]:
 
 def _validate_quote(c: Citation, text_at: TextAt) -> list[_Problem]:
     problems = _check_claim_is_text(c, text_at)
-    if len(c.supports) != 1:
-        return problems + [_invalid(f"quote needs exactly 1 support, got {len(c.supports)}",
+    if len(c.evidence_refs) != 1:
+        return problems + [_invalid(f"quote needs exactly 1 support, got {len(c.evidence_refs)}",
                                     "cite several sources with a paraphrase")]
-    support = c.supports[0]
-    if support.locator.addresses is not Addresses.TEXT:
+    support = c.evidence_refs[0]
+    if support.locator.addresses is not LocatorTarget.TEXT:
         return problems + [_invalid(f"quote support must be a {_TEXT} locator, got {support.locator.type.value}",
                                     _CITE_THE_TRANSCRIPTION)]
     support_text = text_at(support)
     if support_text is None:
         return problems + [_invalid("quote support must address text, but its locator holds none")]
-    claim_text = text_at(SelfRef(c.claim))
+    claim_text = text_at(DraftRef(c.subject))
     if problems or claim_text is None:
         return problems
     if normalize(claim_text, fold_case=False).text != normalize(support_text, fold_case=False).text:
@@ -106,17 +106,17 @@ def _validate_quote(c: Citation, text_at: TextAt) -> list[_Problem]:
 
 def _validate_paraphrase(c: Citation, text_at: TextAt) -> list[_Problem]:
     problems = _check_claim_is_text(c, text_at)
-    if not c.supports:
+    if not c.evidence_refs:
         problems.append(_invalid("paraphrase needs at least 1 support"))
     return problems + _check_supports_are_text(c, _CITE_THE_TRANSCRIPTION)
 
 
 def _validate_unsourced(c: Citation, text_at: TextAt) -> list[_Problem]:
     problems = []
-    if c.supports:
-        problems.append(_invalid(f"unsourced takes no supports, got {len(c.supports)}",
+    if c.evidence_refs:
+        problems.append(_invalid(f"unsourced takes no supports, got {len(c.evidence_refs)}",
                                  "cite content that rests on a source with quote, paraphrase or transcription"))
-    if isinstance(c.claim, VersionLocator):
+    if isinstance(c.subject, WholeVersionLocator):
         problems.append(_invalid("unsourced claim cannot be the whole version",
                                  "use an explicit text or value locator for regions with no declared support"))
     return problems
@@ -124,8 +124,8 @@ def _validate_unsourced(c: Citation, text_at: TextAt) -> list[_Problem]:
 
 def _validate_source(c: Citation, text_at: TextAt) -> list[_Problem]:
     problems = []
-    if c.supports:
-        problems.append(_invalid(f"source takes no supports, got {len(c.supports)}",
+    if c.evidence_refs:
+        problems.append(_invalid(f"source takes no supports, got {len(c.evidence_refs)}",
                                  "a source region is a declared origin of evidence; cite what rests on other versions separately"))
     return problems
 
@@ -133,19 +133,19 @@ def _validate_source(c: Citation, text_at: TextAt) -> list[_Problem]:
 def _validate_description(c: Citation, text_at: TextAt) -> list[_Problem]:
     """A description of what a region shows, such as a figure's summary: text, resting on regions of a page."""
     problems = _check_claim_is_text(c, text_at)
-    if not c.supports:
+    if not c.evidence_refs:
         problems.append(_invalid("description needs at least 1 support: the region it describes"))
     return problems + [
         _invalid(f"description support {i} must be a region of a page (a {_REGION} locator), got "
                  f"{s.locator.type.value}", "a description says what a region shows; cite text with paraphrase")
-        for i, s in enumerate(c.supports)
-        if s.locator.addresses is not Addresses.REGION
+        for i, s in enumerate(c.evidence_refs)
+        if s.locator.addresses is not LocatorTarget.REGION
     ]
 
 
 def _validate_assessment(c: Citation, text_at: TextAt) -> list[_Problem]:
     problems = _check_claim_is_text(c, text_at)
-    if not c.supports:
+    if not c.evidence_refs:
         problems.append(_invalid("assessment needs at least 1 support"))
     return problems + _check_supports_are_text(c, "an assessment judges text, e.g. a transcriber's confidence in the "
                                                   "text it read")
@@ -181,6 +181,6 @@ KINDS: dict[CitationKind, KindSpec] = {
 
 def validate_citation(c: Citation, index: int, text_at: TextAt) -> list[Issue]:
     """Every problem with citation index's supports and claim, by the rules of its kind."""
-    return [Issue(p.code, p.message, citation_index=index, locator=c.claim, hint=p.hint)
+    return [Issue(p.code, p.message, citation_index=index, locator=c.subject, hint=p.hint)
             for p in KINDS[c.kind].validate(c, text_at)]
 

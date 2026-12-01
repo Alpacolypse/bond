@@ -24,7 +24,7 @@ from collections.abc import Callable, Mapping, Sequence
 
 from ..jsonvalue import JsonObject, JsonValue, literal
 from ..locators import JsonLocator, Locator, Span, format_pointer
-from ..models import Citation, CitationKind, Ref
+from ..models import Citation, CitationKind, ContentRef
 from ..parsers import Malformed, load_json
 from . import markup
 from .drafts import Compiled, Entry
@@ -67,10 +67,10 @@ def _where(path: Path) -> str:
 # --- render ---------------------------------------------------------------------
 
 
-def render(content: str, citations: Sequence[Citation], evidence: Callable[[Ref], str]) -> str:
+def render(content: str, citations: Sequence[Citation], evidence: Callable[[ContentRef], str]) -> str:
     """The draft of a JSON version: each value cited whole wrapped with $bond, each span of a string tagged.
 
-    citations are as written (supports inside the version SelfRefs). Raises Unrenderable if a citation's
+    citations are as written (supports inside the version DraftRefs). Raises Unrenderable if a citation's
     claim isn't a JSON value or a span of one (a claim on the whole version can't be shown), if the content
     uses a reserved key or "<bond:" in a string, or if two spans of a string partly overlap.
     """
@@ -82,20 +82,20 @@ def render(content: str, citations: Sequence[Citation], evidence: Callable[[Ref]
     inner: dict[Path, list[int]] = {}
     spans: dict[int, Span] = {}  # each citation of part of a string: the part
     for i, c in enumerate(citations):
-        if not isinstance(c.claim, JsonLocator):
-            raise Unrenderable(f"a {c.kind.value} citation claims a {c.claim.type.value} locator; in a JSON draft "
+        if not isinstance(c.subject, JsonLocator):
+            raise Unrenderable(f"a {c.kind.value} citation claims a {c.subject.type.value} locator; in a JSON draft "
                                "every citation claims a value or part of a string")
-        if c.claim.path not in paths:
-            raise Unrenderable(f"a citation claims json path {list(c.claim.path)}, which isn't in the document")
-        if c.claim.span is None:
-            whole.setdefault(paths[c.claim.path], []).append(i)
+        if c.subject.position_path not in paths:
+            raise Unrenderable(f"a citation claims json path {list(c.subject.position_path)}, which isn't in the document")
+        if c.subject.span is None:
+            whole.setdefault(paths[c.subject.position_path], []).append(i)
         else:
-            inner.setdefault(paths[c.claim.path], []).append(i)
-            spans[i] = c.claim.span
+            inner.setdefault(paths[c.subject.position_path], []).append(i)
+            spans[i] = c.subject.span
 
     def site(locator: Locator) -> Site | None:
-        if isinstance(locator, JsonLocator) and locator.path in paths:
-            return paths[locator.path], locator.span
+        if isinstance(locator, JsonLocator) and locator.position_path in paths:
+            return paths[locator.position_path], locator.span
         return None
 
     def site_order(at: Site) -> tuple[int, ...]:
@@ -111,13 +111,13 @@ def render(content: str, citations: Sequence[Citation], evidence: Callable[[Ref]
     order = {i: n for n, i in enumerate(appear)}
 
     def sources(i: int) -> list[str]:
-        return [names.token(s, evidence) for s in citations[i].supports]
+        return [names.token(s, evidence) for s in citations[i].evidence_refs]
 
     def citation_object(i: int) -> JsonObject:
         c = citations[i]
         obj: JsonObject = {"id": names.tags[i]} if i in names.tags else {}
         obj["kind"] = c.kind.value
-        if c.supports:
+        if c.evidence_refs:
             obj["from"] = " ".join(sources(i))
         return obj
 
@@ -233,7 +233,7 @@ def compile(draft: str) -> Compiled:
                     entries.append(entry)
                     if entry.id is not None:
                         ids.append(entry.id)
-                        names.setdefault(entry.id, entry.claim)
+                        names.setdefault(entry.id, entry.subject)
         return walk(path, at, inside)
 
     def string(path: Path, at: Position, s: str) -> str:

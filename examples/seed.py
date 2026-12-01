@@ -25,25 +25,25 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from bond import (
-    ALLOW_GAPS,
-    STRICT,
+    ALLOW_UNCOVERED_CONTENT,
+    REQUIRE_CITATION_COVERAGE,
     Bond,
     CitationKind,
+    CitationPolicy,
+    ContentRef,
     Format,
     JsonLocator,
-    Policy,
-    Ref,
     VersionId,
-    VersionLocator,
+    WholeVersionLocator,
     details,
 )
-from bond.importers.reducto import import_reducto
+from bond.importers.reducto import import_parse
 from bond.jsonvalue import JsonObject
-from bond.local import DECISIONS, Home
+from bond.local import DECISIONS, LocalWorkspaceRegistry
 from bond.local.home import WORKSPACES
 from bond.locators import format_pointer
 from bond.parsers import JsonDoc, Malformed
-from bond.sources import add
+from bond.sources import add_source
 from case_001 import (
     EXPENSE_CITATIONS,
     EXPENSE_HISTORY,
@@ -155,7 +155,7 @@ CITATIONS_RECONSIDERATION_003: list[Spec] = [
 class Criterion:
     text: str  # quoted from the policy
     evidence: str  # the reviewer's paraphrase of the record
-    supports: tuple[Cited, ...]
+    evidence_refs: tuple[Cited, ...]
     met: bool
 
 
@@ -223,7 +223,7 @@ def determination(d: Determination) -> tuple[str, list[Spec]]:
     ]
     for i, c in enumerate(d.criteria):
         specs += [quote(value("criteria", i, "criterion"), at(d.policy, c.text)),
-                  paraphrase(value("criteria", i, "evidence"), *c.supports),
+                  paraphrase(value("criteria", i, "evidence"), *c.evidence_refs),
                   source(value("criteria", i, "met"))]
     specs += [source(value(key)) for key in ("decision", "rationale", "reviewer")]
     return content, specs
@@ -232,18 +232,18 @@ def determination(d: Determination) -> tuple[str, list[Spec]]:
 # --- building ----------------------------------------------------------------------
 
 
-async def write(bond: Bond, docs: dict[str, VersionId], key: str, name: str, content: str, specs: list[Spec],
-          fmt: Format = Format.MARKDOWN, policy: Policy = STRICT) -> VersionId:
+async def write_version(bond: Bond, docs: dict[str, VersionId], key: str, name: str, content: str, specs: list[Spec],
+          fmt: Format = Format.MARKDOWN, policy: CitationPolicy = REQUIRE_CITATION_COVERAGE) -> VersionId:
     citations = await build_citations(bond, docs, content, specs)
-    result = await bond.write(content.encode(), citations, format=fmt, policy=policy, name=name)
+    result = await bond.write_version(content.encode(), citations, format=fmt, policy=policy, document_name=name)
     docs[key] = result
     return result
 
 
 async def import_fax(bond: Bond, docs: dict[str, VersionId], case: str, ocr: Path) -> None:
-    pdf = await add(bond, f"fax_case_{case}", FIXTURES / f"fax_case_{case}.pdf", format=Format.PDF)
+    pdf = await add_source(bond, f"fax_case_{case}", FIXTURES / f"fax_case_{case}.pdf", format=Format.PDF)
     docs[f"pdf_{case}"] = pdf
-    docs[f"fax_{case}"] = (await import_reducto(bond, pdf, ocr.read_bytes(), f"fax_case_{case}.reducto"))
+    docs[f"fax_{case}"] = (await import_parse(bond, pdf, ocr.read_bytes(), f"fax_case_{case}.reducto"))
 
 
 async def seed(bond: Bond, case: str = "001", policies: Bond | None = None) -> dict[str, VersionId]:
@@ -252,10 +252,10 @@ async def seed(bond: Bond, case: str = "001", policies: Bond | None = None) -> d
     if case not in ("001", "003"):
         raise ValueError(f"unknown demo case {case!r}")
     if policies is not None:
-        bond.set_links([policies])
-        policy = await policies.ref("policy_ip112")
+        bond.set_readable_workspaces([policies])
+        policy = await policies.resolve_version_id("policy_ip112")
     else:
-        policy = await add(bond, "policy_ip112", FIXTURES / "policy_ip112.md")
+        policy = await add_source(bond, "policy_ip112", FIXTURES / "policy_ip112.md")
     docs = {"policy_112": policy}
     await import_fax(bond, docs, case, FIXTURES / f"fax_case_{case}.reducto.json")
     if case == "001":
@@ -269,41 +269,41 @@ async def seed(bond: Bond, case: str = "001", policies: Bond | None = None) -> d
 async def seed_expenses(bond: Bond, docs: dict[str, VersionId]) -> None:
     case_001 = {"pdf": docs["pdf_001"], "fax": docs["fax_001"], "policy": docs["policy_112"]}
     docs["expenses_001"] = await ingest_expenses(bond)  # a CSV, cited by cell, row and column
-    docs["summary_001"] = (await bond.write(
+    docs["summary_001"] = (await bond.write_version(
         SUMMARY_001.encode(),
         await summary_citations(bond, case_001, docs["expenses_001"]),
         format=Format.MARKDOWN,
-        name="summary_case_001",
+        document_name="summary_case_001",
     ))
-    docs["expense_history_001"] = (await bond.write(
+    docs["expense_history_001"] = (await bond.write_version(
         EXPENSE_HISTORY.encode(),
         await build_citations(bond, {"expenses": docs["expenses_001"]}, EXPENSE_HISTORY, EXPENSE_CITATIONS),
         format=Format.MARKDOWN,
-        name="expense_history_case_001",
+        document_name="expense_history_case_001",
     ))
-    docs["expense_rollup_001"] = (await bond.write(
+    docs["expense_rollup_001"] = (await bond.write_version(
         EXPENSE_ROLLUP.encode(),
         await build_citations(bond, {"expenses": docs["expenses_001"]}, EXPENSE_ROLLUP, ROLLUP_CITATIONS),
         format=Format.CSV,
-        name="expense_rollup_case_001",
+        document_name="expense_rollup_case_001",
     ))
 
 
 async def seed_review(bond: Bond, docs: dict[str, VersionId]) -> None:
-    await write(bond, docs, "review_003", "review_case_003", REVIEW_003, CITATIONS_REVIEW_003)
+    await write_version(bond, docs, "review_003", "review_case_003", REVIEW_003, CITATIONS_REVIEW_003)
     for key, d in DETERMINATIONS.items():
         content, specs = determination(d)
-        await write(bond, docs, key, key.replace("_", "_case_", 1), content, specs, Format.JSON)
-    await write(bond, docs, "reconsideration_003", "reconsideration_case_003", RECONSIDERATION_003,
-          CITATIONS_RECONSIDERATION_003, policy=ALLOW_GAPS)
+        await write_version(bond, docs, key, key.replace("_", "_case_", 1), content, specs, Format.JSON)
+    await write_version(bond, docs, "reconsideration_003", "reconsideration_case_003", RECONSIDERATION_003,
+          CITATIONS_RECONSIDERATION_003, policy=ALLOW_UNCOVERED_CONTENT)
 
 
 async def print_summary(bond: Bond, root: Path, docs: dict[str, VersionId]) -> None:
-    versions = {await details.version(bond, v) for v in docs.values()}
-    kinds = Counter([c.kind.value for version in versions for c in await bond.citations(version.id)])
-    gaps = sum([len((await bond.declarations(Ref(version.id, VersionLocator()))).undeclared)
+    versions = {await details.get_version(bond, v) for v in docs.values()}
+    kinds = Counter([c.kind.value for version in versions for c in await bond.list_citations(version.id)])
+    gaps = sum([len((await bond.get_citation_coverage(ContentRef(version.id, WholeVersionLocator()))).uncovered)
                 for version in versions if version.format is not Format.PDF])
-    documents = sorted(await bond.listing(), key=lambda d: d.name)
+    documents = sorted(await bond.list_documents(), key=lambda d: d.name)
     print(f"seeded {bond.workspace.name} in {root}: {len(versions)} versions in {len(documents)} documents, "
           f"{sum(kinds.values())} citations, {gaps} gap(s)\n")
     for d in documents:
@@ -320,7 +320,7 @@ def prepare(root: Path, force: bool) -> None:
     if root.exists() and any(root.iterdir()):
         if not force:
             raise SystemExit(f"{root} is not empty; pass --force to replace it")
-        names = set(Home(root).names())
+        names = set(LocalWorkspaceRegistry(root).list_workspace_names())
         if {p.name for p in root.iterdir()} - {WORKSPACES, DECISIONS} or names - set(DEMO_WORKSPACES):
             raise SystemExit(f"{root} is not a demo Bond home; refusing to delete it")
         shutil.rmtree(root)
@@ -328,14 +328,14 @@ def prepare(root: Path, force: bool) -> None:
 
 async def build(root: Path) -> None:
     """A Bond home at root: a workspace per case, and a policies workspace each case links to and cites."""
-    home = Home(root)
+    home = LocalWorkspaceRegistry(root)
     home.create("policies")
-    policies = home.open("policies")
-    policy = await add(policies, "policy_ip112", FIXTURES / "policy_ip112.md")
+    policies = home.open_workspace("policies")
+    policy = await add_source(policies, "policy_ip112", FIXTURES / "policy_ip112.md")
     await retitle(policies)
     for case in ("001", "003"):
         home.create(f"case-{case}")
-        bond = home.open(f"case-{case}")
+        bond = home.open_workspace(f"case-{case}")
         docs = await seed(bond, case, policies)
         await print_summary(bond, root, docs)
         home.link(f"case-{case}", "policies")

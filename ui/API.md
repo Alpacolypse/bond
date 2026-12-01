@@ -20,7 +20,12 @@ a 404), and where it appears it is marked `"unreachable": true` and only its id,
 
 ## Shared shapes
 
-**Locator**: exactly the `to_dict()` form from `bond.locators`.
+The viewer adapter preserves this wire contract independently of Python model names. Python uses
+`ContentRef.version_id`, `Citation.subject`, `Citation.evidence_refs`, and `CitationCoverage.uncovered`;
+the corresponding viewer fields below retain their existing spellings. See the
+[naming migration](../docs/naming-migration.md).
+
+**Locator**: the `to_dict()` form from `bond.locators`, except that JSON positions are translated to pointers.
 
 | type | fields | notes |
 |---|---|---|
@@ -34,17 +39,17 @@ a 404), and where it appears it is marked `"unreachable": true` and only its id,
 
 **Format**: `"markdown" | "json" | "csv" | "tsv" | "srg" | "pdf"`.
 
-**Kind**: `"transcription" | "quote" | "paraphrase" | "unsourced" | "source" | "classification" | "assessment"`.
+**Kind**: `"transcription" | "quote" | "paraphrase" | "unsourced" | "source" | "classification" | "assessment" | "description"`.
 
 **VersionSummary**:
 
 ```json
 {
-  "version": "5e29…",            // the version id (a sha256 over its content and citations), the id everywhere
+  "version": "5e29…",            // immutable backend-assigned version ID; not necessarily a hash
   "workspace": "case-001",       // the workspace it is in: this one, or one this one links to
   "content_hash": "ee87…",       // sha256 of its bytes: versions with the same bytes share it
-  "name": "fax_case_001.reducto", // the version's home: the first name its host lists it under
-  "title": "Fax OCR, case 001",  // the home document's title for people, or null: show `name` then
+  "name": "fax_case_001.reducto", // display label: the first catalog name, or an ID prefix if unlisted
+  "title": "Fax OCR, case 001",  // the first catalog entry's title for people, or null: show `name` then
   "documents": ["fax_case_001.reducto"],  // every name its host lists the version under
   "format": "json"
 }
@@ -74,7 +79,7 @@ history: each is shown on its own.
 ```
 
 Errors are `{"detail": str}`: 404 for an unknown version, 400 for a malformed parameter or a locator that is
-malformed or invalid in its version (including a citation id the version doesn't hold). Requests are served concurrently, from a thread pool.
+malformed or invalid in its version (including a citation id the version doesn't hold). Requests are served concurrently by async handlers.
 
 ## Workspace selection
 
@@ -157,7 +162,7 @@ Supports inside the same version are not edges (see `self_citation_count`).
 
 ### `GET /api/versions`
 
-`[VersionSummary]`, oldest first.
+`[VersionSummary]`, unique listed versions in backend-defined order.
 
 ### `GET /api/versions/{version}`
 
@@ -215,7 +220,7 @@ UNSOURCED edge has `"to": []`.
 [{"ref": Ref, "workspace": str, "documents": [str], "format": Format, "snippet": str, "context": {…}, "kinds": [Kind], "declarations": Declarations}]
 ```
 
-Finds a literal phrase in every head of this workspace's documents, or only in `documents` (comma-separated). Every match is
+Finds a literal phrase in every version listed in this workspace's document catalog, or only in `documents` (comma-separated). Every match is
 returned with its direct declarations; `/api/check-support` says whether a match's support reaches declared
 sources. `q` is required and `limit` must be positive.
 
@@ -258,7 +263,7 @@ or undeclared regions fail. Missing versions and exhausted budgets are unknown.
 Shared ancestry uses shortest distances. Supporting spans are inspected as cited, without inferred alignment
 to narrower claim text. JSON display refs fall back to canonical positions for missing or invalid ancestors.
 
-`SupportReason` values: `undeclared`, `unsourced`, `missing_version`, `limit`, `depth_limit`, `cycle`,
+Reason values: `undeclared`, `unsourced`, `unreachable`, `limit`, `depth_limit`, `cycle`,
 `invalid_reference`, `no_required_content` (a cited support contains only exempt content).
 Each issue includes one explanatory path to the affected span; neither a particular path nor an exact
 region subdivision is guaranteed. Use the trace endpoint to explore sources and citation edges. This query

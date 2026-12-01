@@ -118,7 +118,7 @@ function DrawerSubheader({
       {node.format === "pdf" ? <span>Boxes mark regions other documents cite.</span> : <SourcingLegend />}
       {node.format === "markdown" && (
         <label className="toggle-source">
-          <input type="checkbox" checked={sourceView} onChange={(e) => onSourceViewChange(e.target.checked)} /> source
+          <input type="checkbox" checked={sourceView} onChange={(e) => onSourceViewChange(e.target.checked)} /> Show Markdown
         </label>
       )}
     </div>

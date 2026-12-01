@@ -11,8 +11,8 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from typing import Protocol
 
-from ..locators import JsonLocator, Locator, TextLocator, VersionLocator
-from ..models import Citation, Format, Ref
+from ..locators import JsonLocator, Locator, TextLocator, WholeVersionLocator
+from ..models import Citation, ContentRef, Format
 from ..parsers import JsonDoc, Malformed
 from . import jsonmarkup, markup, tablemarkup
 from .drafts import Compiled, Entry
@@ -21,7 +21,7 @@ from .drafts import Compiled, Entry
 class Codec(Protocol):
     how_to_cite: str  # what a message about uncited words tells the writer to do
 
-    def render(self, content: str, citations: Sequence[Citation], handle: Callable[[Ref], str]) -> str:
+    def render(self, content: str, citations: Sequence[Citation], handle: Callable[[ContentRef], str]) -> str:
         """The draft a writer edits; raises markup.Unrenderable if these citations can't be shown in it."""
 
     def compile(self, draft: str) -> Compiled:
@@ -37,7 +37,7 @@ class TaggedText:
 
     how_to_cite = "wrap it in a <bond:cite> tag"
 
-    def render(self, content: str, citations: Sequence[Citation], handle: Callable[[Ref], str]) -> str:
+    def render(self, content: str, citations: Sequence[Citation], handle: Callable[[ContentRef], str]) -> str:
         return markup.render(content, citations, handle)
 
     def compile(self, draft: str) -> Compiled:
@@ -45,7 +45,7 @@ class TaggedText:
         names: dict[str, Locator] = {a: TextLocator(*span) for a, span in parsed.anchors.items()}
         names.update({t.id: TextLocator(*t.span) for t in parsed.tags if t.id is not None and t.span is not None})
         entries = [
-            Entry(t.kind, VersionLocator() if t.span is None else TextLocator(*t.span), list(t.sources),
+            Entry(t.kind, WholeVersionLocator() if t.span is None else TextLocator(*t.span), list(t.sources),
                   markup.label(t), t.id)
             for t in parsed.tags
         ]
@@ -62,7 +62,7 @@ class JsonDraft:
     how_to_cite = (f'wrap the value: {{"{jsonmarkup.BOND}": {{"{jsonmarkup.CITE}": {{"kind": …, "from": …}}}}, '
                    f'"{jsonmarkup.VALUE}": …}}, or tag part of a string with <bond:cite>')
 
-    def render(self, content: str, citations: Sequence[Citation], handle: Callable[[Ref], str]) -> str:
+    def render(self, content: str, citations: Sequence[Citation], handle: Callable[[ContentRef], str]) -> str:
         return jsonmarkup.render(content, citations, handle)
 
     def compile(self, draft: str) -> Compiled:
@@ -84,7 +84,7 @@ class TableDraft:
     def __init__(self, delimiter: str):
         self.delimiter = delimiter
 
-    def render(self, content: str, citations: Sequence[Citation], handle: Callable[[Ref], str]) -> str:
+    def render(self, content: str, citations: Sequence[Citation], handle: Callable[[ContentRef], str]) -> str:
         return tablemarkup.render(content, self.delimiter, citations, handle)
 
     def compile(self, draft: str) -> Compiled:

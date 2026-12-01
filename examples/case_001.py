@@ -1,7 +1,7 @@
 """Case 001 end to end: ingest a fax and an intake policy, import its OCR output, write a cited summary, trace it.
 
 The summary's citations are written as phrases, the way an agent works: it
-finds each supporting phrase with search(), and pins each claim to the exact
+finds each supporting phrase with search_text(), and pins each claim to the exact
 range of the summary it covers. An expense history then cites the client's
 expense log, a CSV, by cell, by part of a cell, by row and by column.
 
@@ -21,24 +21,24 @@ from bond import (
     Bond,
     Citation,
     CitationKind,
+    ContentRef,
+    DraftRef,
     Format,
     JsonLocator,
     Locator,
     PdfLocator,
-    Ref,
-    SelfRef,
-    SupportStatus,
+    SourceChainStatus,
     TextLocator,
     VersionId,
-    VersionLocator,
+    WholeVersionLocator,
     details,
 )
-from bond.authoring import Tools
-from bond.folder import Folder
-from bond.importers.reducto import import_reducto
-from bond.locators import CsvLocator, Span
-from bond.models import Support, Trace
-from bond.sources import add
+from bond.authoring import AuthoringTools
+from bond.folder import FolderBackend
+from bond.importers.reducto import import_parse
+from bond.locators import Span, TableLocator
+from bond.models import EvidenceRef, ProvenanceTrace
+from bond.sources import add_source
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 
@@ -63,9 +63,9 @@ TITLES = {
 async def retitle(bond: Bond) -> None:
     """Give every document in the workspace's folder that has a title in TITLES that title: titles are the host's,
     so the folder keeps them."""
-    folder = bond.corpus
-    assert isinstance(folder, Folder)
-    for doc in await bond.listing():
+    folder = bond.backend
+    assert isinstance(folder, FolderBackend)
+    for doc in await bond.list_documents():
         if doc.name in TITLES:
             folder.retitle(doc.name, TITLES[doc.name])
 
@@ -89,24 +89,24 @@ class Spec:
     """A citation as an example writes it: its claim as a phrase of the content (or a locator), and its supports."""
 
     kind: CitationKind
-    claim: str | Locator
-    supports: tuple[Cited, ...] = ()
+    subject: str | Locator
+    evidence_refs: tuple[Cited, ...] = ()
 
 
-def quote(claim: str | Locator, *supports: Cited) -> Spec:
-    return Spec(CitationKind.QUOTE, claim, supports)
+def quote(subject: str | Locator, *evidence_refs: Cited) -> Spec:
+    return Spec(CitationKind.QUOTE, subject, evidence_refs)
 
 
-def paraphrase(claim: str | Locator, *supports: Cited) -> Spec:
-    return Spec(CitationKind.PARAPHRASE, claim, supports)
+def paraphrase(subject: str | Locator, *evidence_refs: Cited) -> Spec:
+    return Spec(CitationKind.PARAPHRASE, subject, evidence_refs)
 
 
-def unsourced(claim: str | Locator) -> Spec:
-    return Spec(CitationKind.UNSOURCED, claim)
+def unsourced(subject: str | Locator) -> Spec:
+    return Spec(CitationKind.UNSOURCED, subject)
 
 
-def source(claim: str | Locator) -> Spec:
-    return Spec(CitationKind.SOURCE, claim)
+def source(subject: str | Locator) -> Spec:
+    return Spec(CitationKind.SOURCE, subject)
 
 
 def at(document: str, phrase: str | Locator, whole: bool = False) -> Cited:
@@ -189,17 +189,17 @@ EXPENSE_CITATIONS: list[Spec] = [
     unsourced("Expense history: Jordan Avery"),
     # A column: every date, and every amount.
     paraphrase("Four expenses were logged between 2026-08-05 and 2026-09-30, for $2,665.00 in all.",
-               at("expenses", CsvLocator(column=3)), at("expenses", CsvLocator(column=7))),
+               at("expenses", TableLocator(column=3)), at("expenses", TableLocator(column=7))),
     # Rows: whole expense lines.
     paraphrase("A dehumidifier and a plumber visit in August were paid; the plumber notes",
-               at("expenses", CsvLocator(row=1)), at("expenses", CsvLocator(row=2))),
+               at("expenses", TableLocator(row=1)), at("expenses", TableLocator(row=2))),
     # Part of a cell, found by search, and the rest of that cell.
     quote("no response", at("expenses", "no response")),
     paraphrase("from the landlord.", at("expenses", "Leak traced to the unit above", whole=True)),
-    paraphrase("The ceiling repair is awaiting the landlord", at("expenses", CsvLocator(row=3))),
+    paraphrase("The ceiling repair is awaiting the landlord", at("expenses", TableLocator(row=3))),
     # A whole cell.
     quote("Ceiling repair, bathroom", at("expenses", "Ceiling repair, bathroom", whole=True)),
-    paraphrase("Mold cleanup supplies bought for the repair were refused.", at("expenses", CsvLocator(row=4))),
+    paraphrase("Mold cleanup supplies bought for the repair were refused.", at("expenses", TableLocator(row=4))),
 ]
 
 
@@ -229,21 +229,21 @@ def _part(cell: str, phrase: str) -> Span:
 
 
 ROLLUP_CITATIONS: list[Spec] = [
-    unsourced(CsvLocator(row=0)),
-    unsourced(CsvLocator(column=0)),
-    *(quote(CsvLocator(r, c), at("expenses", CsvLocator(r, column)))
+    unsourced(TableLocator(row=0)),
+    unsourced(TableLocator(column=0)),
+    *(quote(TableLocator(r, c), at("expenses", TableLocator(r, column)))
       for r in (1, 2, 3) for c, column in zip((1, 2, 3, 4), (4, 5, 7, 8), strict=True)),
-    paraphrase(CsvLocator(1, 5), at("expenses", CsvLocator(row=1))),
-    paraphrase(CsvLocator(2, 5, _part(_ROLLUP_PLUMBER_NOTE, "Plumber notes")), at("expenses", CsvLocator(2, 9))),
-    quote(CsvLocator(2, 5, _part(_ROLLUP_PLUMBER_NOTE, "no response")),
-          at("expenses", CsvLocator(2, 9, _part(_PLUMBER_NOTE, "no response")))),
-    paraphrase(CsvLocator(2, 5, _part(_ROLLUP_PLUMBER_NOTE, "from the landlord")),
-               at("expenses", CsvLocator(2, 9, _part(_PLUMBER_NOTE, "from landlord")))),
-    quote(CsvLocator(3, 5, (0, len("Awaiting landlord response"))),
-          at("expenses", CsvLocator(3, 9, _part(_REPAIR_NOTE, "Awaiting landlord response")))),
-    unsourced(CsvLocator(4, 1)),
-    paraphrase(CsvLocator(4, 3), *(at(THIS, CsvLocator(r, 3)) for r in (1, 2, 3))),
-    unsourced(CsvLocator(4, 5)),
+    paraphrase(TableLocator(1, 5), at("expenses", TableLocator(row=1))),
+    paraphrase(TableLocator(2, 5, _part(_ROLLUP_PLUMBER_NOTE, "Plumber notes")), at("expenses", TableLocator(2, 9))),
+    quote(TableLocator(2, 5, _part(_ROLLUP_PLUMBER_NOTE, "no response")),
+          at("expenses", TableLocator(2, 9, _part(_PLUMBER_NOTE, "no response")))),
+    paraphrase(TableLocator(2, 5, _part(_ROLLUP_PLUMBER_NOTE, "from the landlord")),
+               at("expenses", TableLocator(2, 9, _part(_PLUMBER_NOTE, "from landlord")))),
+    quote(TableLocator(3, 5, (0, len("Awaiting landlord response"))),
+          at("expenses", TableLocator(3, 9, _part(_REPAIR_NOTE, "Awaiting landlord response")))),
+    unsourced(TableLocator(4, 1)),
+    paraphrase(TableLocator(4, 3), *(at(THIS, TableLocator(r, 3)) for r in (1, 2, 3))),
+    unsourced(TableLocator(4, 5)),
 ]
 
 
@@ -256,22 +256,22 @@ async def summary_citations(bond: Bond, docs: Mapping[str, VersionId], expenses:
     if expenses is None:
         return citations
     request = claim_locator(SUMMARY, REQUEST)
-    return [Citation(c.kind, c.claim, [*c.supports, Ref(expenses, CsvLocator(row=3))]) if c.claim == request
+    return [Citation(c.kind, c.subject, [*c.evidence_refs, ContentRef(expenses, TableLocator(row=3))]) if c.subject == request
             else c for c in citations]
 
 
 async def ingest(bond: Bond) -> dict[str, VersionId]:
     """Add case 001's sources and import the fax's OCR output. Returns document -> version."""
-    pdf = await add(bond, "fax_case_001", FIXTURES / "fax_case_001.pdf", format=Format.PDF)
+    pdf = await add_source(bond, "fax_case_001", FIXTURES / "fax_case_001.pdf", format=Format.PDF)
     ocr = (FIXTURES / "fax_case_001.reducto.json").read_bytes()
-    fax = await import_reducto(bond, pdf, ocr, "fax_case_001.reducto")
-    policy = await add(bond, "policy_ip112", FIXTURES / "policy_ip112.md")
+    fax = await import_parse(bond, pdf, ocr, "fax_case_001.reducto")
+    policy = await add_source(bond, "policy_ip112", FIXTURES / "policy_ip112.md")
     return {"pdf": pdf, "fax": fax, "policy": policy}
 
 
 async def ingest_expenses(bond: Bond) -> VersionId:
     """Add the client's expense log, a CSV named by its suffix."""
-    return await add(bond, "expenses_case_001", FIXTURES / "expenses_case_001.csv")
+    return await add_source(bond, "expenses_case_001", FIXTURES / "expenses_case_001.csv")
 
 
 def claim_locator(content: str, phrase: str) -> TextLocator:
@@ -281,18 +281,18 @@ def claim_locator(content: str, phrase: str) -> TextLocator:
     return TextLocator(start, start + len(phrase))
 
 
-async def support_ref(bond: Bond, version: VersionId, phrase: str | Locator, whole: bool) -> Ref:
+async def support_ref(bond: Bond, version: VersionId, phrase: str | Locator, whole: bool) -> ContentRef:
     """The span a phrase matches in version (whole: the entire value or cell it is in), or a locator as given."""
     if not isinstance(phrase, str):
-        return Ref(version, phrase)
+        return ContentRef(version, phrase)
     # Only matches whose support reaches declared sources: an OCR parse also holds unsourced copies of its text.
-    hits = [h for h in await bond.search(phrase, within=Ref(version, VersionLocator()))
-            if (await bond.check_support(h.ref)).status is SupportStatus.SUPPORTED]
+    hits = [h for h in await bond.search_text(phrase, within=ContentRef(version, WholeVersionLocator()))
+            if (await bond.check_source_chains(h.content_ref)).status is SourceChainStatus.COMPLETE]
     if len(hits) != 1:
         raise ValueError(f"support phrase must match exactly once, got {len(hits)}: {phrase!r}")
-    ref = hits[0].ref
-    if whole and isinstance(ref.locator, (JsonLocator, CsvLocator)):
-        return Ref(ref.version, replace(ref.locator, span=None))
+    ref = hits[0].content_ref
+    if whole and isinstance(ref.locator, (JsonLocator, TableLocator)):
+        return ContentRef(ref.version_id, replace(ref.locator, span=None))
     return ref
 
 
@@ -300,83 +300,83 @@ async def build_citations(bond: Bond, docs: Mapping[str, VersionId], content: st
                     specs: Sequence[Spec] = CITATIONS) -> list[Citation]:
     """Citations from specs: claims and THIS supports are phrases of content (or locators in it); other supports
     are phrases found in docs, by key."""
-    def claim(c: str | Locator) -> Locator:
+    def subject(c: str | Locator) -> Locator:
         return claim_locator(content, c) if isinstance(c, str) else c
 
-    async def support(s: Cited) -> Support:
+    async def support(s: Cited) -> EvidenceRef:
         if s.document == THIS:
-            return SelfRef(claim(s.at))
+            return DraftRef(subject(s.at))
         return await support_ref(bond, docs[s.document], s.at, s.whole)
 
-    return [Citation(spec.kind, claim(spec.claim), [await support(s) for s in spec.supports]) for spec in specs]
+    return [Citation(spec.kind, subject(spec.subject), [await support(s) for s in spec.evidence_refs]) for spec in specs]
 
 
-def leaves(trace: Trace) -> list[Ref]:
+def leaves(trace: ProvenanceTrace) -> list[ContentRef]:
     """The roots of a trace: nodes with no edge that rests on anything further."""
-    return [n for n in trace.nodes if not any(e.citation.supports for e in trace.edges_at(n))]
+    return [n for n in trace.nodes if not any(e.citation.evidence_refs for e in trace.edges_at(n))]
 
 
-async def print_trace(bond: Bond, trace: Trace, node: Ref | None = None, indent: int = 0) -> None:
+async def print_trace(bond: Bond, trace: ProvenanceTrace, node: ContentRef | None = None, indent: int = 0) -> None:
     node = node or trace.root
     pad = "  " * indent
-    name = (await details.names(bond, node.version) or [node.version[:12]])[0]
+    name = (await details.list_document_names(bond, node.version_id) or [node.version_id[:12]])[0]
     loc = node.locator
     if isinstance(loc, PdfLocator):
         where = f"page {loc.page + 1}, bbox {[round(v, 3) for v in loc.bbox]}"
     else:
-        text = " ".join((await bond.text(node) or "").split())
+        text = " ".join((await bond.read_text(node) or "").split())
         quoted = repr(text[:70] + ("…" if len(text) > 70 else "")) if text else ""
         # A table's cell says where it is too; a row or column has no single text, only a place.
-        where = (", ".join(p for p in (await details.where(bond, node), quoted) if p) if isinstance(loc, CsvLocator)
+        where = (", ".join(p for p in (await details.describe_location(bond, node), quoted) if p) if isinstance(loc, TableLocator)
                  else quoted or str(loc.to_dict()))
     print(f"{pad}{name}: {where}")
     for e in trace.edges_at(node):
         print(f"{pad}  └─ {e.citation.kind.value}")
-        for s in e.citation.supports:
+        for s in e.citation.evidence_refs:
             await print_trace(bond, trace, s, indent + 2)
 
 
 async def main() -> int:
     with tempfile.TemporaryDirectory() as root:
-        bond = Folder(root).bond()
+        bond = FolderBackend(root).open_workspace()
         docs = await ingest(bond)
-        result = await bond.write(
+        result = await bond.write_version(
             SUMMARY.encode(),
             await build_citations(bond, docs),
             format=Format.MARKDOWN,
-            name="summary_case_001",
+            document_name="summary_case_001",
         )
-        print(f"wrote summary {result[:12]}… with {len(await bond.citations(result))} citations, "
+        print(f"wrote summary {result[:12]}… with {len(await bond.list_citations(result))} citations, "
               "every word accounted for\n")
 
-        ref = Ref(result, claim_locator(SUMMARY, "No significant damage to other rooms."))
-        await print_trace(bond, await bond.trace(ref))
+        ref = ContentRef(result, claim_locator(SUMMARY, "No significant damage to other rooms."))
+        await print_trace(bond, await bond.trace_provenance(ref))
         print()
-        ref = Ref(result, claim_locator(SUMMARY, "Six weeks of letters and calls, with no response"))
-        await print_trace(bond, await bond.trace(ref))
+        ref = ContentRef(result, claim_locator(SUMMARY, "Six weeks of letters and calls, with no response"))
+        await print_trace(bond, await bond.trace_provenance(ref))
 
         expenses = await ingest_expenses(bond)
-        history = await bond.write(
+        history = await bond.write_version(
             EXPENSE_HISTORY.encode(),
             await build_citations(bond, {"expenses": expenses}, EXPENSE_HISTORY, EXPENSE_CITATIONS),
             format=Format.MARKDOWN,
-            name="expense_history_case_001",
+            document_name="expense_history_case_001",
         )
         print(f"\nwrote expense history {history[:12]}… citing a CSV by cell, row and column\n")
         for phrase in ("Four expenses were logged between 2026-08-05 and 2026-09-30, for $2,665.00 in all.",
                        "no response", "The ceiling repair is awaiting the landlord"):
-            await print_trace(bond, await bond.trace(Ref(history, claim_locator(EXPENSE_HISTORY, phrase))))
+            await print_trace(bond, await bond.trace_provenance(ContentRef(history, claim_locator(EXPENSE_HISTORY, phrase))))
             print()
 
-        rollup = await bond.write(
+        rollup = await bond.write_version(
             EXPENSE_ROLLUP.encode(),
             await build_citations(bond, {"expenses": expenses}, EXPENSE_ROLLUP, ROLLUP_CITATIONS),
             format=Format.CSV,
-            name="expense_rollup_case_001",
+            document_name="expense_rollup_case_001",
         )
         print("wrote an expense rollup table, cited by row, column, cell and part of a cell; as an agent reads it:\n")
-        print((await Tools(bond).read("expense_rollup_case_001")).text)
-        await print_trace(bond, await bond.trace(Ref(rollup, CsvLocator(4, 3))))  # the total
+        print((await AuthoringTools(bond).read_document("expense_rollup_case_001")).text)
+        await print_trace(bond, await bond.trace_provenance(ContentRef(rollup, TableLocator(4, 3))))  # the total
     return 0
 
 

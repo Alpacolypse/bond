@@ -27,7 +27,7 @@ html.compact {
   --muted: var(--app-muted);
   --line: var(--app-line);
   --surface: var(--app-bg);
-  --uncited: var(--app-danger);
+  --uncovered: var(--app-danger);
   font-family: var(--font-sans, Inter, system-ui, -apple-system, "Segoe UI", sans-serif);
 }
 html.compact body {
@@ -54,6 +54,7 @@ html:not(.compact) {
 }
 .card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 8px;
   min-width: 0;

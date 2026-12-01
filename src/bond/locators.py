@@ -6,7 +6,7 @@ containment and overlap are computable. One locator works in every format: the
 whole version. Every locator addresses content, so every provenance edge runs
 between spans of versions.
 
-Each locator type declares what it addresses (Addresses), so rules elsewhere ask
+Each locator type declares what it addresses (LocatorTarget), so rules elsewhere ask
 "does this address text?" or "a region of a page?", never which format it is.
 """
 
@@ -20,7 +20,7 @@ from typing import TypeGuard
 from .jsonvalue import JsonObject, JsonValue
 
 
-class Addresses(Enum):
+class LocatorTarget(Enum):
     """What a locator type addresses."""
 
     TEXT = "text"  # text that can be read and quoted: a range of characters, a JSON value
@@ -54,7 +54,7 @@ class TextLocator:
     end: int
 
     type = LocatorType.TEXT
-    addresses = Addresses.TEXT
+    addresses = LocatorTarget.TEXT
 
     def __post_init__(self) -> None:
         _check_range((self.start, self.end))
@@ -74,28 +74,28 @@ class JsonLocator:
     stored locator carries none of the document's content.
     """
 
-    path: tuple[int, ...] = ()
+    position_path: tuple[int, ...] = ()
     span: Span | None = None  # a range inside a string value; None for the whole value
 
     type = LocatorType.JSON
-    addresses = Addresses.TEXT
+    addresses = LocatorTarget.TEXT
 
     def __post_init__(self) -> None:
-        for step in self.path:
+        for step in self.position_path:
             if not _is_int(step) or step < 0:
                 raise LocatorError(f"json path steps must be non-negative integers, got {step!r}")
         if self.span is not None:
             _check_range(self.span)
 
     def to_dict(self) -> JsonObject:
-        d: JsonObject = {"type": "json", "path": list(self.path)}
+        d: JsonObject = {"type": "json", "path": list(self.position_path)}
         if self.span is not None:
             d["start"], d["end"] = self.span
         return d
 
 
 @dataclass(frozen=True)
-class CsvLocator:
+class TableLocator:
     """A cell, a whole row or a whole column of a table, by 0-based index; a cell optionally refined by a range.
 
     A cell has both row and column, a row only row, a column only column. A range is a code-point range
@@ -107,7 +107,7 @@ class CsvLocator:
     span: Span | None = None  # a range inside a cell's value; None for the whole cell, row or column
 
     type = LocatorType.CSV
-    addresses = Addresses.TEXT
+    addresses = LocatorTarget.TEXT
 
     def __post_init__(self) -> None:
         if self.row is None and self.column is None:
@@ -144,7 +144,7 @@ class PdfLocator:
     bbox: BBox
 
     type = LocatorType.PDF
-    addresses = Addresses.REGION
+    addresses = LocatorTarget.REGION
 
     def __post_init__(self) -> None:
         if not _is_int(self.page) or self.page < 0:
@@ -158,25 +158,25 @@ class PdfLocator:
 
 
 @dataclass(frozen=True)
-class VersionLocator:
+class WholeVersionLocator:
     """The whole version, no coordinates."""
 
     type = LocatorType.VERSION
-    addresses = Addresses.WHOLE
+    addresses = LocatorTarget.WHOLE
 
     def to_dict(self) -> JsonObject:
         return {"type": "version"}
 
 
-Locator = TextLocator | JsonLocator | CsvLocator | PdfLocator | VersionLocator
-LOCATOR_TYPES: tuple[type[Locator], ...] = (TextLocator, JsonLocator, CsvLocator, PdfLocator, VersionLocator)
+Locator = TextLocator | JsonLocator | TableLocator | PdfLocator | WholeVersionLocator
+LOCATOR_TYPES: tuple[type[Locator], ...] = (TextLocator, JsonLocator, TableLocator, PdfLocator, WholeVersionLocator)
 
 # The locators of a unit of text that a range narrows: the document's text, a JSON value, a table cell.
-Ranged = TextLocator | JsonLocator | CsvLocator
-RANGED: tuple[type[Ranged], ...] = (TextLocator, JsonLocator, CsvLocator)
+Ranged = TextLocator | JsonLocator | TableLocator
+RANGED: tuple[type[Ranged], ...] = (TextLocator, JsonLocator, TableLocator)
 
 
-def names_of(addresses: Addresses) -> str:
+def names_of(addresses: LocatorTarget) -> str:
     """The locator types that address something, for messages: e.g. "text, json or csv"."""
     names = [t.type.value for t in LOCATOR_TYPES if t.addresses is addresses]
     return " or ".join(names) if len(names) < 3 else ", ".join(names[:-1]) + " or " + names[-1]
@@ -187,7 +187,7 @@ def range_of(locator: Ranged) -> Span | None:
     match locator:
         case TextLocator():
             return locator.start, locator.end
-        case JsonLocator() | CsvLocator():
+        case JsonLocator() | TableLocator():
             return locator.span
 
 
@@ -197,9 +197,9 @@ def narrowed(locator: Ranged, start: int, end: int) -> Ranged:
         case TextLocator():
             return TextLocator(start, end)
         case JsonLocator():
-            return JsonLocator(locator.path, (start, end))
-        case CsvLocator():
-            return CsvLocator(locator.row, locator.column, (start, end))
+            return JsonLocator(locator.position_path, (start, end))
+        case TableLocator():
+            return TableLocator(locator.row, locator.column, (start, end))
 
 
 # --- dict form ---------------------------------------------------------------
@@ -235,11 +235,11 @@ def locator_from_dict(d: Mapping[str, JsonValue]) -> Locator:
         case "csv":
             row = _int(d, kind, "row") if "row" in d else None
             column = _int(d, kind, "column") if "column" in d else None
-            return CsvLocator(row, column, _span(d, kind))
+            return TableLocator(row, column, _span(d, kind))
         case "pdf":
             return PdfLocator(_int(d, kind, "page"), _bbox(_required(d, kind, "bbox")))
         case _:
-            return VersionLocator()
+            return WholeVersionLocator()
 
 
 def _required(d: Mapping[str, JsonValue], kind: str, key: str) -> JsonValue:
@@ -309,13 +309,13 @@ def format_pointer(tokens: tuple[str, ...] | list[str]) -> str:
 
 def contains(outer: Locator, inner: Locator) -> bool:
     """True if inner lies entirely within outer. Both must be in the same version."""
-    if isinstance(outer, VersionLocator):
+    if isinstance(outer, WholeVersionLocator):
         return True
     if isinstance(outer, TextLocator) and isinstance(inner, TextLocator):
         return _range_contains((outer.start, outer.end), (inner.start, inner.end))
     if isinstance(outer, JsonLocator) and isinstance(inner, JsonLocator):
         return _json_contains(outer, inner)
-    if isinstance(outer, CsvLocator) and isinstance(inner, CsvLocator):
+    if isinstance(outer, TableLocator) and isinstance(inner, TableLocator):
         return _csv_contains(outer, inner)
     if isinstance(outer, PdfLocator) and isinstance(inner, PdfLocator):
         return outer.page == inner.page and _box_contains(outer.bbox, inner.bbox)
@@ -324,13 +324,13 @@ def contains(outer: Locator, inner: Locator) -> bool:
 
 def overlaps(a: Locator, b: Locator) -> bool:
     """True if a and b share any content. Both must be in the same version."""
-    if isinstance(a, VersionLocator) or isinstance(b, VersionLocator):
+    if isinstance(a, WholeVersionLocator) or isinstance(b, WholeVersionLocator):
         return True
     if isinstance(a, TextLocator) and isinstance(b, TextLocator):
         return _ranges_overlap((a.start, a.end), (b.start, b.end))
     if isinstance(a, JsonLocator) and isinstance(b, JsonLocator):
         return _json_overlap(a, b)
-    if isinstance(a, CsvLocator) and isinstance(b, CsvLocator):
+    if isinstance(a, TableLocator) and isinstance(b, TableLocator):
         return _csv_overlap(a, b)
     if isinstance(a, PdfLocator) and isinstance(b, PdfLocator):
         return a.page == b.page and _boxes_overlap(a.bbox, b.bbox)
@@ -339,9 +339,9 @@ def overlaps(a: Locator, b: Locator) -> bool:
 
 def _json_contains(outer: JsonLocator, inner: JsonLocator) -> bool:
     """inner's value is outer's or nested in it, and within outer's range if outer has one."""
-    if inner.path[: len(outer.path)] != outer.path:
+    if inner.position_path[: len(outer.position_path)] != outer.position_path:
         return False
-    if outer.span is None or len(inner.path) > len(outer.path):
+    if outer.span is None or len(inner.position_path) > len(outer.position_path):
         return True
     # Same value, and outer has a range: inner must be a range inside it.
     return inner.span is not None and _range_contains(outer.span, inner.span)
@@ -349,15 +349,15 @@ def _json_contains(outer: JsonLocator, inner: JsonLocator) -> bool:
 
 def _json_overlap(a: JsonLocator, b: JsonLocator) -> bool:
     """One value is nested in the other, and their ranges overlap if both are ranges in one string."""
-    n = min(len(a.path), len(b.path))
-    if a.path[:n] != b.path[:n]:
+    n = min(len(a.position_path), len(b.position_path))
+    if a.position_path[:n] != b.position_path[:n]:
         return False
-    if a.path != b.path or a.span is None or b.span is None:
+    if a.position_path != b.position_path or a.span is None or b.span is None:
         return True
     return _ranges_overlap(a.span, b.span)
 
 
-def _csv_contains(outer: CsvLocator, inner: CsvLocator) -> bool:
+def _csv_contains(outer: TableLocator, inner: TableLocator) -> bool:
     """A row holds its cells, a column its cells, a cell its ranges."""
     if outer.column is None:  # a whole row
         return inner.row == outer.row and (inner.is_cell or inner.column is None)
@@ -368,7 +368,7 @@ def _csv_contains(outer: CsvLocator, inner: CsvLocator) -> bool:
     return outer.span is None or (inner.span is not None and _range_contains(outer.span, inner.span))
 
 
-def _csv_overlap(a: CsvLocator, b: CsvLocator) -> bool:
+def _csv_overlap(a: TableLocator, b: TableLocator) -> bool:
     """A row and a column cross at a cell; a cell overlaps its row, its column and its own ranges."""
     if a.is_cell and b.is_cell:
         if (a.row, a.column) != (b.row, b.column):

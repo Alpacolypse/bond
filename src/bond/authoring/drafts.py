@@ -13,7 +13,7 @@ class Entry:
     """One citation in a compiled draft, before its supports are resolved."""
 
     kind: CitationKind
-    claim: Locator  # in the content being written
+    subject: Locator  # in the content being written
     sources: list[str]  # its supports as written: handles, or #id for a span this draft names
     label: str  # how messages name it, e.g. '<bond:cite id="c2">'
     id: str | None = None  # what #id calls the span it claims

@@ -15,8 +15,8 @@ from typing import Any
 import pytest
 import seed
 
-from bond import Bond, CitationKind, Format, Ref, VersionLocator, details
-from bond.authoring import AGENT_POLICY, Tools
+from bond import Bond, CitationKind, ContentRef, Format, WholeVersionLocator, details
+from bond.authoring import AGENT_POLICY, AuthoringTools
 from bond.jsonvalue import JsonValue
 from bond.locators import locator_from_dict
 from conftest import folder, ingest, refused, transcribe, written
@@ -48,11 +48,11 @@ async def store(bond: Bond, request) -> Bond:
     )
     folder(bond).retitle("notes/Zelphine Quarrow.md", "Intake note: Zelphine Quarrow, CL-QX7731")
 
-    tools = Tools(bond, AGENT_POLICY)
+    tools = AuthoringTools(bond, AGENT_POLICY)
 
     async def handle(phrase: str, document: str) -> str:
-        [hit] = await tools.search(phrase, document=document)
-        return hit.handle
+        [hit] = await tools.search_text(phrase, document_name=document)
+        return hit.citation_handle
 
     # The JSON source's handles name its values by keys that are data: /clients/CL-QX7731/name.
     name = await handle("Zelphine Quarrow", "intake/Zelphine Quarrow (CL-QX7731).json")
@@ -62,13 +62,13 @@ async def store(bond: Bond, request) -> Bond:
                 f'<bond:cite kind="quote" from="{name}">Zelphine Quarrow</bond:cite> '
                 f'<bond:cite kind="paraphrase" from="{union} {await handle("Met at Wexmoor", "notes/Zelphine Quarrow.md")}">'
                 f'was met at Wexmoor Tenants Union.</bond:cite>\n')
-    written(await tools.write("summaries/Zelphine Quarrow.md", markdown))
+    written(await tools.write_document("summaries/Zelphine Quarrow.md", markdown))
     draft = {"CL-QX7731": {"Zelphine Quarrow": {"$bond": {"cite": {"kind": "quote", "from": name}},
                                                  "value": "Zelphine Quarrow"}}}
-    written(await tools.write("summaries/CL-QX7731.json", json.dumps(draft), format=Format.JSON))
+    written(await tools.write_document("summaries/CL-QX7731.json", json.dumps(draft), format=Format.JSON))
     table = (f"\"<bond:cite kind='quote' from='{await handle('Zelphine Quarrow', 'roster/Wexmoor Tenants Union.csv')}'/>"
              "Zelphine Quarrow\"\n")
-    written(await tools.write("summaries/roster.csv", table, format=Format.CSV))
+    written(await tools.write_document("summaries/roster.csv", table, format=Format.CSV))
     return bond
 
 
@@ -84,11 +84,11 @@ def assert_closed_locator(d: Mapping[str, JsonValue]) -> None:
 
 
 async def test_words_offered_as_tag_attributes_are_refused(store):
-    tools = Tools(store, AGENT_POLICY)
+    tools = AuthoringTools(store, AGENT_POLICY)
     for draft in ['<bond:cite kind="unsourced" reason="Zelphine Quarrow\'s birth date">Born</bond:cite>\n',
                   '<bond:cite kind="unsourced" author="Dr. Lena Okoro">Noted</bond:cite>\n',
                   '<bond:cite kind="unsourced" producer="Zelphine Quarrow">Read</bond:cite>\n']:
-        [issue] = refused(await tools.write("attempts/attr.md", draft))
+        [issue] = refused(await tools.write_document("attempts/attr.md", draft))
         assert "which a tag doesn't take" in issue
 
 
@@ -130,9 +130,9 @@ async def test_the_words_are_in_the_store_so_their_absence_from_records_means_so
     filing = (folder(store).meta / "names.json").read_text(encoding="utf-8")
     assert "Zelphine Quarrow" in filing and "CL-QX7731" in filing  # document names and a title are the folder's
     # And the content itself is the agent's to read, through the version.
-    [summary] = [d for d in await store.listing() if d.name == "summaries/CL-QX7731.json"]
-    text = await store.text(Ref(summary.ref, VersionLocator()))
+    [summary] = [d for d in await store.list_documents() if d.name == "summaries/CL-QX7731.json"]
+    text = await store.read_text(ContentRef(summary.version_id, WholeVersionLocator()))
     assert text is not None and "CL-QX7731" in text
-    [cited] = await store.citations(summary.ref)
-    assert await details.pointer(store, Ref(summary.ref, cited.claim)) == "/CL-QX7731/Zelphine Quarrow"
-    assert "CL-QX7731" in await details.pointer(store, cited.supports[0])
+    [cited] = await store.list_citations(summary.version_id)
+    assert await details.pointer(store, ContentRef(summary.version_id, cited.subject)) == "/CL-QX7731/Zelphine Quarrow"
+    assert "CL-QX7731" in await details.pointer(store, cited.evidence_refs[0])

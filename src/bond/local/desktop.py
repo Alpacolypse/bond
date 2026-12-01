@@ -37,7 +37,7 @@ def command(environ: Mapping[str, str]) -> list[str]:
     names = [n.strip() for n in given.get("BOND_WORKSPACES", "").split(",") if n.strip()]
     if names:
         return ["mcp", *[arg for name in names for arg in ("--workspace", name)]]
-    return ["mcp", "--grants", given.get("BOND_GRANTS", GRANTS)]
+    return ["mcp", "--configuration", given.get("BOND_GRANTS", GRANTS)]
 
 
 def main() -> int:
