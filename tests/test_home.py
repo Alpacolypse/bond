@@ -96,7 +96,7 @@ async def test_add_refuses_a_taken_name_unless_told_how_to_treat_it(home, tmp_pa
     assert "nothing added" in capsys.readouterr().out
     bond = home.open("smith")
     assert [d.name for d in await bond.listing()] == ["fax-2.md", "fax.md"]
-    assert await bond.blob(await bond.ref("fax.md")) == b"Second fax.\n"
+    assert await bond.blob(await bond.ref("fax.md")) == first.read_bytes()  # as written, whatever the line endings
 
 
 async def test_add_checks_every_file_before_adding_any(home, tmp_path, capsys):
