@@ -5,14 +5,14 @@ import { grantsContext, viewFor } from "./mode";
 const ok = (structuredContent: Record<string, unknown>): CallToolResult => ({ content: [], structuredContent });
 
 describe("viewFor", () => {
-  const input = { workspace: "smith", document: "summary" };
+  const input = { workspace: "smith", document_name: "summary" };
 
   it("waits for the result", () => {
     expect(viewFor(input, undefined)).toEqual({ kind: "waiting" });
   });
 
   it("shows a document after show", () => {
-    const shown = ok({ document: "summary", support: "partially_supported", status: "shown" });
+    const shown = ok({ document_name: "summary", source_chain_status: "partially_supported", status: "shown" });
     expect(viewFor(input, shown)).toEqual({
       kind: "document",
       workspace: "smith",
@@ -23,8 +23,24 @@ describe("viewFor", () => {
   });
 
   it("shows a document after a write that went through", () => {
-    const written = ok({ status: "written", base: "v2", advanced: true, support: "supported" });
+    const written = ok({ status: "written", version_handle: "v2", source_chain_status: "supported" });
     expect(viewFor(input, written)).toMatchObject({ kind: "document", document: "summary", written: true });
+  });
+
+  it("opens the name assigned by the backend after a write", () => {
+    const written = ok({
+      status: "written",
+      version_handle: "v2",
+      document_names: ["artifact-42"],
+      source_chain_status: "supported",
+    });
+    expect(viewFor(input, written)).toMatchObject({
+      kind: "document",
+      document: "artifact-42",
+      support: "supported",
+      written: true,
+    });
+    expect(viewFor({ workspace: "smith" }, written)).toMatchObject({ document: "artifact-42" });
   });
 
   it("lists a refused write's issues", () => {
@@ -47,7 +63,7 @@ describe("viewFor", () => {
   });
 
   it("ignores an unknown support status", () => {
-    expect(viewFor(input, ok({ status: "written", support: "great" }))).toMatchObject({ support: null });
+    expect(viewFor(input, ok({ status: "written", source_chain_status: "great" }))).toMatchObject({ support: null });
   });
 });
 

@@ -3,21 +3,21 @@
 import type { Format } from "./api/types";
 
 /** How text is accounted for, for display: derived from the kinds of the citations covering it. */
-export const SOURCINGS = ["cited", "source", "unsourced", "uncited"] as const;
+export const SOURCINGS = ["cited", "source", "unsourced", "uncovered"] as const;
 export type Sourcing = (typeof SOURCINGS)[number];
 
 export const SOURCING_COLOR: Record<Sourcing, string> = {
   cited: "#4d7c5b",
   source: "#4a6fa5",
   unsourced: "#b07a2a",
-  uncited: "#c0504d",
+  uncovered: "#c0504d",
 };
 
 export const SOURCING_LABEL: Record<Sourcing, string> = {
   cited: "cited: declares support from another region; correctness is not evaluated",
   source: "declared source: origin of evidence; authority is not evaluated",
   unsourced: "unsourced: no supporting evidence declared",
-  uncited: "undeclared: no citation covers this text",
+  uncovered: "uncovered: no citation covers this text",
 };
 
 export const FORMAT_COLOR: Record<Format, string> = {

@@ -3,7 +3,7 @@
 Run with: bond mcp (see bond.cli). Needs the `mcp` extra. It speaks MCP over stdio, so a client (Claude Code,
 Claude Desktop, an agent harness) starts it.
 
-The server only carries calls. It serves the workspaces it is given (bond.workspaces.Workspaces), looked up on
+The server only carries calls. It serves the workspaces it is given (bond.workspaces.WorkspaceProvider), looked up on
 every call, with the policy it binds them to (AGENT_POLICY: every word covered, no `source`). The agent names the
 workspace on every call and the server remembers none: it may restart, or serve several chats at once, so a call
 means the same whenever it is made. The agent can't change what a workspace is bound to, nor reach a workspace it
@@ -13,7 +13,7 @@ document that doesn't exist, a handle that names nothing) is a tool error with t
 wrong is a crash, logged here and not explained to the agent.
 
 Given the view's HTML (bond.mcp.view), the server is also an MCP App: write and edit render the document in the
-chat, and `show(workspace, document)` lets the agent present one. A deployment adds tools, instructions and
+chat, and `show_document(workspace, document)` lets the agent present one. A deployment adds tools, instructions and
 app-only tools of its own (bond.local.grants adds grant mode and its picker).
 """
 
@@ -31,77 +31,88 @@ from mcp_types import ToolAnnotations
 
 from .. import authoring
 from ..api import Bond
-from ..authoring import AGENT_POLICY, Chain, Edit, Listing, Outcome, Reading, SearchHit, Tools
+from ..authoring import (
+    AGENT_POLICY,
+    AuthoringTools,
+    DocumentReadResult,
+    DocumentSummary,
+    Edit,
+    ProvenanceTrace,
+    SearchMatch,
+    WriteResult,
+)
 from ..authoring.tools import SUPPORT_LIMIT
-from ..locators import VersionLocator
-from ..models import Format, Ref, SupportStatus
-from ..policies import Policy
-from ..workspaces import Workspaces
+from ..locators import WholeVersionLocator
+from ..models import ContentRef, Format, SourceChainStatus
+from ..policies import CitationPolicy
+from ..workspaces import WorkspaceProvider
 
 if TYPE_CHECKING:
     from .view import ViewTools
 
 INSTRUCTIONS = """\
-You are working in Bond workspaces: each a set of documents (one case, say) where every word says where it \
-came from. In a workspace you can read its documents and write new ones, but a write is refused unless every \
-word in it is accounted for: quoted or paraphrased from material you found, or explicitly unsourced. Refused \
-writes come back with every issue at once, in your terms; fix them and write again (dry_run=true checks \
-without writing).
+You are working in Bond workspaces: sets of documents with traceable citations. Every required word you write \
+must have a citation entry: quoted or paraphrased from evidence, or explicitly unsourced. A refused write \
+returns every issue at once; fix the issues and retry. dry_run=true validates without saving.
 
-Bond checks references, citation structure, quote text and coverage. It does not judge whether a source is \
-authoritative or whether a paraphrase follows from what it cites, so a successful write is not a claim that \
-the content is true.
+Bond checks references, citation structure, normalized quote matching, and coverage. It does not judge source \
+authority, paraphrase correctness, or factual truth. A successful write is not a factual endorsement.
 
-Every tool takes the workspace to work in as its first argument: pass it on every call. You can only cite \
-within one workspace: a handle found in one names nothing in another.
+Every tool takes the workspace to work in as its first argument: pass it on every call.
 
 How to work:
-1. documents(workspace) lists what is in a workspace, with each document's format. read(workspace, document) \
-shows one exactly as it is: read it in full before citing it. A source with no text of its own (a PDF) can't be \
-searched or cited until a transcription of it exists; reading one names its transcriptions, and you cite their text.
-2. To cite, search(workspace, phrases, document=...) for exactly the text you need. Each hit has a handle \
-naming that span, the handle of the passage it sits in, and support: "supported" when everything in it rests, \
-hop by hop, on declared sources; otherwise partially_supported, unsupported, unknown (missing dependencies or \
-budget) or not_applicable (nothing that needs support). Prefer supported evidence. To cite part of a passage, \
-search(workspace, phrase, within=<passage handle>). Copy handles from search results; never make one up.
-   trace(workspace, handle) gives the same support status with the reasons it falls short, and what the span \
-rests on, hop by hop, down to its sources, each with its own handle. Neither evaluates whether a claim is true.
-3. write(workspace, draft, document=NAME) creates a document. To change one, read(workspace, document, \
-citations=true) gives it with its citations written in as tags, and its base; then edit(workspace, edits, base) \
-changes that text, or write(workspace, draft, base=base) writes it whole. Each successful write returns the next \
-base, the support status of what you wrote, and the documents it is listed as. If someone else changed the \
-document since your base, read it again with citations=true.
+1. list_documents(workspace) lists document_name and format. read_document(workspace, document_name) reads \
+the full document and returns version_handle. Read a document in full before citing it. Bond reads a PDF \
+through a separate transcription; reading a PDF identifies available transcription documents to search and cite.
+2. search_text(workspace, phrases=[...], document_name=...) finds normalized literal phrases. Each match \
+includes citation_handle, exact text, source_chain_status, kinds, workspace, document_names, location_label, \
+context, and passage_handle for the larger passage. Copy citation handles; never invent them. \
+within_handle=<passage handle> searches inside that content instead of a document/workspace selector. \
+max_results_per_phrase_per_workspace caps matches separately for each phrase and workspace.
+3. source_chain_status is "supported" when all required content reaches declared sources, \
+"partially_supported" when some regions pass and others fail, "unsupported" when none pass, "unknown" \
+when evidence or a traversal budget leaves a region unresolved, or "not_applicable" for exempt content. \
+Prefer evidence that reaches declared sources. trace_provenance(workspace, citation_handle) explains \
+these outcomes and lists provenance spans with their own handles. max_display_spans limits displayed spans; \
+source-chain checking uses a separate 1,000-reference budget. These are structural results, not truth judgments.
+4. write_document(workspace, draft, document_name=NAME) writes a new draft. To change a document, \
+read_document(workspace, document_name, include_citation_markup=true) first. It returns tagged text, evidence, \
+and version_handle. Pass that version_handle as base_version_handle to edit_document(workspace, edits, \
+base_version_handle, document_name=NAME) or write_document(workspace, draft, base_version_handle=...). \
+Each successful write returns a new version_handle, source_chain_status, and document_names. Some backends \
+assign document names themselves; document_name can then be omitted. If the folder changed since your base, \
+read it again with citation markup and reconcile your edits.
 
-Markdown drafts cite with inline tags around the text they cover:
-  <bond:cite kind="quote" from="HANDLE">text exactly as the handle's span has it</bond:cite>
-  <bond:cite kind="paraphrase" from="HANDLE HANDLE">your words for one or more spans</bond:cite>
+Markdown drafts cite with inline tags around the content they cover:
+  <bond:cite kind="quote" from="HANDLE">exact evidence text</bond:cite>
+  <bond:cite kind="paraphrase" from="HANDLE HANDLE">your paraphrase</bond:cite>
   <bond:cite kind="unsourced">Findings</bond:cite>
-- quote: verbatim (whitespace, curly quotes and line-break hyphens are forgiven). paraphrase: the same \
-facts in other words; from lists one or more handles, separated by spaces. unsourced: no supporting \
-evidence is declared (e.g. a heading or label); keep it for text that needs none. Tags take no other attributes.
-- <bond:anchor id="x">part of a sentence</bond:anchor> names text without citing it; from="#x" rests a \
-claim on it, as from="#id" rests on another tag given id="id". Tags nest but never partly overlap.
-- Every word needs a tag, headings and list items included; punctuation and Markdown syntax don't.
+Quotes match after forgiving whitespace, curly quotes, ligatures, and line-break hyphens. Paraphrases declare \
+evidence relationships without semantic evaluation. Unsourced explicitly declares no evidence. Every required \
+word needs coverage, headings and labels included; punctuation and Markdown syntax do not.
 
-JSON drafts wrap a value cited whole: {"$bond": {"cite": {"kind": "quote", "from": "HANDLE"}}, "value": ...}; \
-part of a string is tagged as above, with single-quoted attributes. A JSON number or boolean is found and \
-cited only whole: search for all of it, as the document writes it (7.20, true). CSV and TSV drafts are the table, with \
-tags in its cells: a wrapping tag cites part of a cell, a self-closing tag cites its cell, or with on='row' \
-or on='column' its row or column.
+<bond:anchor id="x">part of a sentence</bond:anchor> names content without citing it. from="#x" cites that \
+content; from="#id" can also cite another tag's id. Tags can nest but never partly overlap. Evidence inside \
+a draft must not form a cycle. Cite handles from readable workspaces or local #ids only.
 
-SRG drafts (policies in the symbolic-reasoning language, .srg) are the policy tagged as in Markdown: wrap \
-each declaration (predicate, outcome, define, path, citation, policy_context) whole, properties and all, in \
-one tag citing the passage it encodes, and tag comments between declarations too. Cite with these tags, not \
-SRG's own citation blocks and cite: properties: to Bond those are ordinary policy text. A draft that isn't \
-valid SRG is refused with the parser's error.
+JSON wraps a cited value as {"$bond": {"cite": {"kind": "quote", "from": "HANDLE"}}, "value": ...}. \
+The $bond object can also contain an anchor id. Parts of strings use tags with single-quoted attributes. \
+Numbers and booleans are cited whole in their written form, such as 7.20 or true. CSV and TSV drafts put tags \
+inside cells: wrapping tags cite part of a cell; self-closing tags cite a cell, or a row/column with on='row' \
+or on='column'.
+
+Symbolic reasoning policies (.srg) use the same tags around complete declarations (predicate, outcome, define, \
+path, citation, policy_context), properties included, and around comments between declarations. SRG's own \
+citation blocks and cite: properties are ordinary document content to Bond. Invalid SRG is refused with \
+the parser's explanation. Bond's tags supply its provenance.
 """
 
 LINKS = """
 A workspace may link to others (a shared policy library, say): you can read, search and cite their documents from \
-the workspace, but you write only in the workspace itself. search(workspace, phrases) covers the workspace and \
-every workspace it links to, and each hit names the workspace it is in; documents(workspace, \
-from_workspace=...) lists a linked workspace's documents, read(workspace, document, from_workspace=...) reads \
-one, and search(workspace, phrases, from_workspace=...) searches only it. Cite a linked document's handles as \
+the workspace, but you write only in the workspace itself. search_text(workspace, phrases) covers the workspace and \
+every workspace it links to, and each hit names the workspace it is in; list_documents(workspace, \
+source_workspace=...) lists a linked workspace's documents, read_document(workspace, document_name, source_workspace=...) reads \
+one, and search_text(workspace, phrases, source_workspace=...) searches only it. Cite a linked document's handles as \
 they are.
 """
 
@@ -109,7 +120,7 @@ Writable = Literal["markdown", "json", "csv", "tsv", "srg"]
 
 
 @dataclass(frozen=True)
-class ServedTool:
+class ToolDefinition:
     """One authoring tool as a server offers it: the function the SDK calls, its name and its annotations."""
 
     fn: Callable[..., Awaitable[Any]]
@@ -118,48 +129,48 @@ class ServedTool:
 
 
 @dataclass(frozen=True)
-class Served:
+class AuthoringService:
     """The workspaces a server offers the agent, and the policy every write must meet."""
 
-    workspaces: Workspaces
-    policy: Policy = AGENT_POLICY
+    workspaces: WorkspaceProvider
+    policy: CitationPolicy = AGENT_POLICY
 
-    def open(self, workspace: str) -> Bond:
+    def open_workspace(self, workspace: str) -> Bond:
         """The workspace the agent named, or a ToolError saying which it can work in."""
         try:
-            return self.workspaces.open(workspace)
+            return self.workspaces.open_workspace(workspace)
         except KeyError:
-            names = ", ".join(map(repr, self.workspaces.names())) or "none yet"
+            names = ", ".join(map(repr, self.workspaces.list_workspace_names())) or "none yet"
             raise authoring.ToolError(f"{workspace!r} isn't a workspace you can work in (you can in: {names})") from None
 
-    def tools(self, workspace: str) -> Tools:
+    def tools(self, workspace: str) -> AuthoringTools:
         """The authoring tools for the workspace the agent named, bound to the policy."""
-        return Tools(self.open(workspace), self.policy)
+        return AuthoringTools(self.open_workspace(workspace), self.policy)
 
 
 @dataclass(frozen=True)
-class Shown:
+class DocumentShown:
     """A document shown to the person: its name and whether all of it rests on declared sources."""
 
-    document: str
-    support: SupportStatus
+    document_name: str
+    source_chain_status: SourceChainStatus
     status: Literal["shown"] = "shown"
 
 
-VIEWED = frozenset({"write", "edit"})  # authoring tools whose result the view shows
+VIEWED = frozenset({"write_document", "edit_document"})  # authoring tools whose result the view shows
 
 
 def create_server(
-    workspaces: Workspaces | Served, *, view: str | None = None, tools: Sequence[ServedTool] = (), more: str = "",
+    workspaces: WorkspaceProvider | AuthoringService, *, view: str | None = None, tools: Sequence[ToolDefinition] = (), more: str = "",
     extend: Callable[[ViewTools], None] | None = None,
 ) -> MCPServer:
-    """The authoring tools over workspaces (bound to AGENT_POLICY unless given as Served), with the app view if view, its HTML, is given (bond.mcp.view.packaged_view()).
+    """The authoring tools over workspaces (bound to AGENT_POLICY unless given as AuthoringService), with the app view if view, its HTML, is given (bond.mcp.view.packaged_view()).
 
     workspaces is looked up on every call, so a workspace offered after the server started is served from then on.
     Only the instructions are fixed at creation, listing what it offered then. A deployment adds model tools (which
     render the view too), more instructions, and with extend app-only tools of its own.
     """
-    served = workspaces if isinstance(workspaces, Served) else Served(workspaces)
+    served = workspaces if isinstance(workspaces, AuthoringService) else AuthoringService(workspaces)
     text = instructions(served) + more
     authoring_ = authoring_tools(served)
     if view is None:
@@ -170,16 +181,16 @@ def create_server(
 
     from .view import READING, attach_view
 
-    async def show(workspace: str, document: str) -> Shown:
+    async def show_document(workspace: str, document_name: str) -> DocumentShown:
         """Show a document to the person you're working with, in the chat, where they can follow any claim to
-        what it rests on. Use it to present a document; read() is for reading one yourself."""
-        bond = served.open(workspace)
-        found = await bond.find(document)
+        what it rests on. Use it to present a document; read_document() is for reading one yourself."""
+        bond = served.open_workspace(workspace)
+        found = await bond.find_document(document_name)
         if found is None:
-            raise authoring.ToolError(f"there's no document named {document!r} in {workspace!r}")
-        return Shown(document, (await bond.check_support(Ref(found.ref, VersionLocator()), limit=SUPPORT_LIMIT)).status)
+            raise authoring.ToolError(f"there's no document named {document_name!r} in {workspace!r}")
+        return DocumentShown(document_name, (await bond.check_source_chains(ContentRef(found.version_id, WholeVersionLocator()), max_references=SUPPORT_LIMIT)).status)
 
-    viewed = [t for t in authoring_ if t.name in VIEWED] + [ServedTool(reported(show), "show", READING), *tools]
+    viewed = [t for t in authoring_ if t.name in VIEWED] + [ToolDefinition(reported(show_document), "show_document", READING), *tools]
     apps, guard = attach_view(view, viewed, served=served, extend=extend)
     server = MCPServer("bond", instructions=text, extensions=[apps])
     for tool in authoring_:
@@ -189,18 +200,18 @@ def create_server(
     return server
 
 
-def instructions(served: Served) -> str:
+def instructions(served: AuthoringService) -> str:
     """What the agent is told when it connects: how to cite, how links work, and the workspaces there now."""
     return INSTRUCTIONS + LINKS + _available(served)
 
 
-def authoring_tools(served: Served) -> list[ServedTool]:
+def authoring_tools(served: AuthoringService) -> list[ToolDefinition]:
     """The authoring tools over workspaces, each taking the workspace first, with ToolErrors as MCP tool errors."""
-    listed: list[ServedTool] = []
+    listed: list[ToolDefinition] = []
 
     def tool(annotations: ToolAnnotations) -> Callable[[FunctionType], FunctionType]:
         def register(fn: FunctionType) -> FunctionType:
-            listed.append(ServedTool(reported(fn), fn.__name__, annotations))
+            listed.append(ToolDefinition(reported(fn), fn.__name__, annotations))
             return fn
         return register
 
@@ -208,34 +219,34 @@ def authoring_tools(served: Served) -> list[ServedTool]:
     # A write appends a version; it never overwrites one, and the same write again changes nothing.
     writing = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True)
 
-    def tools(workspace: str) -> Tools:
+    def tools(workspace: str) -> AuthoringTools:
         return served.tools(workspace)
 
     # Tools are async, as Bond is: each awaits its workspace's reads on the server's event loop.
 
     @tool(reading)
-    async def documents(workspace: str, from_workspace: str | None = None) -> list[Listing]:
-        """Every document in `workspace`, oldest first, with the format of its current version (a PDF has no text
-        of its own: its text is cited through a transcription); or, with `from_workspace`, the documents of a
+    async def list_documents(workspace: str, source_workspace: str | None = None) -> list[DocumentSummary]:
+        """Every document in `workspace`, in backend order, with its format (Bond reads PDF text
+        through a separate transcription); or, with `from_workspace`, the documents of a
         workspace `workspace` links to, which you can read, search and cite from `workspace`."""
-        return await tools(workspace).documents(from_workspace)
+        return await tools(workspace).list_documents(source_workspace)
 
     @tool(reading)
-    async def read(workspace: str, document: str, from_workspace: str | None = None,
-                   citations: bool = False) -> Reading:
+    async def read_document(workspace: str, document_name: str, source_workspace: str | None = None,
+                   include_citation_markup: bool = False) -> DocumentReadResult:
         """A document's current version and its base (to pass to write or edit); with `from_workspace`, a
         document of a workspace `workspace` links to.
 
         By default exactly as it is, to read in full before citing it: nothing in it is a handle, so to cite part
         of it, search for that text. With `citations`, its citations are written in as tags, with the evidence
-        their handles point at: the text edit() changes, so read this way before editing. A source with no text
+        their handles point at: the text edit_document() changes, so read this way before editing. A source with no text
         of its own (a PDF) names the documents that transcribe it instead.
         """
-        return await tools(workspace).read(document, from_workspace, citations)
+        return await tools(workspace).read_document(document_name, source_workspace, include_citation_markup)
 
     @tool(reading)
-    async def search(workspace: str, phrases: list[str], document: str | None = None, within: str | None = None,
-                     limit: int = 20, from_workspace: str | None = None) -> list[SearchHit]:
+    async def search_text(workspace: str, phrases: list[str], document_name: str | None = None, within_handle: str | None = None,
+                     max_results_per_phrase_per_workspace: int = 20, source_workspace: str | None = None) -> list[SearchMatch]:
         """Matching text with exact handles, and whether each match's support reaches declared sources.
 
         Searches every document's current version in `workspace` and in every workspace it links to, or only in
@@ -245,10 +256,10 @@ def authoring_tools(served: Served) -> list[ServedTool]:
         workspace it is in, where it is, the text around it (the match marked ▸like this◂), the handle of the
         passage it sits in, its support status and the kinds of citation over it.
         """
-        return await tools(workspace).search(phrases, document, within, limit, from_workspace)
+        return await tools(workspace).search_text(phrases, document_name, within_handle, max_results_per_phrase_per_workspace, source_workspace)
 
     @tool(reading)
-    async def trace(workspace: str, handle: str, limit: int = 30) -> Chain:
+    async def trace_provenance(workspace: str, citation_handle: str, max_display_spans: int = 30) -> ProvenanceTrace:
         """Whether the span a handle names rests on declared sources, and what it rests on, hop by hop.
 
         status is supported, partially_supported, unsupported, unknown or not_applicable, with issues saying
@@ -258,52 +269,52 @@ def authoring_tools(served: Served) -> list[ServedTool]:
         directly, wherever it is. When truncated, trace a handle that was cut off; versions listed as
         unreachable are in no workspace `workspace` links to now.
         """
-        return await tools(workspace).trace(handle, limit)
+        return await tools(workspace).trace_provenance(citation_handle, max_display_spans)
 
 
 
     @tool(writing)
-    async def write(
-        workspace: str, draft: str, document: str | None = None, base: str | None = None, dry_run: bool = False,
+    async def write_document(
+        workspace: str, draft: str, document_name: str | None = None, base_version_handle: str | None = None, dry_run: bool = False,
         format: Writable | None = None,
-    ) -> Outcome:
+    ) -> WriteResult:
         """Write a whole draft, citations written in, in `workspace`.
 
         To create a document, name it with `document` (some workspaces name what you write themselves, and need
-        none), in `format` (else as its name's suffix says, else markdown). To change one, pass the base from read()
+        none), in `format` (else as its name's suffix says, else markdown). To change one, pass the base from read_document()
         or from your last write; it keeps its name unless you give another. The outcome's status says what
         happened: "written", with the base for the next change, the support status of what was written, and the
         documents it is listed as; "refused", with issues saying what to fix, and nothing written; or with dry_run,
         "checked" if nothing would stop the write.
         """
         fmt = Format(format) if format is not None else None
-        return await tools(workspace).write(document, draft, base, dry_run, fmt)
+        return await tools(workspace).write_document(document_name, draft, base_version_handle, dry_run, fmt)
 
     @tool(writing)
-    async def edit(workspace: str, edits: list[Edit], base: str, document: str | None = None,
-                   dry_run: bool = False) -> Outcome:
-        """Find-and-replace edits on the text read(citations=true) showed for `base`, applied in order, then written,
+    async def edit_document(workspace: str, edits: list[Edit], base_version_handle: str, document_name: str | None = None,
+                   dry_run: bool = False) -> WriteResult:
+        """Find-and-replace edits on the text read_document(include_citation_markup=true) showed for `base`, applied in order, then written,
         under the name the base is listed as unless `document` gives another.
 
         Each edit's `old` must occur exactly once in the text (tags included), unless replace_all. Every
         edit must apply and the result must pass, or nothing is written.
         """
-        return await tools(workspace).edit(document, edits, base, dry_run)
+        return await tools(workspace).edit_document(document_name, edits, base_version_handle, dry_run)
 
     return listed
 
 
-def _available(served: Served) -> str:
+def _available(served: AuthoringService) -> str:
     """The workspaces there when the server is created, each with its links, so the agent starts knowing what
     to name; a call naming one it can't work in says which it can then."""
-    names = served.workspaces.names()
+    names = served.workspaces.list_workspace_names()
     if not names:
         return ("\nNo workspaces are available to you yet. A call naming one you can't work in lists those you "
                 "can.\n")
     lines = []
     for name in names:
-        links = [b.workspace.name for b in served.workspaces.open(name).links()]
-        lines.append(f"- {name!r}" + (f", links to: {', '.join(map(repr, links))}" if links else ""))
+        readable_workspaces = [b.workspace.name for b in served.workspaces.open_workspace(name).list_linked_workspaces()]
+        lines.append(f"- {name!r}" + (f", links to: {', '.join(map(repr, readable_workspaces))}" if readable_workspaces else ""))
     return "\nWorkspaces you can work in:\n" + "\n".join(lines) + "\n"
 
 

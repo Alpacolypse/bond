@@ -49,8 +49,8 @@ from .. import details
 from ..api import Bond
 from ..formats import spec
 from ..models import BondError, VersionId
-from ..sources import Added, NewSource, add_sources
-from .server import Served, ServedTool
+from ..sources import SourceAddOutcome, SourceFile, add_sources
+from .server import AuthoringService, ToolDefinition
 
 VIEW_URI = "ui://bond/workspace"
 VIEW_FILE = Path(str(resources.files("bond") / "static" / "app" / "index.html"))
@@ -89,7 +89,7 @@ class ApiResponse:
 
 
 @dataclass(frozen=True)
-class Listed:
+class DocumentVersionResult:
     version: str  # the whole id: the viewer's API names versions by it
 
 
@@ -104,7 +104,7 @@ class BlobChunk:
 
 @dataclass(frozen=True)
 class AddedSources:
-    added: list[Added]
+    added: list[SourceAddOutcome]
     note: str | None
 
 
@@ -122,7 +122,7 @@ class ViewTools:
 
 
 def attach_view(
-    html: str, viewed: Sequence[ServedTool], *, served: Served,
+    html: str, viewed: Sequence[ToolDefinition], *, served: AuthoringService,
     extend: Callable[[ViewTools], None] | None = None,
 ) -> tuple[Apps, AppOnly]:
     """The Apps extension: the model tools in viewed bound to the view, the app-only tools (with any extend adds),
@@ -131,7 +131,7 @@ def attach_view(
     apps = Apps()
 
     def opened(workspace: str) -> Bond:
-        return served.open(workspace)
+        return served.open_workspace(workspace)
 
     # The person's acts need a secret that only the view holds: the host renders ui:// resources but doesn't hand
     # them to its model, so even a host that let its model see app-only tools wouldn't let it act as the person.
@@ -145,7 +145,7 @@ def attach_view(
 
     for tool in viewed:
         apps.tool(resource_uri=VIEW_URI, name=tool.name, annotations=tool.annotations)(tool.fn)
-    app_only: list[str] = [t.name for t in viewed if t.name == "show"]  # nothing to show without the view
+    app_only: list[str] = [t.name for t in viewed if t.name == "show_document"]  # nothing to show without the view
 
     def app_tool(name: str, annotations: ToolAnnotations) -> Callable[[AppTool], AppTool]:
         def register(fn: AppTool) -> AppTool:
@@ -172,25 +172,25 @@ def attach_view(
         return ApiResponse(status, body)
 
     @app_tool("view_version", READING)
-    async def view_version(workspace: str, document: str) -> Listed:
+    async def view_version(workspace: str, document: str) -> DocumentVersionResult:
         """For Bond's view: the version a document names, to open the viewer at."""
-        found = await opened(workspace).find(document)
+        found = await opened(workspace).find_document(document)
         if found is None:
             raise BondError(f"there's no document named {document!r} in {workspace!r}")
-        return Listed(found.ref)
+        return DocumentVersionResult(found.version_id)
 
     @app_tool("view_blob", READING)
     async def view_blob(workspace: str, version: str, offset: int = 0) -> BlobChunk:
         """For Bond's view: a version's bytes, a chunk at a time from offset."""
         bond = opened(workspace)
         v = VersionId(version)
-        data = await bond.blob(v)
+        data = await bond.read_bytes(v)
         if not 0 <= offset <= len(data):
             raise BondError(f"offset {offset} is outside the version's {len(data)} bytes")
         end = min(offset + BLOB_CHUNK, len(data))
         return BlobChunk(base64.b64encode(data[offset:end]).decode("ascii"), offset,
                          end if end < len(data) else None, len(data),
-                         spec((await details.version(bond, v)).format).media_type)
+                         spec((await details.get_version(bond, v)).format).media_type)
 
     # A big file comes in parts, as view_blob sends one out: hosts drop tool calls over ~150k characters. Parts
     # wait in a spool directory this process owns; an upload a restart interrupts is simply sent again.
@@ -232,7 +232,7 @@ def attach_view(
                            ) -> AddedSources:
         """For Bond's view: files the person picked, added to workspace as sources."""
         as_person(person)
-        result = await add_sources(opened(workspace), [NewSource(f.name, received(f)) for f in files],
+        result = await add_sources(opened(workspace), [SourceFile(f.name, received(f)) for f in files],
                              update=update)
         for f in files:
             spooled(f.upload).unlink(missing_ok=True)

@@ -39,7 +39,7 @@ describe("TableViewer", () => {
     expect(highlighted(html, "unsourced")).toEqual(["amount", "1250.00"]);
   });
 
-  it("marks uncited cells and parts of cells from the gaps", () => {
+  it("marks uncovered cells and parts of cells from the gaps", () => {
     const html = render([], {
       units: [],
       gaps: [
@@ -47,7 +47,7 @@ describe("TableViewer", () => {
         { type: "csv", row: 1, column: 1, start: 8, end: 24 },
       ],
     });
-    expect(highlighted(html, "uncited")).toEqual(["R300", "repair, bathroom"]);
+    expect(highlighted(html, "uncovered")).toEqual(["R300", "repair, bathroom"]);
   });
 
   it("marks a target row, column or cell for the flash", () => {

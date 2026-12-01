@@ -15,14 +15,14 @@ async def test_the_example_builds_a_policies_workspace_and_a_workspace_per_case(
             "its trace runs through case-001, policies") in out
     policies = local(tmp_path / "ws" / "policies")
     for name in workspaces.CASES:
-        case = local(tmp_path / "ws" / name, links=[policies])
+        case = local(tmp_path / "ws" / name, readable_workspaces=[policies])
         assert case.workspace.name == name
         fax = workspaces.CASES[name][0]
-        assert [d.name for d in await case.listing()] == ["determination", fax, f"{fax}.reducto"]
-        determination = (await case.ref("determination"))
-        assert await case.verify(determination) == []
-        case.set_links([])
-        assert {i.code.value for i in await case.verify(determination)} == {"unreachable"}
+        assert [d.name for d in await case.list_documents()] == ["determination", fax, f"{fax}.reducto"]
+        determination = (await case.resolve_version_id("determination"))
+        assert await case.verify_provenance(determination) == []
+        case.set_readable_workspaces([])
+        assert {i.code.value for i in await case.verify_provenance(determination)} == {"unreachable"}
 
 
 async def test_the_example_rebuilds_only_its_own_workspaces(tmp_path):

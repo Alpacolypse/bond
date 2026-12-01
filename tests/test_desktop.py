@@ -17,9 +17,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_with_no_workspaces_listed_the_extension_starts_in_grant_mode():
-    assert command({}) == ["mcp", "--grants", "desktop"]
-    assert command({"BOND_WORKSPACES": " , "}) == ["mcp", "--grants", "desktop"]
-    assert command({"BOND_GRANTS": "work-laptop"}) == ["mcp", "--grants", "work-laptop"]
+    assert command({}) == ["mcp", "--configuration", "desktop"]
+    assert command({"BOND_WORKSPACES": " , "}) == ["mcp", "--configuration", "desktop"]
+    assert command({"BOND_GRANTS": "work-laptop"}) == ["mcp", "--configuration", "work-laptop"]
     assert command({"BOND_WORKSPACES": "smith, jones"}) == ["mcp", "--workspace", "smith", "--workspace", "jones"]
     assert parse(command({})).grants == "desktop"  # every command it makes is one bond mcp takes
 
@@ -27,7 +27,7 @@ def test_with_no_workspaces_listed_the_extension_starts_in_grant_mode():
 def test_a_setting_left_empty_arrives_as_its_placeholder_and_means_unset():
     # What Claude Desktop passes for settings nobody filled in: the placeholders, unsubstituted.
     left_empty = {"BOND_HOME": "${user_config.bond_home}", "BOND_WORKSPACES": "${user_config.workspaces}"}
-    assert command(left_empty) == ["mcp", "--grants", "desktop"]
+    assert command(left_empty) == ["mcp", "--configuration", "desktop"]
     assert settings(left_empty) == {}  # so the home falls back to the platform's, not a directory named ${...}
     filled = {"BOND_HOME": " C:\\Users\\me\\Bond ", "BOND_WORKSPACES": "smith"}
     assert settings(filled) == {"BOND_HOME": "C:\\Users\\me\\Bond", "BOND_WORKSPACES": "smith"}

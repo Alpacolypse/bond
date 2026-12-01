@@ -5,8 +5,8 @@
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { resultText, structured } from "./mcp";
 
-export const SUPPORTS = ["supported", "partially_supported", "unsupported", "unknown", "not_applicable"] as const;
-export type Support = (typeof SUPPORTS)[number];
+export const SOURCE_CHAIN_STATUSES = ["supported", "partially_supported", "unsupported", "unknown", "not_applicable"] as const;
+export type SourceChainStatus = (typeof SOURCE_CHAIN_STATUSES)[number];
 
 export type View =
   | { kind: "waiting" }
@@ -16,18 +16,18 @@ export type View =
       kind: "document";
       workspace: string | null;
       document: string;
-      support: Support | null;
+      support: SourceChainStatus | null;
       written: boolean;
     }
   /** A write or edit refused (or only checked, with `dry_run`): its issues, nothing to open. */
-  | { kind: "refused" | "checked"; document: string | null; support: Support | null; issues: string[] }
+  | { kind: "refused" | "checked"; document: string | null; support: SourceChainStatus | null; issues: string[] }
   | { kind: "picker" };
 
 type Json = Record<string, unknown>;
 
 const isObject = (v: unknown): v is Json => v !== null && typeof v === "object" && !Array.isArray(v);
 const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
-const support = (v: unknown): Support | null => (SUPPORTS as readonly unknown[]).includes(v) ? (v as Support) : null;
+const support = (v: unknown): SourceChainStatus | null => (SOURCE_CHAIN_STATUSES as readonly unknown[]).includes(v) ? (v as SourceChainStatus) : null;
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 
 export function viewFor(input: Json | undefined, result: CallToolResult | undefined, tool?: string): View {
@@ -36,30 +36,30 @@ export function viewFor(input: Json | undefined, result: CallToolResult | undefi
   const out = structured(result);
   if (!isObject(out)) return { kind: "error", message: "The tool returned nothing to show." };
   const workspace = str(input?.workspace) ?? str(out.workspace);
-  const document = str(input?.document) ?? str(out.document);
+  const document = str(out.document_name) ?? strings(out.document_names)[0] ?? str(input?.document_name);
 
-  if (Array.isArray(out.workspaces) || tool === "workspaces") return { kind: "picker" };
+  if (Array.isArray(out.workspaces) || tool === "list_workspaces") return { kind: "picker" };
   if (out.status === "refused" || out.status === "checked") {
-    return { kind: out.status, document, support: support(out.support), issues: strings(out.issues) };
+    return { kind: out.status, document, support: support(out.source_chain_status), issues: strings(out.issues) };
   }
   if (document && (out.status === "written" || out.status === "shown")) {
     return {
       kind: "document",
       workspace,
-      document: str(out.document) ?? document,
-      support: support(out.support),
+      document: str(out.document_name) ?? document,
+      support: support(out.source_chain_status),
       written: out.status === "written",
     };
   }
   return { kind: "error", message: "This tool's result has nothing for this view to show." };
 }
 
-export const SUPPORT_LABEL: Record<Support, string> = {
-  supported: "supported",
-  partially_supported: "partially supported",
-  unsupported: "unsupported",
-  unknown: "support unknown",
-  not_applicable: "not applicable",
+export const SOURCE_CHAIN_LABEL: Record<SourceChainStatus, string> = {
+  supported: "Reaches declared sources",
+  partially_supported: "Partly reaches declared sources",
+  unsupported: "Does not reach declared sources",
+  unknown: "Source chain unresolved",
+  not_applicable: "No content requiring evidence",
 };
 
 /** What the person did to a workspace in the picker. */

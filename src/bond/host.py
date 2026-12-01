@@ -2,18 +2,18 @@
 
 Bond is an engine: it checks writes, searches, traces and verifies. It isn't the system of record. A host (a
 document platform, a case system, an object store, a folder: bond.folder) holds the versions and decides who may
-read them, and gives Bond a Corpus over one workspace:
+read them, and gives Bond a WorkspaceBackend over one workspace:
 
-- catalog: what the caller may list and search, each a Listing (a name, the version's ref and its format);
-- read: bytes by ref, for refs the caller may read;
-- records: the manifest kept beside each version Bond wrote;
-- put: keep a version Bond checked (its bytes and manifest), and say its ref;
-- optionally (Checks), check: why it wouldn't keep a version, asked while Bond checks it.
+- list_documents: what the caller may list and search, each a DocumentEntry (a name, the version's ref and its format);
+- read_contents: bytes and format by version ID, for the IDs the caller may read;
+- read_manifests: the manifest kept beside each version Bond wrote;
+- save_version: keep a version Bond checked (its bytes and manifest), and say its ref;
+- optionally (WriteValidator), validate_write: why it wouldn't keep a version, asked while Bond checks it.
 
 A ref is the host's own name for a version (an artifact ref, an object key, a content hash), and never changes what
 it names: that is all Bond asks of it. Bond keeps no filing. It never says what a name holds now or held before, and
-a write moves no name: what a host lists under which name is the host's alone. Bond(corpus, workspace) opens the
-engine on a corpus, and Bond works out everything else: records, citations, and what cites what.
+a write moves no name: what a host lists under which name is the host's alone. Bond(backend, workspace) opens the
+engine on a backend, and Bond works out everything else: records, citations, and what cites what.
 """
 
 from __future__ import annotations
@@ -25,14 +25,14 @@ from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
 from .ids import hash_bytes
-from .manifest import Output, Record, from_manifest, source_record
+from .manifest import PreparedVersion, VersionRecord, from_manifest, source_record
 from .models import (
     CitationCounts,
     CitationEdge,
     CitationKind,
+    DocumentEntry,
     Format,
     Issue,
-    Listing,
     StoredCitation,
     Version,
     VersionId,
@@ -40,34 +40,34 @@ from .models import (
 
 
 @dataclass(frozen=True)
-class Blob:
+class VersionContent:
     """A version's bytes, as its host gives them, and the format they are in."""
 
     data: bytes
     format: Format
 
 
-class Corpus(Protocol):
-    """One workspace, as the caller may read it, and where what Bond writes in it is kept. Every lookup but catalog
+class WorkspaceBackend(Protocol):
+    """One workspace, as the caller may read it, and where what Bond writes in it is kept. Every lookup but list_documents
     takes a batch and answers for the refs it has, leaving the rest out, so a host answers each with one query. What
     the host leaves out can't be found or cited: that is its access control."""
 
-    async def catalog(self) -> Sequence[Listing]:
+    async def list_documents(self) -> Sequence[DocumentEntry]:
         """What the caller may list and search: each a name, the ref of the version it names, and its format. Bond
         reads it to list or search the workspace, and to name where a version is listed; it reads bytes only of the
         versions it needs."""
         ...
 
-    async def read(self, refs: Sequence[VersionId]) -> Mapping[VersionId, Blob]:
+    async def read_contents(self, version_ids: Sequence[VersionId]) -> Mapping[VersionId, VersionContent]:
         """The bytes each ref names, and their format, for the refs the caller may read. A ref the catalog no longer
         lists may still be read, if the host still has it: what cites it can then still be checked."""
         ...
 
-    async def records(self, refs: Sequence[VersionId]) -> Mapping[VersionId, bytes]:
+    async def read_manifests(self, version_ids: Sequence[VersionId]) -> Mapping[VersionId, bytes]:
         """The manifest put kept beside each version Bond wrote (a source has none)."""
         ...
 
-    async def put(self, output: Output) -> VersionId:
+    async def save_version(self, prepared_version: PreparedVersion) -> VersionId:
         """Keep a version Bond checked: its bytes (output.data), and its manifest (output.manifest), which records
         gives back. Returns the ref it is kept under; from then on read and records answer for that ref. Putting the
         same output again is harmless, and may return the same ref. A host that lists what is written under writers'
@@ -76,36 +76,36 @@ class Corpus(Protocol):
 
 
 @runtime_checkable
-class Checks(Protocol):
-    """A corpus that checks what it keeps before Bond's check passes it: an artifact schema, a name it can list it
-    under. Optional: Bond.check asks a corpus that has it and returns its issues with Bond's own, so a dry run sees
+class WriteValidator(Protocol):
+    """A backend that checks what it keeps during Bond.prepare_version: an artifact schema, a name it can list it
+    under. Optional: Bond.prepare_version asks a backend that has it and returns its issues with Bond's own, so a dry run sees
     them; put still refuses (WriteError) what changed in between."""
 
-    async def check(self, output: Output) -> Sequence[Issue]:
+    async def validate_write(self, prepared_version: PreparedVersion) -> Sequence[Issue]:
         """Why the host wouldn't put output, as issues (bond.models: invalid_content, invalid_name, name_taken,
         stale_base, or its own message under one of those codes); empty if it would."""
         ...
 
 
 @runtime_checkable
-class AddsSources(Protocol):
-    """A corpus people add sources to through Bond's tools (bond add, the app view). Optional: most hosts get their
+class SourceWriter(Protocol):
+    """A backend people add sources to through Bond's tools (bond add, the app view). Optional: most hosts get their
     sources some other way, and an agent never adds one."""
 
-    async def add(self, name: str, data: bytes, format: Format, *, replace: bool = False) -> VersionId:
+    async def add_source(self, name: str, data: bytes, format: Format, *, replace: bool = False) -> VersionId:
         """Keep data as a source named name, and return its ref. Raises BondError if name is taken, unless replace."""
         ...
 
 
 class Reads:
-    """What Bond's engine reads: a host's Corpus, and everything Bond works out from it.
+    """What Bond's engine reads: a host's WorkspaceBackend, and everything Bond works out from it.
 
     Bond's own; hosts don't implement it. A version's record is its manifest, or for a source, follows from its
     bytes and format. Inside view(), each thing is read from the host once (per task), and prefetch reads many in one
     batch; outside one, every lookup asks the host."""
 
-    def __init__(self, corpus: Corpus):
-        self.corpus = corpus
+    def __init__(self, backend: WorkspaceBackend):
+        self.backend = backend
 
     @contextmanager
     def view(self) -> Generator[None]:
@@ -130,18 +130,18 @@ class Reads:
 
     # --- the catalog ---
 
-    async def listing(self) -> list[Listing]:
+    async def list_documents(self) -> list[DocumentEntry]:
         memo = self._memo()
         if memo.catalog is None:
-            memo.catalog = list(await self.corpus.catalog())
+            memo.catalog = list(await self.backend.list_documents())
         return memo.catalog
 
-    async def find(self, name: str) -> Listing | None:
-        return next((d for d in await self.listing() if d.name == name), None)
+    async def find_document(self, name: str) -> DocumentEntry | None:
+        return next((d for d in await self.list_documents() if d.name == name), None)
 
-    async def names(self, version: VersionId) -> list[str]:
+    async def list_document_names(self, version: VersionId) -> list[str]:
         """The names the host lists a version under."""
-        return [d.name for d in await self.listing() if d.ref == version]
+        return [d.name for d in await self.list_documents() if d.version_id == version]
 
     # --- versions ---
 
@@ -153,35 +153,35 @@ class Reads:
     async def _prefetch(self, memo: _Memo, versions: Sequence[VersionId], blobs: bool) -> None:
         wanted = list(dict.fromkeys(versions))
         if missing := [v for v in wanted if v not in memo.manifests]:
-            found = await self.corpus.records(missing)
+            found = await self.backend.read_manifests(missing)
             for v in missing:
                 memo.manifests[v] = found.get(v)
         await self._blobs(memo, [v for v in wanted if blobs or memo.manifests[v] is None])
 
     async def _blobs(self, memo: _Memo, versions: Sequence[VersionId]) -> None:
         if missing := [v for v in dict.fromkeys(versions) if v not in memo.blobs]:
-            found = await self.corpus.read(missing)
+            found = await self.backend.read_contents(missing)
             for v in missing:
                 memo.blobs[v] = found.get(v)
 
-    async def _record(self, memo: _Memo, version: VersionId) -> Record | None:
+    async def _record(self, memo: _Memo, version: VersionId) -> VersionRecord | None:
         if version in memo.parsed:
             return memo.parsed[version]
         await self._prefetch(memo, [version], False)
         data = memo.manifests[version]
         if data is not None:
-            record: Record | None = from_manifest(data, version)
+            record: VersionRecord | None = from_manifest(data, version)
         else:
             blob = memo.blobs.get(version)
             record = None if blob is None else source_record(version, hash_bytes(blob.data), blob.format)
         memo.parsed[version] = record
         return record
 
-    async def record(self, version: VersionId) -> Record | None:
+    async def record(self, version: VersionId) -> VersionRecord | None:
         """A version's record; None if the host has neither its manifest nor (for a source) its bytes."""
         return await self._record(self._memo(), version)
 
-    async def blob(self, version: VersionId) -> bytes | None:
+    async def read_bytes(self, version: VersionId) -> bytes | None:
         """A version's bytes, as the host gives them now; None if it no longer has them."""
         memo = self._memo()
         await self._blobs(memo, [version])
@@ -191,11 +191,11 @@ class Reads:
     # --- across the workspace: everything listed ---
 
     async def versions(self) -> list[Version]:
-        return [r.version for r in await self._records(self._memo())]
+        return [r.version_info for r in await self._records(self._memo())]
 
-    async def _records(self, memo: _Memo) -> list[Record]:
+    async def _records(self, memo: _Memo) -> list[VersionRecord]:
         if memo.records is None:
-            listed = list(dict.fromkeys(d.ref for d in await self.listing()))
+            listed = list(dict.fromkeys(d.version_id for d in await self.list_documents()))
             await self._prefetch(memo, listed, False)
             memo.records = [r for v in listed if (r := await self._record(memo, v)) is not None]
         return memo.records
@@ -203,27 +203,27 @@ class Reads:
     async def supported_by(self, version: VersionId) -> list[StoredCitation]:
         """Citations, from any version listed here, with at least one support in version."""
         return [c for r in await self._records(self._memo()) for c in r.citations
-                if any(s.version == version for s in c.supports)]
+                if any(s.version_id == version for s in c.evidence_refs)]
 
     async def outside(self) -> list[VersionId]:
         """Versions supports here point at that aren't listed here."""
         records = await self._records(self._memo())
-        here = {r.version.id for r in records}
+        here = {r.version_info.id for r in records}
         found: dict[VersionId, None] = {}
         for r in records:
             for c in r.citations:
-                for s in c.supports:
-                    if s.version not in here:
-                        found.setdefault(s.version)
+                for s in c.evidence_refs:
+                    if s.version_id not in here:
+                        found.setdefault(s.version_id)
         return list(found)
 
     async def counts(self) -> dict[VersionId, CitationCounts]:
         """Per version with citations, for the viewer."""
         return {
-            r.version.id: CitationCounts(
+            r.version_info.id: CitationCounts(
                 len(r.citations),
-                sum(1 for c in r.citations if any(s.version == r.version.id for s in c.supports)),
-                any(c.kind is CitationKind.SOURCE and c.claim.to_dict() == _WHOLE_VERSION for c in r.citations),
+                sum(1 for c in r.citations if any(s.version_id == r.version_info.id for s in c.evidence_refs)),
+                any(c.kind is CitationKind.SOURCE and c.subject.to_dict() == _WHOLE_VERSION for c in r.citations),
             )
             for r in await self._records(self._memo()) if r.citations
         }
@@ -233,9 +233,9 @@ class Reads:
         found: dict[tuple[VersionId, VersionId, CitationKind], set[str]] = {}
         for r in await self._records(self._memo()):
             for c in r.citations:
-                for s in c.supports:
-                    if s.version != r.version.id:
-                        found.setdefault((r.version.id, s.version, c.kind), set()).add(c.id)
+                for s in c.evidence_refs:
+                    if s.version_id != r.version_info.id:
+                        found.setdefault((r.version_info.id, s.version_id, c.kind), set()).add(c.id)
         return [CitationEdge(a, b, kind, len(ids)) for (a, b, kind), ids in found.items()]
 
 
@@ -249,8 +249,8 @@ _VIEWS: ContextVar[dict[Reads, _Memo] | None] = ContextVar("bond_views", default
 class _Memo:
     """What one view has read from the host, and the records it parsed: None for what the host doesn't have."""
 
-    catalog: list[Listing] | None = None
+    catalog: list[DocumentEntry] | None = None
     manifests: dict[VersionId, bytes | None] = field(default_factory=dict)
-    blobs: dict[VersionId, Blob | None] = field(default_factory=dict)
-    parsed: dict[VersionId, Record | None] = field(default_factory=dict)
-    records: list[Record] | None = None  # every version listed here, for reverse lookups
+    blobs: dict[VersionId, VersionContent | None] = field(default_factory=dict)
+    parsed: dict[VersionId, VersionRecord | None] = field(default_factory=dict)
+    records: list[VersionRecord] | None = None  # every version listed here, for reverse lookups

@@ -1,19 +1,19 @@
 """The bond command.
 
-Workspaces live in a Bond home (bond.local): `bond new` makes one, `bond add` adds files to it as sources,
+WorkspaceProvider live in a Bond home (bond.local): `bond create-workspace` makes one, `bond add-sources` adds files to it as sources,
 `bond transcribe` writes the text of a source with none of its own (a PDF) as a document citing where it was read,
-`bond link` lets one's documents cite another's, and `bond grant` lets an agent's server
+`bond link-workspace` lets one's documents cite another's, and `bond grant` lets an agent's server
 configuration work in one. Those are a person's decisions; an agent gets none of these commands, only the
 authoring tools `bond mcp` serves.
 
-    bond new smith --folder ~/Cases/Smith                # a folder of files, as a workspace
-    bond new jones                                       # a new folder in the Bond home
-    bond add smith fax.md notes.md                       # files, as sources, named after the files
-    bond add smith fax-v2.md --as fax.md --update        # replace a document's file
+    bond create-workspace smith --folder ~/Cases/Smith                # a folder of files, as a workspace
+    bond create-workspace jones                                       # a new folder in the Bond home
+    bond add-sources smith fax.md notes.md                       # files, as sources, named after the files
+    bond add-sources smith fax-v2.md --as fax.md --replace-existing        # replace a document's file
     bond transcribe smith report.pdf                     # its text, by a producer Bond runs: report.pdf.pypdf
-    bond transcribe smith fax.pdf --with reducto --output fax.reducto.json   # a parse Reducto returned
-    bond link smith --to criteria                        # smith's documents may cite criteria's
-    bond grant smith --to desktop                        # bond mcp --grants desktop may work in smith
+    bond transcribe smith fax.pdf --producer reducto --producer-output-file fax.reducto.json   # a parse Reducto returned
+    bond link-workspace smith --read-from criteria                        # smith's documents may cite criteria's
+    bond grant smith --configuration desktop                        # bond mcp --configuration desktop may work in smith
     bond workspaces                                      # what the home holds, its links and grants
 
 `bond view` serves workspaces to the viewer in a browser, read-only, on localhost. `bond mcp` serves them to an
@@ -22,13 +22,13 @@ agent over MCP (stdio): the authoring tools, for the workspaces named and the on
     bond view                                                               # every workspace in the home
     bond view --workspace smith --workspace jones                           # some of them
     bond mcp --workspace smith --workspace jones                            # an agent's workspaces
-    bond mcp --workspace smith --link policies                              # and a workspace it may cite too
-    bond mcp --grants desktop                                               # what a person granted desktop
+    bond mcp --workspace smith --read-from policies                              # and a workspace it may cite too
+    bond mcp --configuration desktop                                               # what a person granted desktop
 
-Workspaces are folders, named in the Bond home (BOND_HOME, or --home). Serving never creates one; `bond new` does,
+WorkspaceProvider are folders, named in the Bond home (BOND_HOME, or --home). Serving never creates one; `bond create-workspace` does,
 a person's decision.
 
-The command serves the home's workspaces. A deployment on its own system of record gives Bond a corpus
+The command serves the home's workspaces. A deployment on its own system of record gives Bond a backend
 (docs/hosts.md) and serves its workspaces with bond.mcp.server.create_server or bond.http.server.create_app.
 """
 
@@ -50,25 +50,26 @@ from . import details
 from .api import Bond
 from .formats import spec
 from .http.viewer import GRAPH_LIMIT
-from .local import Home
+from .local import LocalWorkspaceRegistry
 from .models import BondError, Format, VersionId
-from .sources import NewSource, add_sources, readable
-from .workspaces import Fixed, Workspaces
+from .sources import SourceFile, add_sources, readable
+from .workspaces import FixedWorkspaces, WorkspaceProvider
 
 if TYPE_CHECKING:
-    from .mcp.server import Served
+    from .mcp.server import AuthoringService
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse(argv)
-    commands = {"view": run_view, "mcp": run_mcp, "new": run_new, "add": run_add,
-                "transcribe": run_transcribe, "link": run_link, "grant": run_grant, "workspaces": run_workspaces}
+    commands = {"view": run_view, "mcp": run_mcp, "create-workspace": run_new, "add-sources": run_add,
+                "transcribe": run_transcribe, "link-workspace": run_link, "unlink-workspace": run_link,
+                "grant": run_grant, "revoke": run_grant, "workspaces": run_workspaces}
     return commands[args.command](args)
 
 
 def parse(argv: Sequence[str] | None = None) -> argparse.Namespace:
     """The command line's arguments; exits with a usage message if they don't go together."""
-    parser = argparse.ArgumentParser(prog="bond", description="Bond, the filesystem that remembers why.")
+    parser = argparse.ArgumentParser(prog="bond", description="Write documents with traceable citations.")
     commands = parser.add_subparsers(dest="command", required=True)
     view = commands.add_parser("view", help="browse workspaces in the viewer", description=__doc__,
                                formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -82,53 +83,55 @@ def parse(argv: Sequence[str] | None = None) -> argparse.Namespace:
     mcp = commands.add_parser("mcp", help="serve workspaces' authoring tools to an agent over MCP (stdio)",
                               description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     _workspace_arguments(mcp, required=True).add_argument(
-        "--grants", metavar="NAME", help="serve the workspaces a person granted this configuration (in the view, or "
+        "--configuration", dest="grants", metavar="NAME", help="serve the workspaces a person granted this configuration (in the view, or "
                                          "with bond grant), from the Bond home")
-    mcp.add_argument("--link", action="append", default=[], metavar="WORKSPACE",
+    mcp.add_argument("--read-from", dest="link", action="append", default=[], metavar="WORKSPACE",
                      help="a workspace the served ones link to, so their documents may cite its own, besides "
                           "their links in the home, by name (repeatable)")
-    new = commands.add_parser("new", help="create a workspace in the Bond home")
+    new = commands.add_parser("create-workspace", help="create a workspace in the Bond home")
     new.add_argument("workspace", help="its name")
     new.add_argument("--folder", type=Path, help="the folder it is: its files are its documents (default: a new "
                                                   "folder in the Bond home)")
     _home_argument(new)
-    add = commands.add_parser("add", help="add files to a workspace as sources")
+    add = commands.add_parser("add-sources", help="add files to a workspace as sources")
     add.add_argument("workspace", help="a workspace in the Bond home, by name")
     add.add_argument("files", nargs="+", type=Path, metavar="FILE")
     add.add_argument("--as", dest="name", help="the document's name (default: the file's name); one file only")
-    add.add_argument("--update", action="store_true",
+    add.add_argument("--replace-existing", dest="update", action="store_true",
                      help="add a file whose name is taken in place of what it holds")
     _home_argument(add)
     transcribe = commands.add_parser("transcribe", help="write the text of a source with none of its own (a PDF), "
                                                         "so it can be cited")
     transcribe.add_argument("workspace", help="a workspace in the Bond home, by name")
     transcribe.add_argument("document", help="the source's document")
-    transcribe.add_argument("--with", dest="producer", metavar="PRODUCER",
+    transcribe.add_argument("--producer", dest="producer", metavar="PRODUCER",
                             help="pypdf (default: Bond reads the PDF's own text layer) or reducto (write a parse "
-                                 "you ran, with --output)")
-    transcribe.add_argument("--output", type=Path, metavar="FILE",
-                            help="write this file as the producer's output instead of running it")
-    transcribe.add_argument("--of", dest="source", metavar="VERSION",
-                            help="with --output: the version of the document the producer read (default: the "
+                                 "you ran, with --producer-output-file)")
+    transcribe.add_argument("--producer-output-file", dest="output", type=Path, metavar="FILE",
+                            help="read an existing producer output from this file instead of running extraction")
+    transcribe.add_argument("--source-version-id", dest="source", metavar="VERSION",
+                            help="with --producer-output-file: the version of the document the producer read (default: the "
                                  "one it holds now)")
     _home_argument(transcribe)
-    link = commands.add_parser("link", help="let one workspace's documents cite another's")
-    link.add_argument("workspace", help="the workspace whose documents may cite")
-    link.add_argument("--to", dest="source", required=True, help="the workspace they may cite (a policy library, say)")
-    link.add_argument("--remove", action="store_true",
-                      help="remove the link instead; what already cites it stays, and can't be traced there until "
-                           "it is linked again")
-    _home_argument(link)
-    grant = commands.add_parser("grant", help="let an MCP server configuration's agent work in a workspace")
-    grant.add_argument("workspace", help="a workspace in the Bond home")
-    grant.add_argument("--to", dest="config", required=True, help="the configuration, as given to bond mcp --grants")
-    grant.add_argument("--remove", action="store_true", help="revoke the grant instead; what it wrote stays")
-    _home_argument(grant)
-    listing = commands.add_parser("workspaces", help="list the workspaces in the Bond home, their links and grants")
-    _home_argument(listing)
+    for command, remove in (("link-workspace", False), ("unlink-workspace", True)):
+        link = commands.add_parser(command, help="configure which workspace's documents may be read and cited")
+        link.add_argument("workspace", help="the workspace whose documents may cite")
+        link.add_argument("--read-from", dest="source", required=True,
+                          help="the workspace they may cite (a policy library, say)")
+        link.set_defaults(remove=remove)
+        _home_argument(link)
+    for command, remove in (("grant", False), ("revoke", True)):
+        grant = commands.add_parser(command, help="configure an MCP server configuration's workspace access")
+        grant.add_argument("workspace", help="a workspace in the Bond home")
+        grant.add_argument("--configuration", dest="config", required=True,
+                           help="the configuration, as given to bond mcp --configuration")
+        grant.set_defaults(remove=remove)
+        _home_argument(grant)
+    list_documents = commands.add_parser("workspaces", help="list the workspaces in the Bond home, their links and grants")
+    _home_argument(list_documents)
     args = parser.parse_args(argv)
     if args.command == "mcp" and args.grants and args.link:
-        parser.error("--link goes with --workspace; in grant mode, workspaces cite what they link to in the home")
+        parser.error("--read-from goes with --workspace; in grant mode, workspaces cite what they link to in the home")
     return args
 
 
@@ -144,27 +147,27 @@ def _home_argument(command: argparse.ArgumentParser) -> None:
     command.add_argument("--home", type=Path, help="the Bond home (default: BOND_HOME, or the platform's app data)")
 
 
-def home_of(args: argparse.Namespace) -> Home:
-    return Home(args.home) if args.home else Home.default()
+def home_of(args: argparse.Namespace) -> LocalWorkspaceRegistry:
+    return LocalWorkspaceRegistry(args.home) if args.home else LocalWorkspaceRegistry.default()
 
 
 # --- a person's decisions ----------------------------------------------------------
 
 
 def run_new(args: argparse.Namespace) -> int:
-    """bond new: a workspace in the home, named as given."""
+    """bond create-workspace: a workspace in the home, named as given."""
     try:
         home = home_of(args)
         folder = home.create(args.workspace, args.folder)
         print(f"created workspace {args.workspace!r}: the folder {folder}")
         return 0
     except BondError as e:
-        print(f"bond new: {e}", file=sys.stderr)
+        print(f"bond create-workspace: {e}", file=sys.stderr)
         return 1
 
 
 def run_add(args: argparse.Namespace) -> int:
-    """bond add: files into a workspace's folder as sources (bond.sources), each copied from where it is. Every
+    """bond add-sources: files into a workspace's folder as sources (bond.sources), each copied from where it is. Every
     file is checked before any is added."""
     try:
         if args.name and len(args.files) > 1:
@@ -173,13 +176,13 @@ def run_add(args: argparse.Namespace) -> int:
             if not f.is_file():
                 raise BondError(f"not a file: {f}")
             readable(f.name)  # before reading any bytes
-        files = [NewSource(args.name or f.name, f.read_bytes()) for f in args.files]
-        bond = home_of(args).open(args.workspace)
+        files = [SourceFile(args.name or f.name, f.read_bytes()) for f in args.files]
+        bond = home_of(args).open_workspace(args.workspace)
         workspace = bond.workspace.name
         try:
             result = asyncio.run(add_sources(bond, files, update=args.update))
         except BondError as e:
-            hint = "; use --as for another name, or --update" if "already has a document" in str(e) else ""
+            hint = "; use --as for another name, or --replace-existing" if "already has a document" in str(e) else ""
             raise BondError(f"{e}{hint}") from None
         for f, done in zip(args.files, result.added, strict=True):
             print(f"added {f} to {workspace!r} as {done.name!r}" if done.added else
@@ -187,11 +190,11 @@ def run_add(args: argparse.Namespace) -> int:
         if result.note:
             print(result.note)
         for f in files:
-            if not spec(readable(f.name)).has_text:
+            if not spec(readable(f.name)).supports_text_queries:
                 print(f"  transcribe it with: bond transcribe {args.workspace} {f.name!r}")
         return 0
     except BondError as e:
-        print(f"bond add: {e}", file=sys.stderr)
+        print(f"bond add-sources: {e}", file=sys.stderr)
         return 1
 
 
@@ -203,14 +206,14 @@ def run_transcribe(args: argparse.Namespace) -> int:
         if args.producer not in (None, text_layer.PRODUCER, reducto.NAME):
             raise BondError(f"Bond knows producers {text_layer.PRODUCER} and {reducto.NAME}, not {args.producer!r}")
         if args.output is not None and args.producer is None:
-            raise BondError("--output is a producer's output: name the producer with --with")
+            raise BondError("--producer-output-file is a producer's output: name the producer with --producer")
         if args.output is None and args.producer == reducto.NAME:
-            raise BondError("Bond doesn't run Reducto: run it, and write its parse with --with reducto --output FILE")
+            raise BondError("Bond doesn't run Reducto: run it, and write its parse with --producer reducto --producer-output-file FILE")
         if args.source is not None and args.output is None:
-            raise BondError("--of names the version a written output was read from: give the output with --output")
+            raise BondError("--source-version-id names the version a written output was read from: give the output with --producer-output-file")
         if args.output is not None and not args.output.is_file():
             raise BondError(f"not a file: {args.output}")
-        return asyncio.run(_transcribe(args, home_of(args).open(args.workspace)))
+        return asyncio.run(_transcribe(args, home_of(args).open_workspace(args.workspace)))
     except BondError as e:
         print(f"bond transcribe: {e}", file=sys.stderr)
         return 1
@@ -221,35 +224,35 @@ async def _transcribe(args: argparse.Namespace, bond: Bond) -> int:
 
     if args.source is not None:
         version = VersionId(args.source)
-    elif (listed := await bond.find(args.document)) is not None:
-        version = listed.ref
+    elif (listed := await bond.find_document(args.document)) is not None:
+        version = listed.version_id
     else:
         raise BondError(f"nothing in {bond.workspace.name!r} is named {args.document!r}")
-    source = await bond.blob(version)
-    fmt = (await details.version(bond, version)).format
-    if spec(fmt).has_text:
+    source = await bond.read_bytes(version)
+    fmt = (await details.get_version(bond, version)).format
+    if spec(fmt).supports_text_queries:
         raise BondError(f"{args.document!r} is {fmt.value}, which has text of its own: it is read, searched and "
                         "cited as it is, never transcribed")
     if args.output is not None and args.producer == reducto.NAME:
         producer, output = reducto.NAME, args.output.read_bytes()
-        cited = reducto.citations(output, version)
+        cited = reducto.build_citations(output, version)
     elif args.output is not None:
         producer, output = text_layer.PRODUCER, args.output.read_bytes()
-        cited = text_layer.citations(output, version)
+        cited = text_layer.build_citations(output, version)
     else:
         producer = text_layer.PRODUCER
-        output, cited = text_layer.transcribe(source, version)
+        output, cited = text_layer.extract_text_with_citations(source, version)
     name = f"{args.document}.{producer}"
-    existing = await bond.find(name)  # bond transcribe is the only writer of its output documents
-    written = await bond.write(output, cited, format=Format.JSON, name=name,
-                               replaces=existing.ref if existing else None)
-    print(f"{name!r} already is this transcription; nothing written" if existing and existing.ref == written
+    existing = await bond.find_document(name)  # bond transcribe is the only writer of its output documents
+    written = await bond.write_version(output, cited, format=Format.JSON, document_name=name,
+                               base_version_id=existing.version_id if existing else None)
+    print(f"{name!r} already is this transcription; nothing written" if existing and existing.version_id == written
           else f"transcribed {args.document!r} as {name!r}")
     return 0
 
 
 def run_link(args: argparse.Namespace) -> int:
-    """bond link: let one workspace's documents in the home cite another's, or stop that."""
+    """bond link-workspace: let one workspace's documents in the home cite another's, or stop that."""
     try:
         home = home_of(args)
         if args.remove:
@@ -261,7 +264,7 @@ def run_link(args: argparse.Namespace) -> int:
             print(f"documents in {args.workspace!r} can cite {args.source!r}" + ("" if changed else " (already linked)"))
         return 0
     except BondError as e:
-        print(f"bond link: {e}", file=sys.stderr)
+        print(f"bond link-workspace: {e}", file=sys.stderr)
         return 1
 
 
@@ -286,11 +289,11 @@ def run_workspaces(args: argparse.Namespace) -> int:
     """bond workspaces: the workspaces in the home, what each links to, and who may work in it."""
     try:
         home = home_of(args)
-        names = home.names()
+        names = home.list_workspace_names()
         if not names:
-            print(f"no workspaces in {home.root}; create one with: bond new NAME")
+            print(f"no workspaces in {home.root}; create one with: bond create-workspace NAME")
         for name in names:
-            notes = [f"links to: {', '.join(links)}" for links in [home.links(name)] if links]
+            notes = [f"links to: {', '.join(readable_workspaces)}" for readable_workspaces in [home.list_linked_workspace_names(name)] if readable_workspaces]
             notes += [f"granted to: {', '.join(grantees)}" for grantees in [home.grantees(name)] if grantees]
             print(name + (f"  ({'; '.join(notes)})" if notes else ""))
         return 0
@@ -310,13 +313,13 @@ def run_view(args: argparse.Namespace) -> int:
         return 1
 
 
-def view_workspaces(args: argparse.Namespace) -> Fixed:
+def view_workspaces(args: argparse.Namespace) -> FixedWorkspaces:
     """The workspaces bond view offers, by name: each --workspace given, or with none every workspace in the home,
     each with its links in the home. Nothing is created."""
     home = home_of(args)
-    values = args.workspace or home.names()
+    values = args.workspace or home.list_workspace_names()
     if not values:
-        raise BondError(f"no workspaces in {home.root}; create one with bond new NAME")
+        raise BondError(f"no workspaces in {home.root}; create one with bond create-workspace NAME")
     open_linked = home_opener(home)
     offered: dict[str, Bond] = {}
     for bond in [open_linked(value) for value in values]:
@@ -324,10 +327,10 @@ def view_workspaces(args: argparse.Namespace) -> Fixed:
             raise BondError(f"two workspaces given are named {bond.workspace.name!r}; the viewer names "
                             "workspaces by name")
         offered[bond.workspace.name] = bond
-    return Fixed(offered)
+    return FixedWorkspaces(offered)
 
 
-def serve(offered: Workspaces, args: argparse.Namespace) -> int:
+def serve(offered: WorkspaceProvider, args: argparse.Namespace) -> int:
     uvicorn = _require("uvicorn", "bond[view]")
     from .http.server import create_app
 
@@ -361,18 +364,18 @@ def run_mcp(args: argparse.Namespace) -> int:
         return 1
 
 
-def mcp_served(args: argparse.Namespace) -> Served:
+def mcp_served(args: argparse.Namespace) -> AuthoringService:
     """What bond mcp serves: its workspaces, bound to the agent's policy."""
-    from .mcp.server import Served
+    from .mcp.server import AuthoringService
 
-    return Served(mcp_workspaces(args))
+    return AuthoringService(mcp_workspaces(args))
 
 
-def mcp_workspaces(args: argparse.Namespace) -> Workspaces:
+def mcp_workspaces(args: argparse.Namespace) -> WorkspaceProvider:
     """The workspaces bond mcp serves, by name: each workspace the arguments name, linked to the workspaces it links
-    to in the home and to every --link, or in grant mode what was granted.
+    to in the home and to every --read-from, or in grant mode what was granted.
 
-    A workspace must already be in the home, since making one is a person's decision (bond new). Each is opened
+    A workspace must already be in the home, since making one is a person's decision (bond create-workspace). Each is opened
     once, however often it's named.
     """
     if args.grants:
@@ -388,10 +391,10 @@ def mcp_workspaces(args: argparse.Namespace) -> Workspaces:
         if name in served:
             raise BondError(f"two workspaces given are named {name!r}; an agent names workspaces by name")
         served[name] = bond
-    return Fixed(served)
+    return FixedWorkspaces(served)
 
 
-def home_opener(home: Home) -> Callable[..., Bond]:
+def home_opener(home: LocalWorkspaceRegistry) -> Callable[..., Bond]:
     """A function that opens a workspace in the home by name once, however often it is asked for. Each is linked to
     what it links to in the home, read at each call and opened when first needed; the first opening also links it
     to the workspaces given as also."""
@@ -399,9 +402,9 @@ def home_opener(home: Home) -> Callable[..., Bond]:
 
     def open_once(name: str, also: Sequence[Bond] = ()) -> Bond:
         if name not in opened:
-            def links(name: str = name, also: tuple[Bond, ...] = tuple(also)) -> list[Bond]:
-                return [*(open_once(n) for n in home.links(name) if home.exists(n)), *also]
-            opened[name] = home.open(name, links=links)
+            def list_linked_workspaces(name: str = name, also: tuple[Bond, ...] = tuple(also)) -> list[Bond]:
+                return [*(open_once(n) for n in home.list_linked_workspace_names(name) if home.exists(n)), *also]
+            opened[name] = home.open_workspace(name, readable_workspaces=list_linked_workspaces)
         return opened[name]
 
     return open_once

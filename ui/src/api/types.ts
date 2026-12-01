@@ -32,16 +32,16 @@ export type VersionSummary = {
   workspace: string;
   /** sha256 of the version's bytes; versions with the same bytes share it. */
   content_hash: string;
-  /** The version's home: the first name its host lists it under. */
+  /** Display label: the first catalog name, or an ID prefix if unlisted. */
   name: string;
-  /** The home document's title for people, if it has one. */
+  /** The first catalog entry's title for people, if it has one. */
   title: string | null;
   /** Every name its host lists the version under. */
   documents: string[];
   format: Format;
 };
 
-export type Support = {
+export type EvidenceDetail = {
   version: string;
   name: string;
   /** null for an unreachable version: nothing of it can be read here. */
@@ -58,7 +58,7 @@ export type Citation = {
   kind: Kind;
   claim: Locator;
   claim_text: string | null;
-  supports: Support[];
+  supports: EvidenceDetail[];
 };
 
 export type GraphNode = Omit<VersionSummary, "workspace" | "format" | "content_hash"> & {
@@ -114,7 +114,7 @@ export type VersionDetail = VersionSummary & {
   content: string | null;
 };
 
-/** A claim unit and the kinds of the citations covering it (empty if uncited). */
+/** A claim unit and the kinds of the citations covering it (empty if uncovered). */
 export type AnnotationUnit = { locator: Locator; kinds: Kind[]; text: string | null };
 /** Claim units, and gaps: the exact text in them that no citation covers. */
 export type Annotations = { units: AnnotationUnit[]; gaps: Locator[] };

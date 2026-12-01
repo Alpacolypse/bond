@@ -13,7 +13,7 @@ import json
 from collections.abc import Sequence
 
 from .jsonvalue import JsonObject, JsonValue
-from .models import SELF, Citation, Ref, Support
+from .models import SELF, Citation, ContentRef, EvidenceRef
 
 # Prefixed to the hashed forms of a citation and of a ref, so neither hash can be mistaken for another.
 _CITATION_TAG = "bond.citation.v4\n"
@@ -31,8 +31,8 @@ def citation_id(c: Citation) -> str:
     is hashed with version "self"; one in another version by that version's ref. Who wrote a citation isn't part
     of it: that is the host's record.
     """
-    hashed: JsonObject = {"kind": c.kind.value, "claim": c.claim.to_dict(),
-                          "supports": [[version, locator] for version, locator in supports(c)]}
+    hashed: JsonObject = {"kind": c.kind.value, "claim": c.subject.to_dict(),
+                          "supports": [[version, locator] for version, locator in evidence_refs(c)]}
     return hashlib.sha256((_CITATION_TAG + dumps(hashed)).encode()).hexdigest()
 
 
@@ -46,14 +46,14 @@ def canonical(citations: Sequence[Citation]) -> list[tuple[str, Citation]]:
     return sorted({citation_id(c): c for c in citations}.items())
 
 
-def supports(c: Citation) -> list[tuple[str, JsonObject]]:
+def evidence_refs(c: Citation) -> list[tuple[str, JsonObject]]:
     """A citation's supports in their canonical order, as hashed and stored: (version or "self", locator dict)."""
-    return sorted(((_support_version(s), s.locator.to_dict()) for s in c.supports), key=lambda s: dumps(list(s)))
+    return sorted(((_support_version(s), s.locator.to_dict()) for s in c.evidence_refs), key=lambda s: dumps(list(s)))
 
 
-def _support_version(s: Support) -> str:
+def _support_version(s: EvidenceRef) -> str:
     """A support's version as hashed: inside the version being written, "self"."""
-    return s.version if isinstance(s, Ref) else SELF
+    return s.version_id if isinstance(s, ContentRef) else SELF
 
 
 def dumps(v: JsonValue) -> str:

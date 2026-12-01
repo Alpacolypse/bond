@@ -1,10 +1,10 @@
 """The Bond home: one person's local workspaces, and their decisions about them.
 
-Each workspace is a folder (bond.folder): one the person already keeps their files in (`bond new smith --folder
+Each workspace is a folder (bond.folder): one the person already keeps their files in (`bond create-workspace smith --folder
 ~/Cases/Smith`), or a new one in the home (`<home>/workspaces/<name>`). The home sits in the platform's
 application-data directory; BOND_HOME moves it.
 
-The home keeps the person's decisions as rows in its home.db, made only by a person (`bond new`, `bond link`,
+The home keeps the person's decisions as rows in its home.db, made only by a person (`bond create-workspace`, `bond link-workspace`,
 `bond grant`, or a click in the app view) and never by an agent:
 
 - a workspace is a name for a folder, so agents and the viewer name workspaces, never paths.
@@ -12,7 +12,7 @@ The home keeps the person's decisions as rows in its home.db, made only by a per
 - a link lets one workspace's documents cite another's (a case citing a policy library): an agent working in the
   first can read, search and cite the second, and what the second links to, but never write there. Links never
   loop, so a shared workspace can't come to rest on the cases that cite it.
-- a grant lets the agent of a server configuration (`bond mcp --grants NAME`) work in a workspace. It belongs to
+- a grant lets the agent of a server configuration (`bond mcp --configuration NAME`) work in a workspace. It belongs to
   the configuration, not to a process or a chat: the host may restart the server or share one process between
   chats, and the server can tell neither apart. So a grant covers every chat that configuration serves until
   it's revoked.
@@ -30,8 +30,8 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
-from ..api import Bond, Links
-from ..folder import Folder
+from ..api import Bond, ReadableWorkspaces
+from ..folder import FolderBackend
 from ..models import BondError
 
 ENV = "BOND_HOME"
@@ -74,19 +74,19 @@ def check_config(name: str) -> str:
     return name
 
 
-class Home:
+class LocalWorkspaceRegistry:
     """A Bond home at root: its workspaces, by name, and the links and grants a person made between them."""
 
     def __init__(self, root: str | os.PathLike[str]):
         self.root = Path(root)
 
     @classmethod
-    def default(cls) -> Home:
+    def default(cls) -> LocalWorkspaceRegistry:
         return cls(default_home())
 
     # --- workspaces ------------------------------------------------------------
 
-    def names(self) -> list[str]:
+    def list_workspace_names(self) -> list[str]:
         """The workspaces in the home, by name, sorted."""
         return sorted(self._column("SELECT name FROM workspaces"))
 
@@ -102,7 +102,7 @@ class Home:
         """The folder a workspace is; raises BondError, saying how to create it, unless there is one called name."""
         folder = self.folder(name)
         if folder is None:
-            raise BondError(f"no workspace named {name!r} in {self.root}; create it with: bond new {name}")
+            raise BondError(f"no workspace named {name!r} in {self.root}; create it with: bond create-workspace {name}")
         return folder
 
     def create(self, name: str, folder: str | os.PathLike[str] | None = None) -> Path:
@@ -121,16 +121,16 @@ class Home:
             raise BondError(f"there's already a workspace named {name!r} in {self.root}")
         return path
 
-    def open(self, name: str, links: Links = ()) -> Bond:
+    def open_workspace(self, name: str, readable_workspaces: ReadableWorkspaces = ()) -> Bond:
         """The workspace called name, linked to links (see Bond.set_links); raises BondError if there is none."""
         folder = self.require(name)
         if not folder.is_dir():
             raise BondError(f"workspace {name!r} is the folder {folder}, which is gone")
-        return Folder(folder, name).bond(links)
+        return FolderBackend(folder, name).open_workspace(readable_workspaces)
 
     # --- links -----------------------------------------------------------------
 
-    def links(self, name: str) -> list[str]:
+    def list_linked_workspace_names(self, name: str) -> list[str]:
         """The workspaces name links to (whose documents its own may cite), in the order they were linked."""
         return self._column("SELECT source FROM links WHERE workspace = ? ORDER BY at, rowid", check_name(name))
 
@@ -138,7 +138,7 @@ class Home:
         """Whether name links to other, directly or through workspaces it links to."""
         seen, level = {name}, [name]
         while level:
-            level = [n for w in level for n in self.links(w) if n not in seen]
+            level = [n for w in level for n in self.list_linked_workspace_names(w) if n not in seen]
             if other in level:
                 return True
             seen.update(level)

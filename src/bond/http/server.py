@@ -19,10 +19,10 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from .. import details
 from ..api import Bond
 from ..formats import spec
-from ..locators import LocatorError, VersionLocator
-from ..models import Ref, UnknownName, UnknownVersion, VersionId
+from ..locators import LocatorError, WholeVersionLocator
+from ..models import ContentRef, UnknownDocumentName, UnknownVersionId, VersionId
 from ..parsers import Malformed, load_json
-from ..workspaces import Workspaces
+from ..workspaces import WorkspaceProvider
 from . import viewer
 from .viewer import GRAPH_LIMIT
 
@@ -32,14 +32,14 @@ STATIC = Path(str(resources.files("bond") / "static" / "viewer"))
 
 def _workspace(request: Request, workspace: str | None = None) -> Bond:
     """The workspace a request names, by the name it is offered under; without one, the first offered."""
-    offered: Workspaces = request.app.state.workspaces
+    offered: WorkspaceProvider = request.app.state.workspaces
     if workspace is None:
-        names = offered.names()
+        names = offered.list_workspace_names()
         if not names:
             raise HTTPException(404, "no workspaces are offered")
         workspace = names[0]
     try:
-        return offered.open(workspace)
+        return offered.open_workspace(workspace)
     except KeyError:
         raise HTTPException(404, f"unknown workspace {workspace!r}") from None
 
@@ -48,7 +48,7 @@ SelectedBond = Annotated[Bond, Depends(_workspace)]
 
 
 def create_app(
-    workspaces: Workspaces, static_dir: str | os.PathLike[str] | None = STATIC, graph_limit: int = GRAPH_LIMIT,
+    workspaces: WorkspaceProvider, static_dir: str | os.PathLike[str] | None = STATIC, graph_limit: int = GRAPH_LIMIT,
 ) -> FastAPI:
     """The API over the workspaces a deployment offers, plus the built UI from static_dir.
 
@@ -64,9 +64,9 @@ def create_app(
     @app.get("/api/workspaces")
     def list_workspaces() -> list[viewer.WorkspaceView]:
         listed: list[viewer.WorkspaceView] = []
-        for name in workspaces.names():
+        for name in workspaces.list_workspace_names():
             try:
-                w = workspaces.open(name).workspace
+                w = workspaces.open_workspace(name).workspace
             except KeyError:  # no longer offered since names() was read
                 continue
             listed.append({"id": w.id, "name": name, "created_at": w.created_at})
@@ -76,9 +76,9 @@ def create_app(
         CORSMiddleware, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?", allow_methods=["GET"],
     )
 
-    @app.exception_handler(UnknownVersion)
-    @app.exception_handler(UnknownName)
-    async def unknown(_: Request, e: UnknownVersion | UnknownName) -> JSONResponse:
+    @app.exception_handler(UnknownVersionId)
+    @app.exception_handler(UnknownDocumentName)
+    async def unknown(_: Request, e: UnknownVersionId | UnknownDocumentName) -> JSONResponse:
         return JSONResponse({"detail": str(e)}, status_code=404)
 
     @app.exception_handler(ValueError)  # a malformed parameter, or a locator that is invalid: includes LocatorError
@@ -113,12 +113,12 @@ def create_app(
         return await viewer.neighborhood(bond, VersionId(version), depth, limit)
 
     @app.get("/api/documents")
-    async def documents(bond: SelectedBond, q: str = "", offset: int = 0, limit: int = 50) -> viewer.DocumentsPage:
+    async def list_documents(bond: SelectedBond, q: str = "", offset: int = 0, limit: int = 50) -> viewer.DocumentsPage:
         if offset < 0:
             raise HTTPException(400, "offset must be non-negative")
         if not 1 <= limit <= 500:
             raise HTTPException(400, "limit must be between 1 and 500")
-        return await viewer.documents(bond, q, offset, limit)
+        return await viewer.list_documents(bond, q, offset, limit)
 
     @app.get("/api/versions")
     async def versions(bond: SelectedBond) -> list[viewer.VersionSummary]:
@@ -127,52 +127,52 @@ def create_app(
 
     @app.get("/api/versions/{version}")
     async def version(bond: SelectedBond, version: str) -> viewer.VersionDetail:
-        return await viewer.Summaries(bond).detail(await details.version(bond, VersionId(version)))
+        return await viewer.Summaries(bond).detail(await details.get_version(bond, VersionId(version)))
 
     @app.get("/api/versions/{version}/blob")
-    async def blob(bond: SelectedBond, version: str) -> Response:
+    async def read_bytes(bond: SelectedBond, version: str) -> Response:
         v = VersionId(version)
-        return Response(await bond.blob(v), media_type=spec((await details.version(bond, v)).format).media_type)
+        return Response(await bond.read_bytes(v), media_type=spec((await details.get_version(bond, v)).format).media_type)
 
     @app.get("/api/versions/{version}/citations")
-    async def citations(bond: SelectedBond, version: str) -> list[viewer.CitationView]:
-        return await viewer.citations(bond, await bond.citations(VersionId(version)))
+    async def list_citations(bond: SelectedBond, version: str) -> list[viewer.CitationView]:
+        return await viewer.serialize_citations(bond, await bond.list_citations(VersionId(version)))
 
     @app.get("/api/versions/{version}/annotations")
     async def annotations(bond: SelectedBond, version: str) -> viewer.Annotations:
         return await viewer.claim_annotations(bond, VersionId(version))
 
     @app.get("/api/cited-by")
-    async def cited_by(bond: SelectedBond, version: str, locator: str | None = None) -> list[viewer.CitationView]:
-        return await viewer.citations(bond, await bond.cited_by(await _ref(bond, version, locator)))
+    async def find_citations_to(bond: SelectedBond, version: str, locator: str | None = None) -> list[viewer.CitationView]:
+        return await viewer.serialize_citations(bond, await bond.find_citations_to(await _ref(bond, version, locator)))
 
     @app.get("/api/trace")
-    async def trace(bond: SelectedBond, version: str, locator: str | None = None, max_depth: int | None = None) -> viewer.TraceView:
+    async def trace_provenance(bond: SelectedBond, version: str, locator: str | None = None, max_depth: int | None = None) -> viewer.TraceView:
         if max_depth is not None and max_depth < 0:
             raise HTTPException(400, "max_depth must be non-negative")
-        return await viewer.trace(bond, await _ref(bond, version, locator), max_depth)
+        return await viewer.trace_provenance(bond, await _ref(bond, version, locator), max_depth)
 
     @app.get("/api/search")
-    async def search(bond: SelectedBond, q: str, limit: int = 50, documents: str | None = None) -> list[viewer.SearchHitView]:
+    async def search_text(bond: SelectedBond, q: str, limit: int = 50, documents: str | None = None) -> list[viewer.SearchHitView]:
         if not q:
             raise HTTPException(400, "q must not be empty")
         if limit < 1:
             raise HTTPException(400, "limit must be at least 1")
         names = None if documents is None else _split(documents)
-        return await viewer.search_hits(bond, await bond.search(q, names=names, limit=limit))
+        return await viewer.search_hits(bond, await bond.search_text(q, document_names=names, max_results=limit))
 
     @app.get("/api/declarations")
-    async def declarations(bond: SelectedBond, version: str, locator: str | None = None) -> viewer.DeclarationsView:
-        return await viewer.declarations(bond, await _ref(bond, version, locator))
+    async def get_citation_coverage(bond: SelectedBond, version: str, locator: str | None = None) -> viewer.DeclarationsView:
+        return await viewer.get_citation_coverage(bond, await _ref(bond, version, locator))
 
     @app.get("/api/check-support")
-    async def check_support(bond: SelectedBond, version: str, locator: str | None = None, max_depth: int | None = None,
+    async def check_source_chains(bond: SelectedBond, version: str, locator: str | None = None, max_depth: int | None = None,
                       limit: int = 1000) -> viewer.SupportReportView:
-        return await viewer.check_support(bond, await _ref(bond, version, locator), max_depth=max_depth, limit=limit)
+        return await viewer.check_source_chains(bond, await _ref(bond, version, locator), max_depth=max_depth, limit=limit)
 
     @app.get("/api/text")
-    async def text(bond: SelectedBond, version: str, locator: str | None = None) -> viewer.TextView:
-        return {"text": await bond.text(await _ref(bond, version, locator))}
+    async def read_text(bond: SelectedBond, version: str, locator: str | None = None) -> viewer.TextView:
+        return {"text": await bond.read_text(await _ref(bond, version, locator))}
 
     @app.get("/api/{path:path}", include_in_schema=False)
     def no_route(path: str) -> None:
@@ -202,19 +202,19 @@ there to serve the UI on :5173 against this API.</p>
 <p>The API is up: <a href="/api/overview">/api/overview</a>.</p>"""
 
 
-async def _ref(bond: Bond, version: str, raw: str | None) -> Ref:
+async def _ref(bond: Bond, version: str, raw: str | None) -> ContentRef:
     """A ref from a version id and a locator in its URL-encoded JSON form, as the viewer shows locators (a JSON
     value by its pointer); the whole version if the locator is absent."""
     v = VersionId(version)
     if raw is None:
-        return Ref(v, VersionLocator())
+        return ContentRef(v, WholeVersionLocator())
     parsed = load_json(raw)
     if isinstance(parsed, Malformed):
         raise LocatorError(f"locator is not valid JSON: {parsed.reason}")
     if not isinstance(parsed, dict):
         raise LocatorError(f"locator must be a JSON object, got {raw!r}")
-    await details.version(bond, v)  # an unknown version is a 404, before its locator is read
-    return Ref(v, await viewer.located(bond, v, parsed))
+    await details.get_version(bond, v)  # an unknown version is a 404, before its locator is read
+    return ContentRef(v, await viewer.located(bond, v, parsed))
 
 
 def _split(raw: str) -> list[str]:

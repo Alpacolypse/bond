@@ -1,7 +1,7 @@
 """Reducto's parse of a PDF, cited as its transcription (bond.importers).
 
 Bond doesn't call Reducto: whoever runs it (a deployment, an ingestion pipeline) records its parse with
-bond.write(parse, citations(parse, pdf), format=Format.JSON, name=name), or import_reducto(...)
+bond.write_version(parse, build_citations(parse, pdf), format=Format.JSON, document_name=name), or import_parse(...)
 for a PDF not added yet. The
 parse is stored unchanged and cited without converting any vendor value:
 
@@ -27,40 +27,40 @@ from collections.abc import Mapping, Sequence
 from ..api import Bond
 from ..jsonvalue import JsonValue
 from ..locators import JsonLocator, PdfLocator
-from ..models import Citation, CitationKind, Format, Ref, SelfRef, VersionId
+from ..models import Citation, CitationKind, ContentRef, DraftRef, Format, VersionId
 from ..parsers import JsonDoc, Malformed
-from . import OutputError
+from . import InvalidImportOutput
 
-NAME = "reducto"  # import_reducto writes a parse as "<document>.reducto"
+NAME = "reducto"  # import_parse writes a parse as "<document>.reducto"
 
 Path = tuple[int, ...]  # a value's position in the parse, as its JsonLocator holds it
 
 
-def citations(parse: bytes, pdf: VersionId) -> list[Citation]:
+def build_citations(parse: bytes, pdf: VersionId) -> list[Citation]:
     """The citations of a Reducto parse of the PDF at version pdf, parsed from the bytes to be written. Raises
-    OutputError if it isn't a Reducto parse."""
+    InvalidImportOutput if it isn't a Reducto parse."""
     parsed = JsonDoc.from_bytes(parse)
     if isinstance(parsed, Malformed):
-        raise OutputError(f"not a Reducto parse: {parsed.reason}")
+        raise InvalidImportOutput(f"not a Reducto parse: {parsed.reason}")
     try:
-        return parse_citations(parsed, pdf)
+        return _build_citations_from_document(parsed, pdf)
     except ValueError as e:
-        raise OutputError(str(e)) from None
+        raise InvalidImportOutput(str(e)) from None
 
 
-async def import_reducto(bond: Bond, pdf: VersionId, parse: bytes, name: str) -> VersionId:
+async def import_parse(bond: Bond, pdf: VersionId, parse: bytes, name: str) -> VersionId:
     """Write the Reducto parse of the PDF at version pdf (a source the host has) as `name`.
 
     Each block's fields are cited to the page. `parse` is the vendor's JSON output, written byte-for-byte. Importing
-    again replaces what is listed under name, if anything is. Raises OutputError if parse isn't a Reducto parse,
+    again replaces what is listed under name, if anything is. Raises InvalidImportOutput if parse isn't a Reducto parse,
     before anything is written.
     """
-    existing = await bond.find(name)  # the importer is the only writer of its parses
-    return await bond.write(parse, citations(parse, pdf), format=Format.JSON, name=name,
-                            replaces=None if existing is None else existing.ref)
+    existing = await bond.find_document(name)  # the importer is the only writer of its parses
+    return await bond.write_version(parse, build_citations(parse, pdf), format=Format.JSON, document_name=name,
+                            base_version_id=None if existing is None else existing.version_id)
 
 
-def parse_citations(parsed: JsonDoc, pdf: VersionId) -> list[Citation]:
+def _build_citations_from_document(parsed: JsonDoc, pdf: VersionId) -> list[Citation]:
     """The citations of a Reducto parse of the PDF at version pdf, parsed from the bytes to be stored."""
     doc = _object(parsed.value, "the parse")
     citations = _unsourced((), doc, {"result"})  # job metadata
@@ -74,12 +74,12 @@ def parse_citations(parsed: JsonDoc, pdf: VersionId) -> list[Citation]:
         blocks_at = _member(chunk_at, chunk, "blocks")
         for bi, block_value in enumerate(_array(chunk["blocks"], f"chunk {ci}'s blocks")):
             block = _object(block_value, f"chunk {ci}, block {bi}")
-            region = Ref(pdf, to_pdf_locator(_object(block["bbox"], f"chunk {ci}, block {bi}'s bbox")))
+            region = ContentRef(pdf, to_pdf_locator(_object(block["bbox"], f"chunk {ci}, block {bi}'s bbox")))
             citations += _block(blocks_at + (bi,), block, region)
     return citations
 
 
-def _block(path: Path, block: Mapping[str, JsonValue], region: Ref) -> list[Citation]:
+def _block(path: Path, block: Mapping[str, JsonValue], region: ContentRef) -> list[Citation]:
     """A block's citations.
 
     content is read from the region, type is a label for the region, and
@@ -98,7 +98,7 @@ def _block(path: Path, block: Mapping[str, JsonValue], region: Ref) -> list[Cita
             out.append(Citation(CitationKind.UNSOURCED, confidence, []))  # confidence in no text
         else:
             out.append(Citation(CitationKind.ASSESSMENT, confidence,
-                                [SelfRef(JsonLocator(_member(path, block, "content")))]))
+                                [DraftRef(JsonLocator(_member(path, block, "content")))]))
     return out
 
 

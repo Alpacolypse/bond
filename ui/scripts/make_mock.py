@@ -18,18 +18,18 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "examples"))
 
 from bond import (  # noqa: E402
-    ALLOW_GAPS,
+    ALLOW_UNCOVERED_CONTENT,
     Bond,  # noqa: E402
     Citation,
     CitationKind,
+    ContentRef,
+    DraftRef,
     Format,
-    Ref,
-    SelfRef,
     VersionId,
-    VersionLocator,
+    WholeVersionLocator,
     details,  # noqa: E402
 )
-from bond.folder import Folder  # noqa: E402
+from bond.folder import FolderBackend  # noqa: E402
 from bond.http import viewer  # noqa: E402
 from case_001 import (  # noqa: E402
     EXPENSE_CITATIONS,
@@ -63,7 +63,7 @@ TABLE_ROWS = ("| Repair not made |", "| At least 6 weeks of written notice |", "
 async def reviewed_citations(bond: Bond, docs: dict[str, VersionId]) -> list[Citation]:
     rows = [claim_locator(REVIEWED, row) for row in TABLE_ROWS]
     return await build_citations(bond, docs, content=REVIEWED) + [
-        Citation(CitationKind.PARAPHRASE, claim_locator(REVIEWED, CONCLUSION), [SelfRef(r) for r in rows]),
+        Citation(CitationKind.PARAPHRASE, claim_locator(REVIEWED, CONCLUSION), [DraftRef(r) for r in rows]),
         Citation(CitationKind.SOURCE, claim_locator(REVIEWED, NOTE), []),
         Citation(CitationKind.UNSOURCED, claim_locator(REVIEWED, "Decision"), []),
     ]
@@ -71,33 +71,33 @@ async def reviewed_citations(bond: Bond, docs: dict[str, VersionId]) -> list[Cit
 
 async def main() -> int:
     with tempfile.TemporaryDirectory() as root:
-        bond = Folder(root).bond()
+        bond = FolderBackend(root).open_workspace()
         docs = await ingest(bond)
         expenses = await ingest_expenses(bond)  # a CSV, for the table view; the summary's request rests on it too
-        await bond.write(
+        await bond.write_version(
             SUMMARY.encode(),
             await summary_citations(bond, docs, expenses),
             format=Format.MARKDOWN,
-            name="summary_case_001",
+            document_name="summary_case_001",
         )
-        await bond.write(
+        await bond.write_version(
             REVIEWED.encode(),
             await reviewed_citations(bond, docs),
             format=Format.MARKDOWN,
-            policy=ALLOW_GAPS,
-            name="summary_case_001_reviewed",
+            policy=ALLOW_UNCOVERED_CONTENT,
+            document_name="summary_case_001_reviewed",
         )
-        await bond.write(
+        await bond.write_version(
             EXPENSE_HISTORY.encode(),
             await build_citations(bond, {"expenses": expenses}, EXPENSE_HISTORY, EXPENSE_CITATIONS),
             format=Format.MARKDOWN,
-            name="expense_history_case_001",
+            document_name="expense_history_case_001",
         )
-        await bond.write(
+        await bond.write_version(
             EXPENSE_ROLLUP.encode(),
             await build_citations(bond, {"expenses": expenses}, EXPENSE_ROLLUP, ROLLUP_CITATIONS),
             format=Format.CSV,
-            name="expense_rollup_case_001",
+            document_name="expense_rollup_case_001",
         )
         await retitle(bond)
 
@@ -108,15 +108,15 @@ async def main() -> int:
             versions.append({
                 "version": version.id, "content_hash": version.content_hash, "name": summary["name"],
                 "title": summary["title"], "documents": summary["documents"], "format": version.format.value,
-                "content": None if version.format is Format.PDF else await bond.text(Ref(version.id, VersionLocator())),
+                "content": None if version.format is Format.PDF else await bond.read_text(ContentRef(version.id, WholeVersionLocator())),
                 # Each unit with its text as the server computes it, so the mock needn't parse every format.
-                "units": [{"locator": await viewer.shown(bond, u), "text": await bond.text(u)}
+                "units": [{"locator": await viewer.shown(bond, u), "text": await bond.read_text(u)}
                           for u in await details.claim_units(bond, version.id)],
                 "gaps": (await viewer.claim_annotations(bond, version.id))["gaps"],
             })
-            citations += await viewer.citations(bond, await bond.citations(version.id))
+            citations += await viewer.serialize_citations(bond, await bond.list_citations(version.id))
             if version.format is Format.PDF:
-                (OUT / "fax.pdf").write_bytes(await bond.blob(version.id))
+                (OUT / "fax.pdf").write_bytes(await bond.read_bytes(version.id))
 
     (OUT / "store.json").write_text(
         json.dumps({"versions": versions, "citations": citations}, indent=1, ensure_ascii=False) + "\n")

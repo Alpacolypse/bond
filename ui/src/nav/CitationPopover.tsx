@@ -97,7 +97,7 @@ function Supports({ citation: c, go }: { citation: Citation; go: Go }) {
         <span className="pop-target">
           <FormatDot format={null} />
           <b>{nav.name(s.version)}</b>
-          <span className="pop-where">unreachable</span>
+          <span className="pop-where">evidence unavailable here</span>
         </span>
         <span className="pop-quote">No workspace this one links to holds it now.</span>
       </div>

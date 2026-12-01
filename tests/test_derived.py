@@ -15,8 +15,8 @@ from unittest.mock import patch
 import pytest
 
 from bond import Format, derived, parsers
-from bond.authoring import Tools
-from bond.folder import Folder
+from bond.authoring import AuthoringTools
+from bond.folder import FolderBackend
 from bond.ids import hash_bytes
 from bond.parsers import Malformed
 
@@ -47,7 +47,7 @@ async def test_engines_opened_one_after_another_parse_a_version_once(tmp_path: P
     calls, counting = counting_parses()
     with counting:
         for _ in range(3):
-            assert await Tools(Folder(tmp_path).bond()).search("written notice")
+            assert await AuthoringTools(FolderBackend(tmp_path).open_workspace()).search_text("written notice")
     assert calls == [Format.MARKDOWN]
 
 
@@ -89,7 +89,7 @@ async def test_search_normalizes_a_documents_text_once(tmp_path: Path):
 
     with patch.object(parsers, "normalize", counted):
         for phrase in ("written notice", "repair", "6 weeks"):
-            assert await Tools(Folder(tmp_path).bond()).search(phrase)
+            assert await AuthoringTools(FolderBackend(tmp_path).open_workspace()).search_text(phrase)
     content = TEXT.decode()
     assert texts.count(content) == 1  # the document, once; each phrase is normalized as it's searched
     assert len(texts) == 4

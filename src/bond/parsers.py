@@ -27,13 +27,13 @@ from markdown_it import MarkdownIt
 from .jsonvalue import Float, Int, JsonObject, JsonValue, literal
 from .locators import (
     RANGED,
-    CsvLocator,
     JsonLocator,
     Locator,
     LocatorError,
     PdfLocator,
+    TableLocator,
     TextLocator,
-    VersionLocator,
+    WholeVersionLocator,
     contains,
     format_pointer,
     narrowed,
@@ -43,7 +43,7 @@ from .locators import (
 )
 from .normalize import Normalized, find_all, normalize
 
-WHOLE = VersionLocator()  # the whole version: where gaps are looked for unless a caller narrows it
+WHOLE = WholeVersionLocator()  # the whole version: where gaps are looked for unless a caller narrows it
 
 
 @dataclass(frozen=True)
@@ -98,10 +98,10 @@ class Match:
 
 
 class ParsedDoc(Protocol):
-    def check(self, locator: Locator) -> str | None:
+    def locator_problem(self, locator: Locator) -> str | None:
         """None if the locator is valid in this document, else why it isn't."""
 
-    def text(self, locator: Locator) -> str | None:
+    def read_text(self, locator: Locator) -> str | None:
         """The text at a locator, if it addresses text."""
 
     def claims(self) -> list[Locator]:
@@ -117,7 +117,7 @@ class ParsedDoc(Protocol):
         These are not semantically detected factual claims.
         """
 
-    def search(self, pattern: str) -> list[Match]:
+    def search_text(self, pattern: str) -> list[Match]:
         """Every match of a literal phrase, in document order."""
 
     def where(self, locator: Locator) -> str:
@@ -188,7 +188,7 @@ def _uncovered(text: str, start: int, end: int, ranges: list[tuple[int, int]]) -
 def _scope_gaps(doc: ParsedDoc, gaps: list[Locator], within: Locator) -> list[Locator]:
     """Clip leaf gaps to a valid scope, then recheck for words: a scope may select only punctuation
     from a gap that contains words elsewhere. JSON and table gaps are always individual leaves/cells."""
-    if isinstance(within, VersionLocator):
+    if isinstance(within, WholeVersionLocator):
         return gaps
     result: list[Locator] = []
     for gap in gaps:
@@ -200,11 +200,11 @@ def _scope_gaps(doc: ParsedDoc, gaps: list[Locator], within: Locator) -> list[Lo
         # Overlapping without containing: within is a range of the same text, value or cell as the gap.
         if not isinstance(gap, RANGED) or not isinstance(within, RANGED):
             continue
-        whole = (0, len(doc.text(gap) or ""))
+        whole = (0, len(doc.read_text(gap) or ""))
         start, end = range_of(gap) or whole
         lo, hi = range_of(within) or whole
         clipped = narrowed(gap, max(start, lo), min(end, hi))
-        if _WORD.search(doc.text(clipped) or ""):
+        if _WORD.search(doc.read_text(clipped) or ""):
             result.append(clipped)
     return result
 
@@ -246,8 +246,8 @@ class TextDoc:
         start, end = self._line_span(line, line + 1)
         return self.content[start:end]
 
-    def check(self, locator: Locator) -> str | None:
-        if isinstance(locator, VersionLocator):
+    def locator_problem(self, locator: Locator) -> str | None:
+        if isinstance(locator, WholeVersionLocator):
             return None
         if not isinstance(locator, TextLocator):
             return _wrong_type(locator, self.name, "text")
@@ -255,10 +255,10 @@ class TextDoc:
             return f"range [{locator.start}, {locator.end}) ends past the document ({len(self.content)} characters)"
         return None
 
-    def text(self, locator: Locator) -> str | None:
+    def read_text(self, locator: Locator) -> str | None:
         if isinstance(locator, TextLocator):
             return self.content[locator.start : locator.end]
-        if isinstance(locator, VersionLocator):
+        if isinstance(locator, WholeVersionLocator):
             return self.content
         return None
 
@@ -271,7 +271,7 @@ class TextDoc:
         return (-1,)
 
     def gaps(self, covered: list[Locator], within: Locator = WHOLE) -> list[Locator]:
-        if any(isinstance(c, VersionLocator) for c in covered):
+        if any(isinstance(c, WholeVersionLocator) for c in covered):
             return []
         ranges = [(c.start, c.end) for c in covered if isinstance(c, TextLocator)]
         return _scope_gaps(self, [
@@ -283,7 +283,7 @@ class TextDoc:
     def coverage_units(self, within: Locator) -> list[Locator]:
         return self.gaps([], within)
 
-    def search(self, pattern: str) -> list[Match]:
+    def search_text(self, pattern: str) -> list[Match]:
         return [
             Match(TextLocator(s, e), _snippet(self.content, s, e), self._context(s))
             for s, e in _literal_matches(pattern, self.content, self._normalized)
@@ -297,7 +297,7 @@ class TextDoc:
         return f"{headings} · line {context.line}" if headings else f"line {context.line}"
 
     def excerpt(self, locator: Locator, pad: int = 40) -> tuple[str, str, str]:
-        if isinstance(locator, VersionLocator):
+        if isinstance(locator, WholeVersionLocator):
             return "", self.content, ""
         if not isinstance(locator, TextLocator):
             return "", "", ""
@@ -587,7 +587,7 @@ class JsonDoc:
         return [(path, v) for path, _, v in self._nodes if not isinstance(v, (dict, list))]
 
     def _value(self, locator: JsonLocator) -> JsonValue | Missing:
-        node = self._by_path.get(locator.path)
+        node = self._by_path.get(locator.position_path)
         return MISSING if node is None else node[2]
 
     def locate(self, pointer: str, span: tuple[int, int] | None = None) -> JsonLocator | None:
@@ -599,19 +599,19 @@ class JsonDoc:
 
     def pointer(self, locator: JsonLocator) -> str:
         """The JSON Pointer of the value a locator names; raises LocatorError if it names nothing here."""
-        node = self._by_path.get(locator.path)
+        node = self._by_path.get(locator.position_path)
         if node is None:
-            raise LocatorError(f"json path {list(locator.path)} does not exist in the document")
+            raise LocatorError(f"json path {list(locator.position_path)} does not exist in the document")
         return format_pointer(node[1])
 
-    def check(self, locator: Locator) -> str | None:
-        if isinstance(locator, VersionLocator):
+    def locator_problem(self, locator: Locator) -> str | None:
+        if isinstance(locator, WholeVersionLocator):
             return None
         if not isinstance(locator, JsonLocator):
             return _wrong_type(locator, "json", "json")
         v = self._value(locator)
         if v is MISSING:
-            return f"json path {list(locator.path)} does not exist in the document"
+            return f"json path {list(locator.position_path)} does not exist in the document"
         if (span := locator.span) is not None:
             at = self.pointer(locator)
             if not isinstance(v, str):
@@ -620,8 +620,8 @@ class JsonDoc:
                 return f"range [{span[0]}, {span[1]}) ends past the string at {at!r} ({len(v)} characters)"
         return None
 
-    def text(self, locator: Locator) -> str | None:
-        if isinstance(locator, VersionLocator):
+    def read_text(self, locator: Locator) -> str | None:
+        if isinstance(locator, WholeVersionLocator):
             return self.content
         if not isinstance(locator, JsonLocator):
             return None
@@ -636,7 +636,7 @@ class JsonDoc:
         return [JsonLocator(path) for path, v in self._leaves() if v is not None and v != ""]
 
     def gaps(self, covered: list[Locator], within: Locator = WHOLE) -> list[Locator]:
-        if any(isinstance(c, VersionLocator) for c in covered):
+        if any(isinstance(c, WholeVersionLocator) for c in covered):
             return []
         located = [c for c in covered if isinstance(c, JsonLocator)]
         gaps: list[Locator] = []
@@ -644,9 +644,9 @@ class JsonDoc:
             if v is None or v == "":
                 continue
             # The whole value is cited, or an object or array holding it.
-            if any(path[: len(c.path)] == c.path and (c.span is None or c.path != path) for c in located):
+            if any(path[: len(c.position_path)] == c.position_path and (c.span is None or c.position_path != path) for c in located):
                 continue
-            ranges = [span for c in located if c.path == path and (span := c.span) is not None]
+            ranges = [span for c in located if c.position_path == path and (span := c.span) is not None]
             if not ranges:  # nothing cites any of it: the gap is the whole value
                 if not isinstance(v, str) or _WORD.search(v):
                     gaps.append(JsonLocator(path))
@@ -656,7 +656,7 @@ class JsonDoc:
         return _scope_gaps(self, gaps, within)
 
     def where(self, locator: Locator) -> str:
-        if not isinstance(locator, JsonLocator) or locator.path not in self._by_path:
+        if not isinstance(locator, JsonLocator) or locator.position_path not in self._by_path:
             return ""
         return self.pointer(locator)
 
@@ -664,20 +664,20 @@ class JsonDoc:
         if not isinstance(locator, JsonLocator):
             return (-1,)
         span = locator.span or (0, -1)
-        node = self._by_path.get(locator.path)
+        node = self._by_path.get(locator.position_path)
         return (-1 if node is None else node[0], span[0], -span[1])
 
     def excerpt(self, locator: Locator, pad: int = 40) -> tuple[str, str, str]:
         if isinstance(locator, JsonLocator) and (span := locator.span) is not None:
-            value = self.text(JsonLocator(locator.path)) or ""
+            value = self.read_text(JsonLocator(locator.position_path)) or ""
             s, e = span
             return value[max(0, s - pad):s], value[s:e], value[e:e + pad]
-        return "", self.text(locator) or "", ""
+        return "", self.read_text(locator) or "", ""
 
     def coverage_units(self, within: Locator) -> list[Locator]:
         return self.gaps([], within)
 
-    def search(self, pattern: str) -> list[Match]:
+    def search_text(self, pattern: str) -> list[Match]:
         out: list[Match] = []
         for path, v in self._leaves():
             if v is None:
@@ -740,16 +740,16 @@ class CsvDoc:
             for c, value in enumerate(row):
                 yield r, c, value
 
-    def _cell(self, locator: CsvLocator) -> str | None:
+    def _cell(self, locator: TableLocator) -> str | None:
         if locator.row is None or locator.column is None or locator.row >= len(self.rows):
             return None
         row = self.rows[locator.row]
         return row[locator.column] if locator.column < len(row) else None
 
-    def check(self, locator: Locator) -> str | None:
-        if isinstance(locator, VersionLocator):
+    def locator_problem(self, locator: Locator) -> str | None:
+        if isinstance(locator, WholeVersionLocator):
             return None
-        if not isinstance(locator, CsvLocator):
+        if not isinstance(locator, TableLocator):
             return _wrong_type(locator, self.name, "csv")
         if locator.row is not None and locator.row >= len(self.rows):
             return f"row {locator.row} does not exist (the table has {len(self.rows)} rows, indexed from 0)"
@@ -764,10 +764,10 @@ class CsvDoc:
                         f"({len(value)} characters)")
         return None
 
-    def text(self, locator: Locator) -> str | None:
-        if isinstance(locator, VersionLocator):
+    def read_text(self, locator: Locator) -> str | None:
+        if isinstance(locator, WholeVersionLocator):
             return self.content
-        if not isinstance(locator, CsvLocator) or not locator.is_cell:
+        if not isinstance(locator, TableLocator) or not locator.is_cell:
             return None  # a row or column is many values, like a JSON object
         value = self._cell(locator)
         if value is None or locator.span is None:
@@ -775,50 +775,50 @@ class CsvDoc:
         return value[locator.span[0]:locator.span[1]]
 
     def claims(self) -> list[Locator]:
-        return [CsvLocator(r, c) for r, c, v in self._cells() if v != ""]
+        return [TableLocator(r, c) for r, c, v in self._cells() if v != ""]
 
     def gaps(self, covered: list[Locator], within: Locator = WHOLE) -> list[Locator]:
-        if any(isinstance(c, VersionLocator) for c in covered):
+        if any(isinstance(c, WholeVersionLocator) for c in covered):
             return []
-        located = [c for c in covered if isinstance(c, CsvLocator)]
+        located = [c for c in covered if isinstance(c, TableLocator)]
         gaps: list[Locator] = []
         for r, c, value in self._cells():
             if value == "":
                 continue
-            cell = CsvLocator(r, c)
+            cell = TableLocator(r, c)
             if any(contains(loc, cell) for loc in located if loc.span is None):  # the cell, its row or its column
                 continue
             ranges = [span for loc in located if (loc.row, loc.column) == (r, c) and (span := loc.span) is not None]
-            gaps += [CsvLocator(r, c, gap) for gap in _uncovered(value, 0, len(value), ranges)] if ranges else (
+            gaps += [TableLocator(r, c, gap) for gap in _uncovered(value, 0, len(value), ranges)] if ranges else (
                 [cell] if _WORD.search(value) else [])
         return _scope_gaps(self, gaps, within)
 
     def coverage_units(self, within: Locator) -> list[Locator]:
         return self.gaps([], within)
 
-    def search(self, pattern: str) -> list[Match]:
+    def search_text(self, pattern: str) -> list[Match]:
         out: list[Match] = []
         for r, c, value in self._cells():
-            out += [Match(CsvLocator(r, c, (a, b)), _snippet(value, a, b), CellContext(r, c))
+            out += [Match(TableLocator(r, c, (a, b)), _snippet(value, a, b), CellContext(r, c))
                     for a, b in _literal_matches(pattern, value, self._normalized)]
         return out
 
     def where(self, locator: Locator) -> str:
-        if not isinstance(locator, CsvLocator):
+        if not isinstance(locator, TableLocator):
             return ""
         parts = ([f"row {locator.row + 1}"] if locator.row is not None else []) + (
             [f"column {locator.column + 1}"] if locator.column is not None else [])
         return ", ".join(parts)
 
     def excerpt(self, locator: Locator, pad: int = 40) -> tuple[str, str, str]:
-        if isinstance(locator, CsvLocator) and (span := locator.span) is not None:
-            value = self._cell(CsvLocator(locator.row, locator.column)) or ""
+        if isinstance(locator, TableLocator) and (span := locator.span) is not None:
+            value = self._cell(TableLocator(locator.row, locator.column)) or ""
             a, b = span
             return value[max(0, a - pad):a], value[a:b], value[b:b + pad]
-        return "", self.text(locator) or "", ""
+        return "", self.read_text(locator) or "", ""
 
     def position(self, locator: Locator) -> tuple[float, ...]:
-        if not isinstance(locator, CsvLocator):
+        if not isinstance(locator, TableLocator):
             return (-1,)
         span = locator.span or (-1, 0)
         return (-1 if locator.row is None else locator.row, -1 if locator.column is None else locator.column,
@@ -849,8 +849,8 @@ class PdfDoc:
     def __init__(self, page_count: int):
         self.page_count = page_count
 
-    def check(self, locator: Locator) -> str | None:
-        if isinstance(locator, VersionLocator):
+    def locator_problem(self, locator: Locator) -> str | None:
+        if isinstance(locator, WholeVersionLocator):
             return None
         if not isinstance(locator, PdfLocator):
             return _wrong_type(locator, "pdf", "pdf")
@@ -858,7 +858,7 @@ class PdfDoc:
             return f"page {locator.page} does not exist (the PDF has {self.page_count} pages, indexed from 0)"
         return None
 
-    def text(self, locator: Locator) -> str | None:
+    def read_text(self, locator: Locator) -> str | None:
         return None
 
     def claims(self) -> list[Locator]:
@@ -872,7 +872,7 @@ class PdfDoc:
             return [within]
         return [PdfLocator(page, (0.0, 0.0, 1.0, 1.0)) for page in range(self.page_count)]
 
-    def search(self, pattern: str) -> list[Match]:
+    def search_text(self, pattern: str) -> list[Match]:
         return []
 
     def where(self, locator: Locator) -> str:

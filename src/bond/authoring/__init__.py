@@ -2,7 +2,7 @@
 
 A document is read as a draft with its citations written in (<bond:cite> tags in text; $bond wrappers and
 tags in JSON; tags in CSV and TSV cells), and written back the same way; evidence is cited by handles that
-name exact spans, in the workspace or a workspace it links to. Tools binds a workspace and a policy, for a host
+name exact spans, in the workspace or a workspace it links to. AuthoringTools binds a workspace and a policy, for a host
 to hand to an agent; every write goes through the core under that policy, so the core still enforces everything.
 See docs/agents.md.
 """
@@ -10,39 +10,39 @@ See docs/agents.md.
 from .tools import (
     AGENT_KINDS,
     AGENT_POLICY,
-    Chain,
-    Checked,
+    AuthoringTools,
+    CitationLink,
+    DocumentReadResult,
+    DocumentSummary,
     Edit,
-    Evidence,
-    Grounds,
-    Link,
-    Listing,
-    Outcome,
-    Reading,
-    Refused,
-    SearchHit,
-    Shortfall,
+    EvidenceSpan,
+    ProvenanceSpan,
+    ProvenanceTrace,
+    SearchMatch,
+    SourceChainIssue,
     ToolError,
-    Tools,
-    Written,
+    WriteRejected,
+    WriteResult,
+    WriteSuccess,
+    WriteValidationSuccess,
 )
 
 __all__ = [
     "AGENT_KINDS",
     "AGENT_POLICY",
-    "Chain",
-    "Checked",
+    "ProvenanceTrace",
+    "WriteValidationSuccess",
     "Edit",
-    "Evidence",
-    "Grounds",
-    "Link",
-    "Listing",
-    "Outcome",
-    "Reading",
-    "Refused",
-    "SearchHit",
-    "Shortfall",
+    "EvidenceSpan",
+    "ProvenanceSpan",
+    "CitationLink",
+    "DocumentSummary",
+    "WriteResult",
+    "DocumentReadResult",
+    "WriteRejected",
+    "SearchMatch",
+    "SourceChainIssue",
     "ToolError",
-    "Tools",
-    "Written",
+    "AuthoringTools",
+    "WriteSuccess",
 ]

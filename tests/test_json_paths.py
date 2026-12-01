@@ -55,12 +55,12 @@ async def test_every_value_translates_both_ways_to_itself(seed):
             assert parse_pointer(pointer) == tokens  # one spelling per value
             assert parsed.locate(pointer) == JsonLocator(path)
             assert parsed.pointer(JsonLocator(path)) == pointer
-            assert parsed.check(JsonLocator(path)) is None
+            assert parsed.locator_problem(JsonLocator(path)) is None
             if isinstance(v, str):
-                assert parsed.text(JsonLocator(path)) == v
+                assert parsed.read_text(JsonLocator(path)) == v
             # A step past the end names nothing, by position or by pointer.
             beyond = path + (len(v) if isinstance(v, (dict, list)) else 0,)
-            assert parsed.check(JsonLocator(beyond)) is not None
+            assert parsed.locator_problem(JsonLocator(beyond)) is not None
             with pytest.raises(LocatorError):
                 parsed.pointer(JsonLocator(beyond))
             assert parsed.locate(format_pointer(tokens + ("no such key",))) is None
@@ -69,7 +69,7 @@ async def test_every_value_translates_both_ways_to_itself(seed):
 async def test_positions_follow_the_bytes_not_the_keys():
     # The same keys in another order are another version, where the same position names another value.
     a, b = json_doc('{"x": "first", "y": "second"}'), json_doc('{"y": "second", "x": "first"}')
-    assert a.text(JsonLocator((0,))) == "first" and b.text(JsonLocator((0,))) == "second"
+    assert a.read_text(JsonLocator((0,))) == "first" and b.read_text(JsonLocator((0,))) == "second"
     assert a.locate("/x") == b.locate("/y") == JsonLocator((0,))
     # Keys that look like indexes keep the order they were written in (a JavaScript object would reorder them).
     doc = json_doc('{"10": "ten", "2": "two"}')

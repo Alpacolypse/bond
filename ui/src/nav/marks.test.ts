@@ -23,9 +23,9 @@ describe("markdownMarks", () => {
       start: 0,
       end: 1,
     });
-    expect(render(text, marks)).toEqual(["o:uncited*", "ne:uncited", " :-", "two:cited"]);
+    expect(render(text, marks)).toEqual(["o:uncovered*", "ne:uncovered", " :-", "two:cited"]);
     expect(render(text, markdownMarks(text, [], annotations, { type: "pdf", page: 0, bbox: [0, 0, 1, 1] }))).toEqual([
-      "one:uncited",
+      "one:uncovered",
       " two:-",
     ]);
   });
@@ -40,7 +40,7 @@ describe("buildMarks", () => {
     expect(marks[1]?.citations.map((c) => c.id)).toEqual(["c0", "c1"]);
   });
 
-  it("marks gaps as uncited, even beside a citation in the same unit, and leaves syntax unmarked", () => {
+  it("marks gaps as uncovered, even beside a citation in the same unit, and leaves syntax unmarked", () => {
     const text = "# H\n\npara one\n\npara two";
     const cs = [citation(0, "quote", { type: "text", start: 15, end: 19 })];
     const units = [
@@ -54,7 +54,7 @@ describe("buildMarks", () => {
       { start: 20, end: 23 },
     ];
     const marks = buildMarks(text, textClaims(cs, 23), units, gaps, null);
-    expect(render(text, marks)).toEqual(["# :-", "H:uncited", "\n\n:-", "para one:uncited", "\n\n:-", "para:cited", " :-", "two:uncited"]);
+    expect(render(text, marks)).toEqual(["# :-", "H:uncovered", "\n\n:-", "para one:uncovered", "\n\n:-", "para:cited", " :-", "two:uncovered"]);
     expect(marks.map((m) => m.unit)).toEqual([null, 0, null, 1, null, 2, 2, 2]);
   });
 

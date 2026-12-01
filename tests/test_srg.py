@@ -2,8 +2,8 @@
 
 import pytest
 
-from bond import Bond, Format, Ref, VersionLocator, WriteError
-from bond.authoring import Edit, Tools
+from bond import Bond, ContentRef, Format, WholeVersionLocator, WriteError
+from bond.authoring import AuthoringTools, Edit
 from bond.formats import from_suffix, parse
 from bond.parsers import Malformed, SrgDoc
 from conftest import FIXTURES, ingest, refused, written
@@ -28,7 +28,7 @@ path accept: root => qualifies => accepted
 
 
 def units(doc: SrgDoc) -> list[str]:
-    return [doc.text(u) or "" for u in doc.claims()]
+    return [doc.read_text(u) or "" for u in doc.claims()]
 
 
 def test_each_declaration_is_cited_whole_and_so_is_each_comment_between_them():
@@ -57,13 +57,13 @@ def test_declarations_after_text_beyond_the_bmp_are_where_the_parser_says():
 def test_a_match_says_which_declaration_it_is_in():
     doc = SrgDoc.from_bytes(POLICY.encode())
     assert isinstance(doc, SrgDoc)
-    [match] = doc.search("emergency condition")
+    [match] = doc.search_text("emergency condition")
     assert match.context.to_dict() == {"line": 8, "headings": ["predicate emergency"]}
     assert doc.where(match.locator) == "predicate emergency · line 8"
     # Named as the document names them: a define is a define, though the parser calls it an aggregator.
-    [logic] = doc.search("atleast(1, emergency)")
+    [logic] = doc.search_text("atleast(1, emergency)")
     assert doc.where(logic.locator) == "define qualifies · line 15"
-    [context] = doc.search("tenant's repair")
+    [context] = doc.search_text("tenant's repair")
     assert doc.where(context.locator) == "policy_context · line 3"
 
 
@@ -90,17 +90,17 @@ async def test_srg_is_named_by_its_suffix(bond: Bond, tmp_path):
 
 
 @pytest.fixture
-async def tools(bond: Bond) -> Tools:
+async def tools(bond: Bond) -> AuthoringTools:
     await ingest(bond, "policy_ip112.md", FIXTURES / "policy_ip112.md")
-    return Tools(bond)
+    return AuthoringTools(bond)
 
 
-async def handle(tools: Tools, phrase: str) -> str:
-    [hit] = await tools.search(phrase, document="policy_ip112.md")
-    return hit.handle
+async def handle(tools: AuthoringTools, phrase: str) -> str:
+    [hit] = await tools.search_text(phrase, document_name="policy_ip112.md")
+    return hit.citation_handle
 
 
-async def draft(tools: Tools) -> str:
+async def draft(tools: AuthoringTools) -> str:
     notice = await handle(tools, "A needed repair still not made after at least 6 weeks of written notice to the landlord.")
     emergency = await handle(tools, "Emergency conditions, such as a gas leak, sewage backup, exposed wiring, or no heat")
     accept = await handle(tools, "We accept a tenant's repair and deduct case for full representation")
@@ -118,39 +118,39 @@ async def draft(tools: Tools) -> str:
     )
 
 
-async def test_an_agent_writes_a_policy_citing_where_each_rule_came_from(bond: Bond, tools: Tools):
-    out = written(await tools.write("intake.srg", await draft(tools)))  # the suffix names the format
-    version = (await bond.ref("intake.srg"))
+async def test_an_agent_writes_a_policy_citing_where_each_rule_came_from(bond: Bond, tools: AuthoringTools):
+    out = written(await tools.write_document("intake.srg", await draft(tools)))  # the suffix names the format
+    version = (await bond.resolve_version_id("intake.srg"))
     assert (await bond._version(version)).format is Format.SRG
-    stored = await bond.text(Ref(version, VersionLocator()))
+    stored = await bond.read_text(ContentRef(version, WholeVersionLocator()))
     assert stored is not None and "<bond:" not in stored
     assert isinstance(SrgDoc.from_bytes(stored.encode()), SrgDoc)  # what is stored is a policy symbolic-reasoning reads
-    assert await bond.verify(version) == []
-    assert out.support.value == "supported"
+    assert await bond.verify_provenance(version) == []
+    assert out.source_chain_status.value == "supported"
 
 
-async def test_an_uncited_rule_is_refused_by_what_it_says(tools: Tools):
+async def test_an_uncited_rule_is_refused_by_what_it_says(tools: AuthoringTools):
     uncited = await draft(tools) + "path deny: not(emergency) => accepted\n"
-    [issue] = refused(await tools.write("intake.srg", uncited))
+    [issue] = refused(await tools.write_document("intake.srg", uncited))
     assert "path deny: not(emergency) => accepted" in issue
 
 
-async def test_a_draft_that_is_not_valid_srg_is_refused_with_the_parsers_error(tools: Tools):
-    issues = refused(await tools.write(
+async def test_a_draft_that_is_not_valid_srg_is_refused_with_the_parsers_error(tools: AuthoringTools):
+    issues = refused(await tools.write_document(
         "intake.srg",
         (await draft(tools)).replace("outcome accepted:", "outcome accepted"),
     ))
     assert any("invalid SRG: Expected ':' after outcome id" in i for i in issues)
 
 
-async def test_an_agent_edits_a_policy_and_untouched_rules_keep_their_citations(bond: Bond, tools: Tools):
-    written(await tools.write("intake.srg", await draft(tools)))
-    first = (await bond.ref("intake.srg"))
-    reading = await tools.read("intake.srg", citations=True)
+async def test_an_agent_edits_a_policy_and_untouched_rules_keep_their_citations(bond: Bond, tools: AuthoringTools):
+    written(await tools.write_document("intake.srg", await draft(tools)))
+    first = (await bond.resolve_version_id("intake.srg"))
+    reading = await tools.read_document("intake.srg", include_citation_markup=True)
     assert reading.format is Format.SRG
-    written(await tools.edit("intake.srg", [Edit('label: "Six weeks of notice"', 'label: "Notice ignored for 6 weeks"')],
-                       reading.base))
-    edited = (await bond.ref("intake.srg"))
-    assert edited != first and await bond.verify(edited) == []
-    before, after = await bond.citations(first), await bond.citations(edited)
-    assert [c.supports for c in after] == [c.supports for c in before]
+    written(await tools.edit_document("intake.srg", [Edit('label: "Six weeks of notice"', 'label: "Notice ignored for 6 weeks"')],
+                       reading.version_handle))
+    edited = (await bond.resolve_version_id("intake.srg"))
+    assert edited != first and await bond.verify_provenance(edited) == []
+    before, after = await bond.list_citations(first), await bond.list_citations(edited)
+    assert [c.evidence_refs for c in after] == [c.evidence_refs for c in before]

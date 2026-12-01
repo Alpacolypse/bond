@@ -40,35 +40,35 @@ SELF = "self"
 
 
 @dataclass(frozen=True)
-class Ref:
+class ContentRef:
     """A locator in one stored version: what Bond stores, returns and reads by."""
 
-    version: VersionId
+    version_id: VersionId
     locator: Locator
 
     def to_dict(self) -> JsonObject:
-        return {"version": self.version, "locator": self.locator.to_dict()}
+        return {"version_id": self.version_id, "locator": self.locator.to_dict()}
 
 
 @dataclass(frozen=True)
-class SelfRef:
+class DraftRef:
     """A locator in the version being written, in one of its own citations' supports.
 
-    That version has no ref until its host keeps it, so no citation can name it by ref; once read back, SelfRef is
-    a Ref to it.
+    That version has no ref until its host keeps it, so no citation can name it by ref; once read back, DraftRef is
+    a ContentRef to it.
     """
 
     locator: Locator
 
 
-Support = Ref | SelfRef  # what a citation being written may rest on
+EvidenceRef = ContentRef | DraftRef  # what a citation being written may rest on
 
 
 @dataclass(frozen=True)
 class Citation:
     kind: CitationKind
-    claim: Locator  # part of the document being written
-    supports: list[Support]  # what the claim rests on, in order
+    subject: Locator  # part of the document being written
+    evidence_refs: list[EvidenceRef]  # what the claim rests on, in order
 
 
 @dataclass(frozen=True)
@@ -76,30 +76,30 @@ class StoredCitation:
     """A citation as stored: what it was written as, plus its identity in the version that owns it."""
 
     id: str  # the hash of its kind, claim and supports, as written
-    owner_version: VersionId
+    version_id: VersionId
     kind: CitationKind
-    claim: Locator
-    supports: list[Ref]  # supports inside the owner point at owner_version
+    subject: Locator
+    evidence_refs: list[ContentRef]  # references inside this version point at version_id
 
     def as_written(self) -> Citation:
-        """The citation as it was written and hashed: supports inside its owner are SelfRefs again."""
+        """The citation as it was written and hashed: supports inside its owner are DraftRefs again."""
         return Citation(
-            self.kind, self.claim,
-            [SelfRef(s.locator) if s.version == self.owner_version else s for s in self.supports],
+            self.kind, self.subject,
+            [DraftRef(s.locator) if s.version_id == self.version_id else s for s in self.evidence_refs],
         )
 
     def to_dict(self) -> JsonObject:
         return {
-            "id": self.id, "owner_version": self.owner_version, "kind": self.kind.value,
-            "claim": self.claim.to_dict(), "supports": [s.to_dict() for s in self.supports],
+            "id": self.id, "version_id": self.version_id, "kind": self.kind.value,
+            "subject": self.subject.to_dict(), "evidence_refs": [s.to_dict() for s in self.evidence_refs],
         }
 
 
 @dataclass(frozen=True)
 class Version:
-    """A version: evidence, immutable, named by its host's ref. The host lists it under a name (see Listing).
+    """A version: evidence, immutable, named by its host's ref. The host lists it under a name (see DocumentEntry).
 
-    Its bytes are read with Bond.text or Bond.blob, and its citations with Bond.citations.
+    Its bytes are read with Bond.read_text or Bond.read_bytes, and its citations with Bond.list_citations.
     """
 
     id: VersionId  # the host's ref
@@ -107,12 +107,12 @@ class Version:
     format: Format
 
     def to_dict(self) -> JsonObject:
-        # The viewer's JSON names a version's id "version", as everywhere else in ui/API.md.
-        return {"version": self.id, "content_hash": self.content_hash, "format": self.format.value}
+        # The HTTP viewer adapter retains its existing "version" wire field.
+        return {"version_id": self.id, "content_hash": self.content_hash, "format": self.format.value}
 
 
 @dataclass(frozen=True)
-class Listing:
+class DocumentEntry:
     """A version as its host lists it: under a name, with its ref and format.
 
     The host decides the names and what each names (a file's path, an artifact's alias); Bond keeps no filing, so a
@@ -121,16 +121,16 @@ class Listing:
     """
 
     name: str
-    ref: VersionId
+    version_id: VersionId
     format: Format
     title: str | None = None
 
     def to_dict(self) -> JsonObject:
-        return {"name": self.name, "title": self.title, "ref": self.ref, "format": self.format.value}
+        return {"name": self.name, "title": self.title, "version_id": self.version_id, "format": self.format.value}
 
 
 @dataclass(frozen=True)
-class Workspace:
+class WorkspaceInfo:
     """A self-contained set of documents and their provenance: what an agent is opened on.
 
     Citations point at versions in the workspace, or in the workspaces it links to (a deployment's decision).
@@ -145,20 +145,20 @@ class Workspace:
         return {"id": self.id, "name": self.name, "created_at": self.created_at}
 
 
-class SupportStatus(StrEnum):
+class SourceChainStatus(StrEnum):
     """Reserved outcomes of Bond's built-in structural support check, computed rather than stored.
 
     Application-specific assessments should use their own enums, without redefining these meanings.
     """
 
-    SUPPORTED = "supported"
-    PARTIALLY_SUPPORTED = "partially_supported"
-    UNSUPPORTED = "unsupported"
-    UNKNOWN = "unknown"
+    COMPLETE = "supported"
+    PARTIAL = "partially_supported"
+    INCOMPLETE = "unsupported"
+    UNRESOLVED = "unknown"
     NOT_APPLICABLE = "not_applicable"
 
 
-class SupportReason(StrEnum):
+class SourceChainReason(StrEnum):
     UNDECLARED = "undeclared"
     UNSOURCED = "unsourced"
     UNREACHABLE = "unreachable"  # a version neither in the workspace nor in one it links to
@@ -170,44 +170,44 @@ class SupportReason(StrEnum):
 
 
 @dataclass(frozen=True)
-class Declarations:
-    """Declarations overlapping a selection, and exact gaps under format coverage rules.
+class CitationCoverage:
+    """Citations overlapping a selection, and exact gaps under format coverage rules.
 
     Citations retain their full subject spans. This report makes no recursive support judgment.
     PDF gaps describe uncovered geometry, not extracted text or detected factual assertions.
     """
 
-    ref: Ref
+    content_ref: ContentRef
     citations: tuple[StoredCitation, ...]
-    undeclared: tuple[Ref, ...]
+    uncovered: tuple[ContentRef, ...]
 
     def to_dict(self) -> JsonObject:
-        return {"ref": self.ref.to_dict(), "citations": [c.to_dict() for c in self.citations],
-                "undeclared": [r.to_dict() for r in self.undeclared]}
+        return {"content_ref": self.content_ref.to_dict(), "citations": [c.to_dict() for c in self.citations],
+                "uncovered": [r.to_dict() for r in self.uncovered]}
 
 
 @dataclass(frozen=True)
-class SupportRegion:
-    ref: Ref
-    status: SupportStatus
+class SourceChainRegion:
+    content_ref: ContentRef
+    status: SourceChainStatus
 
     def to_dict(self) -> JsonObject:
-        return {"ref": self.ref.to_dict(), "status": self.status.value}
+        return {"content_ref": self.content_ref.to_dict(), "status": self.status.value}
 
 
 @dataclass(frozen=True)
-class SupportIssue:
-    ref: Ref
-    reason: SupportReason
-    path: tuple[Ref, ...]  # one ordered explanatory route, not necessarily the shortest
+class SourceChainIssue:
+    content_ref: ContentRef
+    reason: SourceChainReason
+    path: tuple[ContentRef, ...]  # one ordered explanatory route, not necessarily the shortest
 
     def to_dict(self) -> JsonObject:
-        return {"ref": self.ref.to_dict(), "reason": self.reason.value,
+        return {"content_ref": self.content_ref.to_dict(), "reason": self.reason.value,
                 "path": [r.to_dict() for r in self.path]}
 
 
 @dataclass(frozen=True)
-class SupportReport:
+class SourceChainReport:
     """Structural support to declared sources, not entailment, authority, or an integrity recheck.
 
     Regions give disjoint coverage outcomes for the queried content; the exact subdivision may change.
@@ -215,58 +215,58 @@ class SupportReport:
     the workspace's currently available evidence; no assessment is stored on a version.
     """
 
-    ref: Ref
-    status: SupportStatus
-    regions: tuple[SupportRegion, ...]
-    issues: tuple[SupportIssue, ...]
+    content_ref: ContentRef
+    status: SourceChainStatus
+    regions: tuple[SourceChainRegion, ...]
+    issues: tuple[SourceChainIssue, ...]
 
     def to_dict(self) -> JsonObject:
-        return {"ref": self.ref.to_dict(), "status": self.status.value,
+        return {"content_ref": self.content_ref.to_dict(), "status": self.status.value,
                 "regions": [r.to_dict() for r in self.regions], "issues": [i.to_dict() for i in self.issues]}
 
 
 @dataclass(frozen=True)
-class Hit:
-    ref: Ref  # the matched text itself
+class SearchMatch:
+    content_ref: ContentRef  # the matched text itself
     workspace: str  # the name of the workspace the version is in: this one, or one it links to
-    names: list[str]  # the names its host lists the version under there
+    document_names: list[str]  # the names its host lists the version under there
     format: Format
     snippet: str
     context: Context  # display aids: line and headings, keys, or row and column
-    declarations: Declarations
+    citation_coverage: CitationCoverage
 
     @property
     def kinds(self) -> frozenset[CitationKind]:
         """All kinds overlapping the match; use declarations for coverage."""
-        return frozenset(c.kind for c in self.declarations.citations)
+        return frozenset(c.kind for c in self.citation_coverage.citations)
 
     def to_dict(self) -> JsonObject:
-        return {"ref": self.ref.to_dict(), "workspace": self.workspace, "names": self.names,
+        return {"content_ref": self.content_ref.to_dict(), "workspace": self.workspace, "document_names": self.document_names,
                 "format": self.format.value, "snippet": self.snippet, "context": self.context.to_dict(),
-                "kinds": sorted(k.value for k in self.kinds), "declarations": self.declarations.to_dict()}
+                "kinds": sorted(k.value for k in self.kinds), "citation_coverage": self.citation_coverage.to_dict()}
 
 
 @dataclass(frozen=True)
-class TraceEdge:
+class ProvenanceTraceEdge:
     """A citation linking a node of a trace to the next ones."""
 
-    node: Ref  # the ref the citation's claim overlaps
+    node: ContentRef  # the ref the citation's claim overlaps
     citation: StoredCitation  # its supports are the next nodes
 
 
 @dataclass(frozen=True)
-class Trace:
+class ProvenanceTrace:
     """Provenance from root down to its sources, as a DAG: each distinct ref is one node."""
 
-    root: Ref
-    nodes: list[Ref]  # nearest first
-    edges: list[TraceEdge]
-    complete: bool  # False if node/depth limits omitted traversal; unreachable versions are reported separately
+    root: ContentRef
+    nodes: list[ContentRef]  # nearest first
+    edges: list[ProvenanceTraceEdge]
+    traversal_complete: bool  # False if node/depth limits omitted traversal; unreachable versions are reported separately
     # Versions of nodes in neither this workspace nor any it links to: nothing more is known of them here.
     unreachable: frozenset[VersionId] = frozenset()
-    support: SupportReport | None = None  # whether root rests on declared sources: check_support of the same walk
+    source_chains: SourceChainReport | None = None  # whether root rests on declared sources: check_support of the same walk
 
-    def edges_at(self, node: Ref) -> list[TraceEdge]:
+    def edges_at(self, node: ContentRef) -> list[ProvenanceTraceEdge]:
         """The edges out of one node: none for an uncited node, one past max_depth, or an unreachable one."""
         return [e for e in self.edges if e.node == node]
 
@@ -278,25 +278,25 @@ class BondError(Exception):
     pass
 
 
-class UnknownVersion(BondError):
+class UnknownVersionId(BondError):
     def __str__(self) -> str:
         return f"unknown version {self.args[0]!r}"
 
 
-class UnknownName(BondError):
+class UnknownDocumentName(BondError):
     def __str__(self) -> str:
         return f"nothing is listed as {self.args[0]!r}"
 
 
-class CorruptVersion(BondError):
+class UnreadableVersion(BondError):
     """A stored version's bytes can't be read as it: they are missing, or aren't well-formed in its format.
 
-    verify() says what is wrong with every version, without raising.
+    verify_provenance() says what is wrong with every version, without raising.
     """
 
     def __init__(self, version: VersionId, reason: str):
         super().__init__(f"version {version[:12]}… can't be read: {reason}")
-        self.version = version
+        self.version_id = version
 
 
 class IssueCode(Enum):
@@ -311,7 +311,7 @@ class IssueCode(Enum):
     QUOTE_MISMATCH = "quote_mismatch"  # QUOTE claim text differs from its support
     CIRCULAR_SUPPORT = "circular_support"  # citations in the document support each other in a loop
     # Policy: what the policy a version is checked against requires.
-    UNCOVERED_CLAIM = "uncovered_claim"  # words no citation covers
+    UNCOVERED_CONTENT = "uncovered_claim"  # words no citation covers
     KIND_NOT_ALLOWED = "kind_not_allowed"  # a citation of a kind the policy doesn't allow
     # Names: never Bond's own checks. A host that lists what is written under the names writers give (bond.folder)
     # raises these from put when it won't put a version where it was asked.
@@ -321,7 +321,7 @@ class IssueCode(Enum):
     # Stored data: only by verify.
     BLOB_MISSING = "blob_missing"  # a version's bytes are gone from its host
     BLOB_MISMATCH = "blob_mismatch"  # a version's bytes don't hash to its content hash
-    ID_MISMATCH = "id_mismatch"  # a citation doesn't hash to its id
+    CITATION_ID_MISMATCH = "id_mismatch"  # a citation doesn't hash to its id
     PIN_MISMATCH = "pin_mismatch"  # what a support's ref names now isn't what it named when it was cited
 
 
@@ -337,10 +337,10 @@ class Issue:
     cycle: tuple[int, ...] = ()  # for CIRCULAR_SUPPORT, the citations in the loop, in the order each rests on the next
     locator: Locator | None = None
     hint: str | None = None
-    version: VersionId | None = None  # set by verify, which checks many versions; None for the one being written
+    version_id: VersionId | None = None  # set by verify, which checks many versions; None for the one being written
 
     def __str__(self) -> str:
-        version = f"{self.version[:12]}…: " if self.version else ""
+        version = f"{self.version_id[:12]}…: " if self.version_id else ""
         support = f", support {self.support_index}" if self.support_index is not None else ""
         where = f" (citation {self.citation_index}{support})" if self.citation_index is not None else ""
         hint = f" Hint: {self.hint}" if self.hint else ""
@@ -349,12 +349,12 @@ class Issue:
 
 class WriteError(BondError):
     def __init__(self, errors: list[Issue]):
-        self.errors = errors
+        self.issues = errors
         super().__init__(f"{len(errors)} error(s):\n" + "\n".join(f"  {e}" for e in errors))
 
     @property
     def codes(self) -> list[IssueCode]:
-        return [e.code for e in self.errors]
+        return [e.code for e in self.issues]
 
 
 @dataclass(frozen=True)

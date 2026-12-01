@@ -23,7 +23,7 @@ export function SourcingLegend() {
       {SOURCINGS.map((s) => (
         <span key={s} className="legend-item" title={SOURCING_LABEL[s]}>
           <span className={`swatch hl-${s}`} />
-          {s === "source" ? "declared source" : s === "uncited" ? "undeclared" : s}
+          {s === "source" ? "declared source" : s === "uncovered" ? "uncovered" : s}
         </span>
       ))}
     </span>

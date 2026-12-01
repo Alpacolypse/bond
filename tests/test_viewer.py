@@ -3,14 +3,14 @@ from collections import Counter
 import pytest
 
 from bond import (
-    ALLOW_GAPS,
+    ALLOW_UNCOVERED_CONTENT,
     Citation,
     CitationKind,
+    ContentRef,
     Format,
     JsonLocator,
-    Ref,
     TextLocator,
-    VersionLocator,
+    WholeVersionLocator,
     details,
 )
 from bond.http import viewer
@@ -20,11 +20,11 @@ from conftest import ingest
 
 @pytest.fixture
 async def summary(bond, case) -> str:
-    return (await bond.write(
+    return (await bond.write_version(
         SUMMARY.encode(),
         await build_citations(bond, case),
         format=Format.MARKDOWN,
-        name="summary",
+        document_name="summary",
     ))
 
 
@@ -41,10 +41,10 @@ async def test_annotations(bond, case, summary):
 
 async def test_annotations_report_exact_gaps(bond, case):
     first = "Water leaking through the bathroom ceiling for 8 weeks."
-    [hit] = [h for h in await bond.search("Water leaking", within=Ref(case["fax"], VersionLocator())) if h.kinds == {CitationKind.TRANSCRIPTION}]
-    v = (await bond.write(first.encode(), [
-        Citation(CitationKind.QUOTE, TextLocator(0, 13), [hit.ref]),
-    ], format=Format.MARKDOWN, policy=ALLOW_GAPS, name="thin"))
+    [hit] = [h for h in await bond.search_text("Water leaking", within=ContentRef(case["fax"], WholeVersionLocator())) if h.kinds == {CitationKind.TRANSCRIPTION}]
+    v = (await bond.write_version(first.encode(), [
+        Citation(CitationKind.QUOTE, TextLocator(0, 13), [hit.content_ref]),
+    ], format=Format.MARKDOWN, policy=ALLOW_UNCOVERED_CONTENT, document_name="thin"))
     [unit] = (await viewer.claim_annotations(bond, v))["units"]
     assert unit["kinds"] == ["quote"]  # the unit is partly cited...
     # ...and the rest of it is a gap, which the viewer marks as uncited.
@@ -56,13 +56,13 @@ async def test_annotations_report_exact_gaps(bond, case):
 
 async def test_trace_nodes_carry_display_data(bond, case):
     content = "One. Two."
-    one = [h for h in await bond.search("Active drip from the bathroom ceiling light fixture.", within=Ref(case["fax"], VersionLocator())) if h.kinds == {CitationKind.TRANSCRIPTION}][0].ref
-    whole = Ref(one.version, JsonLocator(one.locator.path))
-    v = (await bond.write(content.encode(), [
+    one = [h for h in await bond.search_text("Active drip from the bathroom ceiling light fixture.", within=ContentRef(case["fax"], WholeVersionLocator())) if h.kinds == {CitationKind.TRANSCRIPTION}][0].content_ref
+    whole = ContentRef(one.version_id, JsonLocator(one.locator.position_path))
+    v = (await bond.write_version(content.encode(), [
         Citation(CitationKind.PARAPHRASE, TextLocator(0, 4), [whole]),
         Citation(CitationKind.PARAPHRASE, TextLocator(5, 9), [whole]),
-    ], format=Format.MARKDOWN, name="twice"))
-    g = await viewer.trace(bond, Ref(v, VersionLocator()))
+    ], format=Format.MARKDOWN, document_name="twice"))
+    g = await viewer.trace_provenance(bond, ContentRef(v, WholeVersionLocator()))
     ids = [n["id"] for n in g["nodes"]]
     assert len(ids) == len(set(ids)) and g["root"] == ids[0]
     [a, b] = [e for e in g["edges"] if e["from"] == g["root"]]
@@ -78,7 +78,7 @@ async def test_trace_nodes_carry_display_data(bond, case):
 
 async def test_trace_of_a_confidence_reaches_the_transcribed_text(bond, case):
     block = "/result/chunks/0/blocks/0"
-    g = await viewer.trace(bond, await details.locate_pointer(bond, case["fax"], f"{block}/confidence"), max_depth=1)
+    g = await viewer.trace_provenance(bond, await details.locate_pointer(bond, case["fax"], f"{block}/confidence"), max_depth=1)
     [judged] = [n for n in g["nodes"] if n["locator"].get("pointer") == f"{block}/content"]
     assert judged["kinds"] == ["transcription"] and judged["text"] == "FAX COVER SHEET"
 
@@ -90,7 +90,7 @@ async def test_graph(bond, case, summary):
     assert nodes[case["pdf"]]["is_source"] and nodes[case["policy"]]["is_source"]
     assert not nodes[case["fax"]]["is_source"] and not nodes[summary]["is_source"]
     assert nodes[summary]["name"] == "summary"
-    fax_citations = await bond.citations(case["fax"])
+    fax_citations = await bond.list_citations(case["fax"])
     fax = nodes[case["fax"]]
     assert fax["citation_count"] == len(fax_citations)
     # Assessments rest on the OCR output's own transcribed text.
@@ -100,19 +100,19 @@ async def test_graph(bond, case, summary):
     assert all(a != b for a, b in edges) and all(e["id"] == f"{e['from']}->{e['to']}" for e in g["edges"])
     ocr_to_pdf = edges[(case["fax"], case["pdf"])]
     assert ocr_to_pdf["kinds"] == dict(Counter(
-        c.kind.value for c in fax_citations if any(s.version == case["pdf"] for s in c.supports)))
+        c.kind.value for c in fax_citations if any(s.version_id == case["pdf"] for s in c.evidence_refs)))
     assert ocr_to_pdf["count"] == sum(ocr_to_pdf["kinds"].values())
     assert (summary, case["fax"]) in edges and (summary, case["policy"]) in edges
 
 
 async def test_graph_counts_a_citation_once_per_cited_version(bond, case):
-    claim = claim_locator(SUMMARY, "No significant damage to other rooms.")
-    [hit] = [h for h in await bond.search("No significant damage to other rooms.", within=Ref(case["fax"], VersionLocator())) if h.kinds == {CitationKind.TRANSCRIPTION}]
-    [policy] = await bond.search("6 weeks of written notice", within=Ref(case["policy"], VersionLocator()))
-    content = SUMMARY[claim.start:claim.end]
-    v = (await bond.write(content.encode(), [
-        Citation(CitationKind.PARAPHRASE, TextLocator(0, len(content)), [hit.ref, hit.ref, policy.ref]),
-    ], format=Format.MARKDOWN, name="two"))
+    subject = claim_locator(SUMMARY, "No significant damage to other rooms.")
+    [hit] = [h for h in await bond.search_text("No significant damage to other rooms.", within=ContentRef(case["fax"], WholeVersionLocator())) if h.kinds == {CitationKind.TRANSCRIPTION}]
+    [policy] = await bond.search_text("6 weeks of written notice", within=ContentRef(case["policy"], WholeVersionLocator()))
+    content = SUMMARY[subject.start:subject.end]
+    v = (await bond.write_version(content.encode(), [
+        Citation(CitationKind.PARAPHRASE, TextLocator(0, len(content)), [hit.content_ref, hit.content_ref, policy.content_ref]),
+    ], format=Format.MARKDOWN, document_name="two"))
     edges = {(e["from"], e["to"]): e for e in (await viewer.graph(bond))["edges"]}
     assert edges[(v, case["fax"])]["count"] == 1 and edges[(v, case["policy"])]["count"] == 1
 
@@ -121,7 +121,7 @@ async def test_a_summary_names_where_its_version_is_listed(bond):
     v = (await ingest(bond, "note", b"Two."))
     await ingest(bond, "elsewhere", b"Two.")  # the same version, under a second name
     s = viewer.Summaries(bond)
-    summary = await s.summary(await details.version(bond, v))
+    summary = await s.summary(await details.get_version(bond, v))
     assert (summary["name"], summary["documents"]) == ("elsewhere", ["elsewhere", "note"])
 
 
@@ -131,10 +131,10 @@ async def test_a_hub_doesnt_fill_a_neighborhood_with_its_other_citers(bond):
     summaries = []
     for i in range(40):
         content = f"{text} Case {i}."
-        summaries.append(await bond.write(content.encode(), [
-            Citation(CitationKind.QUOTE, TextLocator(0, len(text)), [Ref(policy, TextLocator(0, len(text)))]),
+        summaries.append(await bond.write_version(content.encode(), [
+            Citation(CitationKind.QUOTE, TextLocator(0, len(text)), [ContentRef(policy, TextLocator(0, len(text)))]),
             Citation(CitationKind.UNSOURCED, TextLocator(len(text) + 1, len(content)), []),
-        ], format=Format.MARKDOWN, name=f"summary/{i}"))
+        ], format=Format.MARKDOWN, document_name=f"summary/{i}"))
     # From one summary, two hops out: the policy, and at most fanout of the policy's other citers.
     near = await viewer.neighborhood(bond, summaries[0], depth=2, fanout=10)
     ids = [n["version"] for n in near["nodes"]]

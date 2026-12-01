@@ -24,16 +24,16 @@ from collections.abc import Mapping
 
 from ..jsonvalue import JsonValue
 from ..locators import JsonLocator, PdfLocator
-from ..models import Citation, CitationKind, Ref, VersionId
+from ..models import Citation, CitationKind, ContentRef, VersionId
 from ..parsers import JsonDoc, Malformed
-from . import OutputError
+from . import InvalidImportOutput
 
 PRODUCER = "pypdf"  # the transcriber its output names
 WHOLE_PAGE = (0.0, 0.0, 1.0, 1.0)
 
 
-def transcribe(pdf: bytes, version: VersionId) -> tuple[bytes, list[Citation]]:
-    """Read a PDF's text layer: the output to write, and its citations of the PDF at version. Raises OutputError
+def extract_text_with_citations(pdf: bytes, version: VersionId) -> tuple[bytes, list[Citation]]:
+    """Read a PDF's text layer: the output to write, and its citations of the PDF at version. Raises InvalidImportOutput
     for a PDF pypdf can't read, or one with no text layer (a scan or a fax)."""
     import pypdf
     from pypdf.errors import PyPdfError
@@ -42,25 +42,25 @@ def transcribe(pdf: bytes, version: VersionId) -> tuple[bytes, list[Citation]]:
         reader = pypdf.PdfReader(io.BytesIO(pdf), strict=False)
         texts = [page.extract_text() or "" for page in reader.pages]
     except (PyPdfError, ValueError, KeyError, TypeError) as e:  # what pypdf raises for a damaged file
-        raise OutputError(f"pypdf couldn't read the PDF: {e}") from None
+        raise InvalidImportOutput(f"pypdf couldn't read the PDF: {e}") from None
     if not any(text.strip() for text in texts):
-        raise OutputError("the PDF has no text layer to read (a scan or a fax is a picture of its pages); "
+        raise InvalidImportOutput("the PDF has no text layer to read (a scan or a fax is a picture of its pages); "
                           "transcribe it with an OCR transcriber")
     pages = [{"page": n, "text": text} for n, text in enumerate(texts, 1)]
     output = {"transcriber": PRODUCER, "version": pypdf.__version__, "pages": pages}
     data = (json.dumps(output, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
-    return data, citations(data, version)
+    return data, build_citations(data, version)
 
 
-def citations(output: bytes, pdf: VersionId) -> list[Citation]:
-    """The citations of a text-layer output of the PDF at version pdf. Raises OutputError if it isn't one."""
+def build_citations(output: bytes, pdf: VersionId) -> list[Citation]:
+    """The citations of a text-layer output of the PDF at version pdf. Raises InvalidImportOutput if it isn't one."""
     parsed = JsonDoc.from_bytes(output)
     if isinstance(parsed, Malformed):
-        raise OutputError(f"not {PRODUCER} output: {parsed.reason}")
+        raise InvalidImportOutput(f"not {PRODUCER} output: {parsed.reason}")
     try:
         return _citations(parsed, pdf)
     except ValueError as e:
-        raise OutputError(str(e)) from None
+        raise InvalidImportOutput(str(e)) from None
 
 
 def _citations(output: JsonDoc, pdf: VersionId) -> list[Citation]:
@@ -82,7 +82,7 @@ def _citations(output: JsonDoc, pdf: VersionId) -> list[Citation]:
                 cited.append(Citation(CitationKind.UNSOURCED, JsonLocator(at + (n,)), []))
             elif text.strip():  # an empty page has no text to read
                 cited.append(Citation(CitationKind.TRANSCRIPTION, JsonLocator(at + (n,)),
-                                      [Ref(pdf, PdfLocator(number - 1, WHOLE_PAGE))]))
+                                      [ContentRef(pdf, PdfLocator(number - 1, WHOLE_PAGE))]))
     return cited
 
 

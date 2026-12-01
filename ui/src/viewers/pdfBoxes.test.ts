@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { PdfLocator, Support } from "../api/types";
+import type { PdfLocator, EvidenceDetail } from "../api/types";
 import { makeCitation } from "../testing/fixtures";
 import { citedBoxes } from "./pdfBoxes";
 
 const box = (page: number): PdfLocator => ({ type: "pdf", page, bbox: [0, 0, 0.5, 0.5] });
-const support = (version: string, locator: Support["locator"]): Support => ({
+const support = (version: string, locator: EvidenceDetail["locator"]): EvidenceDetail => ({
   version,
   name: version,
   format: "pdf",

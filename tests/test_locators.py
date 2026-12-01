@@ -1,6 +1,6 @@
 import pytest
 
-from bond import JsonLocator, PdfLocator, TextLocator, VersionLocator
+from bond import JsonLocator, PdfLocator, TextLocator, WholeVersionLocator
 from bond.locators import LocatorError, contains, format_pointer, locator_from_dict, overlaps, parse_pointer
 
 
@@ -89,7 +89,7 @@ def test_pdf_containment_is_geometric():
 
 
 def test_version_locator_contains_everything():
-    v = VersionLocator()
+    v = WholeVersionLocator()
     for loc in [TextLocator(0, 1), JsonLocator((0,)), PdfLocator(0, (0, 0, 1, 1)), v]:
         assert contains(v, loc) and overlaps(v, loc) and overlaps(loc, v)
     assert not contains(TextLocator(0, 1), v)

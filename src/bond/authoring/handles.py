@@ -26,14 +26,14 @@ from typing import NamedTuple
 from urllib.parse import quote, unquote
 
 from ..locators import (
-    CsvLocator,
     JsonLocator,
     Locator,
     LocatorError,
     PdfLocator,
     Span,
+    TableLocator,
     TextLocator,
-    VersionLocator,
+    WholeVersionLocator,
     bbox_problem,
     pointer_problem,
     span_problem,
@@ -76,7 +76,7 @@ class BadHandle:
 def format_handle(version_prefix: str, locator: Locator | Pointer) -> str:
     """A handle for a locator; a JSON value is given as its Pointer, since its locator holds no keys."""
     match locator:
-        case VersionLocator():
+        case WholeVersionLocator():
             return version_prefix
         case TextLocator():
             return f"{version_prefix}@{locator.start}-{locator.end}"
@@ -88,7 +88,7 @@ def format_handle(version_prefix: str, locator: Locator | Pointer) -> str:
             raise TypeError("a JSON value's handle names it by pointer: pass its Pointer (details.pointer)")
         case PdfLocator():
             return f"{version_prefix}:p{locator.page + 1}:" + ",".join(repr(float(v)) for v in locator.bbox)
-        case CsvLocator():
+        case TableLocator():
             lines = (f":r{locator.row + 1}" if locator.row is not None else "") + (
                 f":c{locator.column + 1}" if locator.column is not None else "")
             return version_prefix + lines + _span(locator.span)
@@ -102,7 +102,7 @@ def parse_handle(token: str) -> Handle | BadHandle:
     """The version id prefix and locator a handle names, a JSON value as its Pointer; or why it isn't a handle."""
     m = _HANDLE.fullmatch(token)
     if m is None:
-        return BadHandle(f"{token!r} isn't a handle: it should start with a version id, like the ones search() returns")
+        return BadHandle(f"{token!r} isn't a handle: it should start with a version id, like the ones search_text() returns")
     located = _locator(m.group("rest"))
     if isinstance(located, BadHandle):
         return BadHandle(f"{token!r} isn't a handle: {located.message}")
@@ -111,7 +111,7 @@ def parse_handle(token: str) -> Handle | BadHandle:
 
 def _locator(rest: str) -> Locator | Pointer | BadHandle:
     if rest == "":
-        return VersionLocator()
+        return WholeVersionLocator()
     if r := _RANGE.fullmatch(rest):
         span = (int(r.group(1)), int(r.group(2)))
         return BadHandle(problem) if (problem := span_problem(span)) else TextLocator(*span)
@@ -137,10 +137,10 @@ def _locator(rest: str) -> Locator | Pointer | BadHandle:
         if row == -1 or column == -1:
             return BadHandle("rows and columns are numbered from 1")
         if m.group(3) is None:
-            return CsvLocator(row, column)
+            return TableLocator(row, column)
         span = (int(m.group(3)), int(m.group(4)))
         if row is None or column is None:
             return BadHandle("only a cell can have a range")
-        return BadHandle(problem) if (problem := span_problem(span)) else CsvLocator(row, column, span)
+        return BadHandle(problem) if (problem := span_problem(span)) else TableLocator(row, column, span)
     return BadHandle(f"{rest!r} after the version id isn't a locator (@start-end, /json/pointer, :pN:box, or "
                      ":rN:cN for a table)")

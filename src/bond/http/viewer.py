@@ -24,11 +24,11 @@ from ..api import Bond
 from ..details import covering_kinds
 from ..formats import spec
 from ..jsonvalue import JsonObject, JsonValue
-from ..locators import JsonLocator, Locator, LocatorError, VersionLocator, locator_from_dict
+from ..locators import JsonLocator, Locator, LocatorError, WholeVersionLocator, locator_from_dict
 from ..models import (
     CitationKind,
-    Hit,
-    Ref,
+    ContentRef,
+    SearchMatch,
     StoredCitation,
     Version,
     VersionId,
@@ -228,15 +228,15 @@ class Summaries:
         self.bond = bond
         self._names: dict[VersionId, list[str]] = {}
 
-    async def names(self, v: VersionId) -> list[str]:
+    async def list_document_names(self, v: VersionId) -> list[str]:
         if v not in self._names:
-            self._names[v] = await details.names(self.bond, v)
+            self._names[v] = await details.list_document_names(self.bond, v)
         return self._names[v]
 
     async def summary(self, version: Version) -> VersionSummary:
-        names = await self.names(version.id)
+        names = await self.list_document_names(version.id)
         owner = await details.held_by(self.bond, version.id)
-        home = await owner.find(names[0]) if names else None
+        home = await owner.find_document(names[0]) if names else None
         return {
             "version": version.id, "workspace": owner.workspace.name,
             "content_hash": version.content_hash, "format": version.format.value,
@@ -247,7 +247,7 @@ class Summaries:
     async def detail(self, version: Version) -> VersionDetail:
         """A version's summary, and its text if it has text of its own."""
         summary = await self.summary(version)
-        text = await self.bond.text(Ref(version.id, VersionLocator())) if spec(version.format).has_text else None
+        text = await self.bond.read_text(ContentRef(version.id, WholeVersionLocator())) if spec(version.format).supports_text_queries else None
         return {**summary, "content": text}
 
 
@@ -267,17 +267,17 @@ def unreachable_node(v: VersionId) -> GraphNode:
 
 async def read_node(bond: Bond, summaries: Summaries, v: VersionId, cited: list[StoredCitation]) -> GraphNode:
     """A graph node for a version bond can read, from the citations it was written with."""
-    return node(await summaries.summary(await details.version(bond, v)), len(cited),
-                sum(any(s.version == v for s in c.supports) for c in cited),
-                any(c.kind is CitationKind.SOURCE and isinstance(c.claim, VersionLocator) for c in cited))
+    return node(await summaries.summary(await details.get_version(bond, v)), len(cited),
+                sum(any(s.version_id == v for s in c.evidence_refs) for c in cited),
+                any(c.kind is CitationKind.SOURCE and isinstance(c.subject, WholeVersionLocator) for c in cited))
 
 
-async def shown(bond: Bond, ref: Ref) -> JsonObject:
+async def shown(bond: Bond, ref: ContentRef) -> JsonObject:
     """A ref's locator as the viewer shows it: as stored, but a JSON value by its pointer.
 
     A JSON value in an unreachable version is shown by its stored position: only its version knows the keys."""
     locator = ref.locator
-    if not isinstance(locator, JsonLocator) or await details.owner(bond, ref.version) is None:
+    if not isinstance(locator, JsonLocator) or await details.owner(bond, ref.version_id) is None:
         return locator.to_dict()
     d: JsonObject = {"type": "json", "pointer": await details.pointer(bond, ref)}
     if locator.span is not None:
@@ -285,8 +285,8 @@ async def shown(bond: Bond, ref: Ref) -> JsonObject:
     return d
 
 
-async def shown_ref(bond: Bond, ref: Ref) -> RefView:
-    return {"version": ref.version, "locator": await shown(bond, ref)}
+async def shown_ref(bond: Bond, ref: ContentRef) -> RefView:
+    return {"version": ref.version_id, "locator": await shown(bond, ref)}
 
 
 async def located(bond: Bond, version: VersionId, d: Mapping[str, JsonValue]) -> Locator:
@@ -310,33 +310,33 @@ async def located(bond: Bond, version: VersionId, d: Mapping[str, JsonValue]) ->
     return (await details.locate_pointer(bond, version, pointer, (start, end))).locator
 
 
-async def citations(bond: Bond, cited: list[StoredCitation]) -> list[CitationView]:
+async def serialize_citations(bond: Bond, cited: list[StoredCitation]) -> list[CitationView]:
     """Citations with the text and version names a viewer shows beside them."""
     versions: dict[VersionId, Version | None] = {}
     names = Summaries(bond)
 
     async def version(v: VersionId) -> Version | None:
         if v not in versions:
-            versions[v] = None if await details.owner(bond, v) is None else await details.version(bond, v)
+            versions[v] = None if await details.owner(bond, v) is None else await details.get_version(bond, v)
         return versions[v]
 
     async def name(v: VersionId) -> str:
-        listed = await names.names(v) if await version(v) else []
+        listed = await names.list_document_names(v) if await version(v) else []
         return listed[0] if listed else v[:12]
 
-    async def snippet(r: Ref) -> str | None:
+    async def snippet(r: ContentRef) -> str | None:
         # A whole version's text is the document itself; viewers already have it.
-        return None if isinstance(r.locator, VersionLocator) or await version(r.version) is None else await bond.text(r)
+        return None if isinstance(r.locator, WholeVersionLocator) or await version(r.version_id) is None else await bond.read_text(r)
 
-    async def support(s: Ref) -> SupportView:
-        stored = await version(s.version)
-        return {"version": s.version, "locator": await shown(bond, s), "name": await name(s.version),
+    async def support(s: ContentRef) -> SupportView:
+        stored = await version(s.version_id)
+        return {"version": s.version_id, "locator": await shown(bond, s), "name": await name(s.version_id),
                 "format": stored.format.value if stored else None, "text": await snippet(s), "unreachable": stored is None}
 
     return [
-        {"id": c.id, "owner_version": c.owner_version, "kind": c.kind.value,
-         "claim": await shown(bond, Ref(c.owner_version, c.claim)), "claim_text": await snippet(Ref(c.owner_version, c.claim)),
-         "supports": [await support(s) for s in c.supports]}
+        {"id": c.id, "owner_version": c.version_id, "kind": c.kind.value,
+         "claim": await shown(bond, ContentRef(c.version_id, c.subject)), "claim_text": await snippet(ContentRef(c.version_id, c.subject)),
+         "supports": [await support(s) for s in c.evidence_refs]}
         for c in cited
     ]
 
@@ -371,21 +371,21 @@ async def overview(bond: Bond, graph_limit: int) -> Overview:
     ws = bond.workspace
     unreachable = [v for v in await details.cited_elsewhere(bond) if await details.owner(bond, v) is None]
     return {"workspace": {"id": ws.id, "name": ws.name, "created_at": ws.created_at},
-            "version_count": len(await details.versions(bond)), "document_count": len(await bond.listing()),
+            "version_count": len(await details.versions(bond)), "document_count": len(await bond.list_documents()),
             "unreachable_count": len(unreachable), "graph_limit": graph_limit}
 
 
-async def documents(bond: Bond, q: str = "", offset: int = 0, limit: int = 50) -> DocumentsPage:
+async def list_documents(bond: Bond, q: str = "", offset: int = 0, limit: int = 50) -> DocumentsPage:
     """A page of documents, by name, whose names or titles contain q (ignoring case), with how many match in all."""
     needle = q.casefold()
     matching = sorted(
-        (d for d in await bond.listing() if needle in d.name.casefold() or needle in (d.title or "").casefold()),
+        (d for d in await bond.list_documents() if needle in d.name.casefold() or needle in (d.title or "").casefold()),
         key=lambda d: d.name,
     )
     page: list[DocumentRow] = []
     for d in matching[offset:offset + limit]:
         page.append({
-            "name": d.name, "title": d.title, "ref": d.ref, "format": d.format.value,
+            "name": d.name, "title": d.title, "ref": d.version_id, "format": d.format.value,
         })
     return {"total": len(matching), "offset": offset, "documents": page}
 
@@ -403,7 +403,7 @@ async def neighborhood(
     limit versions in all, nearest first; truncated says some were left out.
     Edges are the citations between included versions.
     """
-    await details.version(bond, center)  # UnknownVersion if there is none
+    await details.get_version(bond, center)  # UnknownVersion if there is none
     owned: dict[VersionId, list[StoredCitation]] = {}
 
     async def cited_by_v(v: VersionId) -> list[StoredCitation]:
@@ -416,8 +416,8 @@ async def neighborhood(
     for _ in range(depth):
         next_frontier = []
         for v in frontier:
-            near = [s.version for c in await cited_by_v(v) for s in c.supports]
-            near += [c.owner_version for c in await details.citing(bond, v)]
+            near = [s.version_id for c in await cited_by_v(v) for s in c.evidence_refs]
+            near += [c.version_id for c in await details.citing(bond, v)]
             brought = 0
             for n in dict.fromkeys(near):
                 if n in seen:
@@ -441,7 +441,7 @@ async def neighborhood(
         cited = await cited_by_v(v)
         nodes.append(await read_node(bond, summaries, v, cited))
         for c in cited:
-            for to in dict.fromkeys(s.version for s in c.supports):
+            for to in dict.fromkeys(s.version_id for s in c.evidence_refs):
                 if to == v or to not in seen:
                     continue
                 e = edges.setdefault((v, to), {"id": f"{v}->{to}", "from": v, "to": to, "count": 0, "kinds": {}})
@@ -452,82 +452,82 @@ async def neighborhood(
 
 async def claim_annotations(bond: Bond, version: VersionId) -> Annotations:
     """A version's claim units, each with the kinds of the citations covering it, and its gaps."""
-    owned = await bond.citations(version)
+    owned = await bond.list_citations(version)
     return {
         "units": [
-            {"locator": await shown(bond, u), "kinds": _values(covering_kinds(owned, u.locator)), "text": await bond.text(u)}
+            {"locator": await shown(bond, u), "kinds": _values(covering_kinds(owned, u.locator)), "text": await bond.read_text(u)}
             for u in await details.claim_units(bond, version)
         ],
-        "gaps": [await shown(bond, g) for g in (await bond.declarations(Ref(version, VersionLocator()))).undeclared]
-        if spec((await details.version(bond, version)).format).has_text else [],
+        "gaps": [await shown(bond, g) for g in (await bond.get_citation_coverage(ContentRef(version, WholeVersionLocator()))).uncovered]
+        if spec((await details.get_version(bond, version)).format).supports_text_queries else [],
     }
 
 
-async def declarations(bond: Bond, ref: Ref) -> DeclarationsView:
+async def get_citation_coverage(bond: Bond, ref: ContentRef) -> DeclarationsView:
     """Direct declarations, with display locators (JSON Pointers rather than stored positions)."""
-    p = await bond.declarations(ref)
-    return {"ref": await shown_ref(bond, ref), "undeclared": [await shown_ref(bond, r) for r in p.undeclared],
-            "citations": [{"id": c.id, "owner_version": c.owner_version, "kind": c.kind.value,
-                           "claim": await shown(bond, Ref(c.owner_version, c.claim)),
-                           "supports": [await shown_ref(bond, r) for r in c.supports]}
+    p = await bond.get_citation_coverage(ref)
+    return {"ref": await shown_ref(bond, ref), "undeclared": [await shown_ref(bond, r) for r in p.uncovered],
+            "citations": [{"id": c.id, "owner_version": c.version_id, "kind": c.kind.value,
+                           "claim": await shown(bond, ContentRef(c.version_id, c.subject)),
+                           "supports": [await shown_ref(bond, r) for r in c.evidence_refs]}
                           for c in p.citations]}
 
 
-async def search_hits(bond: Bond, hits: list[Hit]) -> list[SearchHitView]:
-    return [{"ref": await shown_ref(bond, h.ref), "workspace": h.workspace, "documents": h.names,
+async def search_hits(bond: Bond, hits: list[SearchMatch]) -> list[SearchHitView]:
+    return [{"ref": await shown_ref(bond, h.content_ref), "workspace": h.workspace, "documents": h.document_names,
              "format": h.format.value,
              "snippet": h.snippet, "context": h.context.to_dict(), "kinds": _values(h.kinds),
-             "declarations": await declarations(bond, h.ref)} for h in hits]
+             "declarations": await get_citation_coverage(bond, h.content_ref)} for h in hits]
 
 
-async def check_support(bond: Bond, ref: Ref, *, max_depth: int | None = None, limit: int = 1000) -> SupportReportView:
-    report = await bond.check_support(ref, max_depth=max_depth, limit=limit)
+async def check_source_chains(bond: Bond, ref: ContentRef, *, max_depth: int | None = None, limit: int = 1000) -> SupportReportView:
+    report = await bond.check_source_chains(ref, max_depth=max_depth, max_references=limit)
 
-    async def view(r: Ref) -> RefView:
+    async def view(r: ContentRef) -> RefView:
         # A missing or invalid ancestor can't be shown by pointer: it is shown as stored.
         if await details.locator_problem(bond, r) is not None:
-            return {"version": r.version, "locator": r.locator.to_dict()}
+            return {"version": r.version_id, "locator": r.locator.to_dict()}
         return await shown_ref(bond, r)
 
     return {"ref": await view(ref), "status": report.status.value,
-            "regions": [{"ref": await view(r.ref), "status": r.status.value} for r in report.regions],
-            "issues": [{"ref": await view(i.ref), "reason": i.reason.value, "path": [await view(r) for r in i.path]}
+            "regions": [{"ref": await view(r.content_ref), "status": r.status.value} for r in report.regions],
+            "issues": [{"ref": await view(i.content_ref), "reason": i.reason.value, "path": [await view(r) for r in i.path]}
                        for i in report.issues]}
 
 
-async def trace(bond: Bond, ref: Ref, max_depth: int | None = None) -> TraceView:
-    """bond.trace with node ids and each node's name, format, covering kinds and text; an unreachable node has
+async def trace_provenance(bond: Bond, ref: ContentRef, max_depth: int | None = None) -> TraceView:
+    """bond.trace_provenance with node ids and each node's name, format, covering kinds and text; an unreachable node has
     only its id and locator."""
-    t = await bond.trace(ref, max_depth)
+    t = await bond.trace_provenance(ref, max_depth)
     owned: dict[VersionId, list[StoredCitation]] = {}
     summaries = Summaries(bond)
     nodes: list[TraceNode] = []
     for r in t.nodes:
-        v = r.version
+        v = r.version_id
         if v in t.unreachable:
             nodes.append({"id": await node_id(bond, r), "version": v, "name": v[:12], "format": None,
                           "locator": await shown(bond, r), "kinds": [], "text": None, "unreachable": True})
             continue
         if v not in owned:
-            owned[v] = await bond.citations(v)
-        version = await details.version(bond, v)
-        listed = await summaries.names(v)
+            owned[v] = await bond.list_citations(v)
+        version = await details.get_version(bond, v)
+        listed = await summaries.list_document_names(v)
         nodes.append({
             "id": await node_id(bond, r), "version": v, "name": listed[0] if listed else v[:12],
             "format": version.format.value, "locator": await shown(bond, r),
-            "kinds": _values(covering_kinds(owned[v], r.locator)), "text": await bond.text(r), "unreachable": False,
+            "kinds": _values(covering_kinds(owned[v], r.locator)), "text": await bond.read_text(r), "unreachable": False,
         })
     edges: list[TraceEdgeView] = [
         {"citation_id": e.citation.id, "kind": e.citation.kind.value, "from": await node_id(bond, e.node),
-         "to": [await node_id(bond, s) for s in e.citation.supports],
-         "claim": await shown(bond, Ref(e.citation.owner_version, e.citation.claim))}
+         "to": [await node_id(bond, s) for s in e.citation.evidence_refs],
+         "claim": await shown(bond, ContentRef(e.citation.version_id, e.citation.subject))}
         for e in t.edges
     ]
     return {"root": await node_id(bond, t.root), "nodes": nodes, "edges": edges}
 
 
-async def node_id(bond: Bond, ref: Ref) -> str:
-    return f"{ref.version}:{json.dumps(await shown(bond, ref), sort_keys=True, separators=(',', ':'))}"
+async def node_id(bond: Bond, ref: ContentRef) -> str:
+    return f"{ref.version_id}:{json.dumps(await shown(bond, ref), sort_keys=True, separators=(',', ':'))}"
 
 
 def _values(kinds: frozenset[CitationKind]) -> list[str]:

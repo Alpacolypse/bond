@@ -27,12 +27,12 @@ describe("JsonViewer", () => {
     ],
   };
 
-  it("marks a gap inside a partly cited string, and a whole uncited value, as uncited", () => {
+  it("marks a gap inside a partly cited string, and a whole uncovered value, as uncovered", () => {
     expect(highlighted(content, annotations, "cited")).toEqual(["Habitability defect"]);
-    expect(highlighted(content, annotations, "uncited")).toEqual([", water intrusion", "42"]);
+    expect(highlighted(content, annotations, "uncovered")).toEqual([", water intrusion", "42"]);
   });
 
-  it("marks nothing uncited when there are no gaps", () => {
-    expect(highlighted(content, { ...annotations, gaps: [] }, "uncited")).toEqual([]);
+  it("marks nothing uncovered when there are no gaps", () => {
+    expect(highlighted(content, { ...annotations, gaps: [] }, "uncovered")).toEqual([]);
   });
 });
