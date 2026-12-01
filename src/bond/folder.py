@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 import uuid
 from collections.abc import Generator, Mapping, Sequence
@@ -301,7 +302,12 @@ class FolderBackend:
                 if time.monotonic() > deadline:
                     raise BondError(f"another writer has held {lock} for {LOCK_TIMEOUT:.0f}s; if none is running, "
                                     "remove it") from None
-                time.sleep(0.01)
+            except PermissionError:
+                # Windows can deny creation while the previous lock is still pending deletion.
+                # Retry within the same deadline; persistent permission failures retain their error.
+                if sys.platform != "win32" or time.monotonic() > deadline:
+                    raise
+            time.sleep(0.01)
         try:
             yield
         finally:
