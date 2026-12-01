@@ -22,8 +22,7 @@ a 404), and where it appears it is marked `"unreachable": true` and only its id,
 
 The viewer adapter preserves this wire contract independently of Python model names. Python uses
 `ContentRef.version_id`, `Citation.subject`, `Citation.evidence_refs`, and `CitationCoverage.uncovered`;
-the corresponding viewer fields below retain their existing spellings. See the
-[naming migration](../docs/naming-migration.md).
+the corresponding viewer fields below retain their existing spellings.
 
 **Locator**: the `to_dict()` form from `bond.locators`, except that JSON positions are translated to pointers.
 
