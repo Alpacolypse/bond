@@ -549,3 +549,21 @@ async def test_trace_reports_status_and_where_support_falls_short(bond, case):
 async def test_trace_refuses_a_handle_that_names_nothing(bond, case):
     with pytest.raises(ToolError, match="search"):
         await Tools(bond).trace("nothing@1-2")
+
+
+async def test_a_dry_run_sees_the_hosts_refusal_and_a_write_says_where_it_went(bond, case):
+    tools = Tools(bond)
+    first = written(await tools.write("findings", await summary(tools)))
+    assert first.documents == ["findings"]
+    # The folder won't replace a file without its base: a dry run says so, as the write would. (The same draft again
+    # would be a retry, which it allows.)
+    changed = (await summary(tools)).replace("Findings", "Results")
+    [issue] = refused(await tools.write("findings", changed, dry_run=True))
+    assert "already exists" in issue
+
+
+async def test_an_unnamed_change_keeps_the_name_its_base_is_listed_under(bond, case):
+    tools = Tools(bond)
+    first = written(await tools.write("findings", await summary(tools)))
+    edited = written(await tools.edit(None, [Edit("Findings", "Results")], first.base))
+    assert edited.documents == ["findings"] and edited.base != first.base

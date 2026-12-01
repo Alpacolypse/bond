@@ -21,7 +21,7 @@ from typing import Any, Concatenate
 
 from . import derived, kinds
 from .formats import parse, sniff, spec
-from .host import Corpus, Reads
+from .host import Checks, Corpus, Reads
 from .ids import citation_id, hash_bytes
 from .locators import CsvLocator, JsonLocator, Locator, PdfLocator, TextLocator, VersionLocator, contains, overlaps
 from .manifest import Output, Record, manifest
@@ -298,18 +298,25 @@ class Bond:
         SelfRef(locator) points into the version being written; such supports must not form a loop.
 
         name and replaces are the writer's word on where the version goes: what to call it, and the version it
-        changes. Bond checks neither and files nothing; it passes them to the host's put, which may use them (a
-        folder writes the file of that name) or refuse (a folder won't replace a file the writer didn't start from).
+        changes. Bond checks neither and files nothing; it passes them to the host, which may use them (a folder
+        writes the file of that name) or refuse (a folder won't replace a file the writer didn't start from).
+
+        A host that checks what it keeps (bond.host.Checks: a schema, a name) is asked here too, and its issues come
+        back with Bond's, so a check that passes is one put won't refuse for anything the host could see then.
         """
         data = content.encode("utf-8") if isinstance(content, str) else content
         fmt = format or sniff(data)
-        cited = [s.version for c in citations for s in c.supports if isinstance(s, Ref)]
+        cited = list(dict.fromkeys(s.version for c in citations for s in c.supports if isinstance(s, Ref)))
         await self._prefetch(cited, blobs=True)
         issues = _name_issues(name) + await self._check(data, fmt, citations, policy, frozenset())
+        # Pin what can be read; a support that can't is an issue already, and the output is never put.
+        pins = {v: await self._pin(v) for v in cited if await self._owner(v) is not None}
+        output = Output(data, fmt, manifest(hash_bytes(data), fmt, citations, pins), name, replaces)
+        if isinstance(self.corpus, Checks) and not isinstance(parse(fmt, data), Malformed):
+            issues += await self.corpus.check(output)
         if issues:
             raise WriteError(issues)
-        pins = {v: await self._pin(v) for v in dict.fromkeys(cited)}
-        return Output(data, fmt, manifest(hash_bytes(data), fmt, citations, pins), name, replaces)
+        return output
 
     async def put(self, output: Output) -> VersionId:
         """Hand a version check() made to the host to keep, and return the ref it is kept under. Raises WriteError

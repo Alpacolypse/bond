@@ -54,6 +54,8 @@ Everything a host writes through Bond takes the same path: an agent's draft thro
 
 Running a producer (Reducto, an OCR service) is the host's too. `bond.importers` has functions that cite the outputs Bond knows ([python-api.md](python-api.md#transcriptions)), and a host writes its own for its own formats. For a JSON output, that is a list of what each value rests on, by JSON Pointer: `cite_json(output, [JsonCitation(kind, pointer, supports), ...])` cites those and everything else `unsourced`.
 
+A host that checks what it keeps (an artifact schema, a name it can list a write under) implements `bond.host.Checks`: `check(output) -> Sequence[Issue]`. `Bond.check` asks it, and returns its issues with Bond's own, so a dry run sees everything `put` would refuse for; `put` still refuses whatever changed in between. The folder checks names there (`invalid_name`, `name_taken`, `stale_base`).
+
 A host that adds sources through Bond's own tools (`bond add`, the app view) implements `bond.host.AddsSources` (`add(name, data, format, replace=False)`); the folder does. Most hosts get sources their own way, and an agent never adds one.
 
 ## The manifest

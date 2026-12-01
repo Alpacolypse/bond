@@ -54,18 +54,18 @@ async def test_a_folder_refuses_to_replace_what_the_writer_didnt_start_from(bond
     assert (await bond.ref("note")) == a
 
 
-async def test_bond_checks_no_name_but_a_blank_one(bond):
-    # Bond's checks know nothing of what a name holds: planning finds only the content's issues.
+async def test_a_check_reports_the_hosts_issues_with_bonds_own(bond):
+    # A folder checks where a write goes (bond.host.Checks), so a check, and a dry run, sees what put would refuse.
     await bond.write(b"One.", source(), format=Format.MARKDOWN, name="note")
     with pytest.raises(WriteError) as e:
         await bond.check(b"Uncited claim.", [], format=Format.MARKDOWN, name="note")
-    assert e.value.codes == [E.UNCOVERED_CLAIM]
+    assert sorted(c.value for c in e.value.codes) == ["name_taken", "uncovered_claim"]
     with pytest.raises(WriteError) as e:
         await bond.write(b"One.", source(), format=Format.MARKDOWN, name="  ")
-    assert e.value.codes == [E.INVALID_NAME]
+    assert E.INVALID_NAME in e.value.codes
     # A folder keeps every write in a file, so it needs a name.
     with pytest.raises(WriteError) as e:
-        await bond.write(b"One.", source(), format=Format.MARKDOWN)
+        await bond.check(b"One.", source(), format=Format.MARKDOWN)
     assert e.value.codes == [E.INVALID_NAME]
 
 

@@ -122,25 +122,24 @@ class Folder:
     async def records(self, refs: Sequence[VersionId]) -> Mapping[VersionId, bytes]:
         return {v: body for v in refs if (body := self._manifest(v)) is not None}
 
+    async def check(self, output: Output) -> Sequence[Issue]:
+        """Why the folder wouldn't put output where it asks to go (bond.host.Checks): a name that isn't a path in the
+        folder, or one that would replace a file other than the version it says it replaces (stale_base), or replace
+        one without saying so (name_taken)."""
+        return self._placement(output)
+
     async def put(self, output: Output) -> VersionId:
         """Keep a version in the file output.name: its manifest, then the note of what the file holds, then the file.
-        Refuses (WriteError) a name that isn't a path in the folder, and a write that would replace a file other than
-        the version it says it replaces (stale_base), or replace one without saying so (name_taken)."""
-        if output.name is None:
-            raise WriteError([Issue(IssueCode.INVALID_NAME, "a folder keeps each document in a file: name it")])
-        name, ref = output.name, VersionId(output.digest)
-        path = self._path(name)
+        Refuses (WriteError) whatever check would find, checked again under the lock."""
         with self._lock():
-            current = next((d.ref for d in self._listing() if d.name == name), None)
-            if current == ref and _read(path) == output.data:  # kept already: a retry
+            if issues := self._placement(output):
+                raise WriteError(issues)
+            name, ref = output.name, VersionId(output.digest)
+            assert name is not None  # placement refuses a nameless output
+            path = self._file(name)
+            if (next((d.ref for d in self._listing() if d.name == name), None) == ref
+                    and _read(path) == output.data):  # kept already: a retry
                 return ref
-            if current is not None and output.replaces is None:
-                raise WriteError([Issue(IssueCode.NAME_TAKEN, f"{name!r} already exists",
-                                        hint="pass the version it holds as the one this replaces, or choose a new name")])
-            if output.replaces is not None and current != output.replaces:
-                now_holds = "no longer exists" if current is None else f"holds {current[:12]}… now"
-                raise WriteError([Issue(IssueCode.STALE_BASE, f"{name!r} {now_holds}, not {output.replaces[:12]}…",
-                                        hint="read it again, reconcile your changes with it, and write again")])
             _create(self.meta / "manifests" / f"{ref}.json", output.manifest)
             self._note(name, ref=ref, format=None)
             if _read(path) != output.data:
@@ -180,6 +179,27 @@ class Folder:
         return sorted(changed)
 
     # --- the folder ---
+
+    def _placement(self, output: Output) -> list[Issue]:
+        """Why output can't go in the file it names, as the folder stands now."""
+        if output.name is None:
+            return [Issue(IssueCode.INVALID_NAME, "a folder keeps each document in a file: name it")]
+        try:
+            self._path(output.name)
+        except WriteError as e:
+            return list(e.errors)
+        name, ref = output.name, VersionId(output.digest)
+        current = next((d.ref for d in self._listing() if d.name == name), None)
+        if current == ref:  # kept already, or the same again: a retry
+            return []
+        if current is not None and output.replaces is None:
+            return [Issue(IssueCode.NAME_TAKEN, f"{name!r} already exists",
+                          hint="pass the version it holds as the one this replaces, or choose a new name")]
+        if output.replaces is not None and current != output.replaces:
+            now_holds = "no longer exists" if current is None else f"holds {current[:12]}… now"
+            return [Issue(IssueCode.STALE_BASE, f"{name!r} {now_holds}, not {output.replaces[:12]}…",
+                          hint="read it again, reconcile your changes with it, and write again")]
+        return []
 
     def _names(self) -> _Names:
         path = self.meta / "names.json"

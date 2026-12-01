@@ -167,6 +167,7 @@ class Written:
 
     base: str  # the handle of the version written: the base for the next change
     support: SupportStatus  # whether all of it rests on declared sources
+    documents: list[str]  # the names its host lists it under: how to read, search and cite it by name
     status: Literal["written"] = "written"
 
 
@@ -411,29 +412,33 @@ async def _evidence_of(bond: Bond, version: VersionId) -> list[Evidence]:
 
 
 async def write(
-    bond: Bond, document: str, draft: str, base: str | None = None, *, policy: Policy, dry_run: bool = False,
+    bond: Bond, document: str | None, draft: str, base: str | None = None, *, policy: Policy, dry_run: bool = False,
     format: Format | None = None,
 ) -> Outcome:
-    """Write draft (the whole document, citations written in, as read(citations=True) shows it) as document, starting
-    from base.
+    """Write draft (the whole document, citations written in, as read(citations=True) shows it), starting from base.
 
     base is the handle read() returned for the version this changes, or the base of the last write's outcome; leave
-    it out to write a new document, in format (else the one its name's suffix names, if writable, else
-    DEFAULT_FORMAT). A change keeps its base's format. Where the version goes is the host's: Bond passes it the name
-    and base, and a host that lists writes by name (a folder) refuses one that would replace something other than
-    the base. JSON is stored in one layout (see jsonmarkup.canonical), so a document laid out otherwise is reformatted
-    by its first write. With dry_run, nothing is written: the issues are what a write would find.
+    it out to write a new document, in format (else the one document's suffix names, if writable, else
+    DEFAULT_FORMAT). A change keeps its base's format. document is what to call it: a host that lists writes under
+    writers' names (a folder) needs one for a new document; a change, unnamed, goes under the name its base is listed
+    under. A host that names writes itself (an event log of artifacts) needs none. The outcome says the names the
+    host lists the version under. JSON is stored in one layout (see jsonmarkup.canonical), so a document laid out
+    otherwise is reformatted by its first write. With dry_run, nothing is written: the issues are what a write would
+    find, the host's included.
     """
     base_version: VersionId | None = None
     if base is None:
-        named = from_suffix(PurePosixPath(document).suffix)
+        named = None if document is None else from_suffix(PurePosixPath(document).suffix)
         fmt = format or (named if named in CODECS else DEFAULT_FORMAT)
     else:
         started = await _whole_version(bond, base, document)
         if isinstance(started, Problem):
             return Refused([started.message])
         base_version, fmt = started, (await details.version(bond, started)).format
-    mismatch = [f"{document!r} is {fmt.value}; a change keeps its base's format"] if format not in (None, fmt) else []
+        if document is None and (listed := await details.names(bond, started)):
+            document = listed[0]
+    label = document or "the draft"
+    mismatch = [f"{label!r} is {fmt.value}; a change keeps its base's format"] if format not in (None, fmt) else []
     codec = CODECS.get(fmt)
     if codec is None:
         return Refused(mismatch + [f"{fmt.value} documents can't be written yet (only "
@@ -452,16 +457,18 @@ async def write(
         if dry_run:
             return Checked()
         version = await bond.put(output)
-    except WriteError as e:  # every issue the write would be refused for, or the host's refusal of where it goes
-        return Refused(_explain(e.errors, compiled, codec, document))
+    except WriteError as e:  # every issue the write would be refused for, the host's included
+        return Refused(_explain(e.errors, compiled, codec, label))
     whole = Ref(version, VersionLocator())
-    return Written(await _handle(bond, whole), (await bond.check_support(whole, limit=SUPPORT_LIMIT)).status)
+    return Written(await _handle(bond, whole), (await bond.check_support(whole, limit=SUPPORT_LIMIT)).status,
+                   await details.names(bond, version))
 
 
 async def edit(
-    bond: Bond, document: str, edits: Sequence[Edit], base: str, *, policy: Policy, dry_run: bool = False,
+    bond: Bond, document: str | None, edits: Sequence[Edit], base: str, *, policy: Policy, dry_run: bool = False,
 ) -> Outcome:
-    """Apply find-and-replace edits, in order, to the draft of the base version, and write the result as document.
+    """Apply find-and-replace edits, in order, to the draft of the base version, and write the result: as document,
+    or unnamed, under the name the base is listed under (see write).
 
     The edits apply to what read(citations=True) showed for that base. Every edit must apply and the result must pass the
     policy, or nothing is written.
@@ -469,10 +476,11 @@ async def edit(
     started = await _whole_version(bond, base, document)
     if isinstance(started, Problem):
         return Refused([started.message])
+    label = document or next(iter(await details.names(bond, started)), "the draft")
     if not await details.readable(bond, started):
-        return Refused([f"{document!r} can't be edited: the version Bond checked was changed or removed where the "
+        return Refused([f"{label!r} can't be edited: the version Bond checked was changed or removed where the "
                         f"workspace keeps its files. Write the whole document again with base={base!r}"])
-    text = await _render(bond, document, started)
+    text = await _render(bond, label, started)
     if isinstance(text, Problem):
         return Refused([text.message])
     problems: list[str] = []
@@ -487,7 +495,7 @@ async def edit(
     return await write(bond, document, text, base, policy=policy, dry_run=dry_run)
 
 
-async def _whole_version(bond: Bond, base: str, document: str) -> VersionId | Problem:
+async def _whole_version(bond: Bond, base: str, document: str | None) -> VersionId | Problem:
     """The version a base names, or why it names none: a base is the handle of a whole version."""
     ref = await _resolve(bond, base)
     if isinstance(ref, Problem):
@@ -495,7 +503,8 @@ async def _whole_version(bond: Bond, base: str, document: str) -> VersionId | Pr
             return Problem(f"base {ref.message}")
         # A host need keep nothing it no longer lists (a folder keeps no old bytes): a base that names nothing here
         # is most likely what the document held before someone else changed it.
-        return Problem(f"base {base!r} names no version here: if {document!r} changed since the base you started "
+        what = "the document" if document is None else repr(document)
+        return Problem(f"base {base!r} names no version here: if {what} changed since the base you started "
                        "from, read it again (with citations) and redo your change")
     if ref.locator.addresses is not Addresses.WHOLE:
         return Problem(f"base {base!r} names part of a version; pass the base read() returned, which names a whole one")
@@ -669,9 +678,9 @@ class Tools:
     async def trace(self, handle: str, limit: int = 30) -> Chain:
         return await trace(self.bond, handle, limit)
 
-    async def write(self, document: str, draft: str, base: str | None = None, dry_run: bool = False,
+    async def write(self, document: str | None, draft: str, base: str | None = None, dry_run: bool = False,
               format: Format | None = None) -> Outcome:
         return await write(self.bond, document, draft, base, policy=self.policy, dry_run=dry_run, format=format)
 
-    async def edit(self, document: str, edits: Sequence[Edit], base: str, dry_run: bool = False) -> Outcome:
+    async def edit(self, document: str | None, edits: Sequence[Edit], base: str, dry_run: bool = False) -> Outcome:
         return await edit(self.bond, document, edits, base, policy=self.policy, dry_run=dry_run)

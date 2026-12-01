@@ -7,7 +7,8 @@ read them, and gives Bond a Corpus over one workspace:
 - catalog: what the caller may list and search, each a Listing (a name, the version's ref and its format);
 - read: bytes by ref, for refs the caller may read;
 - records: the manifest kept beside each version Bond wrote;
-- put: keep a version Bond checked (its bytes and manifest), and say its ref.
+- put: keep a version Bond checked (its bytes and manifest), and say its ref;
+- optionally (Checks), check: why it wouldn't keep a version, asked while Bond checks it.
 
 A ref is the host's own name for a version (an artifact ref, an object key, a content hash), and never changes what
 it names: that is all Bond asks of it. Bond keeps no filing. It never says what a name holds now or held before, and
@@ -30,6 +31,7 @@ from .models import (
     CitationEdge,
     CitationKind,
     Format,
+    Issue,
     Listing,
     StoredCitation,
     Version,
@@ -70,6 +72,18 @@ class Corpus(Protocol):
         gives back. Returns the ref it is kept under; from then on read and records answer for that ref. Putting the
         same output again is harmless, and may return the same ref. A host that lists what is written under writers'
         names may refuse with WriteError (bond.models: invalid_name, name_taken, stale_base)."""
+        ...
+
+
+@runtime_checkable
+class Checks(Protocol):
+    """A corpus that checks what it keeps before Bond's check passes it: an artifact schema, a name it can list it
+    under. Optional: Bond.check asks a corpus that has it and returns its issues with Bond's own, so a dry run sees
+    them; put still refuses (WriteError) what changed in between."""
+
+    async def check(self, output: Output) -> Sequence[Issue]:
+        """Why the host wouldn't put output, as issues (bond.models: invalid_content, invalid_name, name_taken,
+        stale_base, or its own message under one of those codes); empty if it would."""
         ...
 
 

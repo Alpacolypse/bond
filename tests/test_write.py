@@ -574,12 +574,11 @@ async def test_a_checked_write_stores_nothing(bond, case):
     assert await write_summary(bond, case, citations=citations)
 
 
-async def test_a_checked_write_knows_nothing_of_names_and_the_folder_refuses_on_put(bond, case):
+async def test_a_checked_write_reports_the_folders_refusals_too(bond, case):
     first = await write_summary(bond, case)
     edited = SUMMARY.replace("No significant damage to other rooms.", "No damage to other rooms.")
-    # Bond's checks are of the content: the name is taken, but only the host's put says so.
-    assert [i.code for i in await planned_issues(bond, "summary_case_001", edited, [])] == [E.UNCOVERED_CLAIM] * len(
-        await planned_issues(bond, "summary_case_001", edited, []))
+    codes = {i.code for i in await planned_issues(bond, "summary_case_001", edited, [])}  # no base: the name is taken
+    assert codes == {E.UNCOVERED_CLAIM, E.NAME_TAKEN}
     note = await bond.write("A note.", [Citation(CitationKind.SOURCE, VersionLocator(), [])], name="note")
     newer = await bond.write(
         "A newer note.",
@@ -587,9 +586,9 @@ async def test_a_checked_write_knows_nothing_of_names_and_the_folder_refuses_on_
         replaces=note,
         name="note",
     )
-    with pytest.raises(WriteError) as exc:  # a base the file has moved past
-        await bond.write("Another.", [Citation(CitationKind.SOURCE, VersionLocator(), [])], replaces=note, name="note")
-    assert exc.value.codes == [E.STALE_BASE]
+    [stale] = await planned_issues(bond, "note", "Another.", [Citation(CitationKind.SOURCE, VersionLocator(), [])],
+                                   replaces=note)  # a base the file has moved past
+    assert stale.code is E.STALE_BASE
     assert (await bond.ref("note")) == newer
     assert (await bond.ref("summary_case_001")) == first
 

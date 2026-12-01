@@ -32,13 +32,13 @@ async def test_an_agent_works_on_a_host_whose_refs_are_its_own():
     assert policy.startswith("log://")  # the host's ref, nothing Bond made
     tools = Tools(bond)
     [hit] = await tools.search("6 weeks of written notice")
-    out = written(await tools.write("summary", f'<bond:cite kind="quote" from="{hit.handle}">6 weeks of written '
-                                               "notice</bond:cite>\n"))
+    out = written(await tools.write(None, f'<bond:cite kind="quote" from="{hit.handle}">6 weeks of written '
+                                          "notice</bond:cite>\n"))  # no name: this host names what it keeps
     assert out.support is SupportStatus.SUPPORTED
     [put] = host.puts
-    assert (put.name, put.replaces) == ("summary", None)  # the writer's words, passed on; this host ignores them
+    assert (put.name, put.replaces) == (None, None)
     [summary] = [d for d in await bond.listing() if d.ref != policy]
-    assert summary.name == summary.ref[-12:]  # the host names it, not the writer
+    assert out.documents == [summary.name] == [summary.ref[-12:]]  # the outcome says what the host named it
     assert await bond.verify(summary.ref) == []
     trace = await bond.trace(Ref(summary.ref, VersionLocator()))
     assert {n.version for n in trace.nodes} == {summary.ref, policy}

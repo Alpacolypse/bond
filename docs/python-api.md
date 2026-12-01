@@ -69,7 +69,7 @@ Within one call, Bond reads each thing it needs from its host once, in batches, 
 | `listing()` | Every `Listing` (`name`, `ref`, `format`, `title`) the host lists. |
 | `find(name)`, `ref(name)` | What the host lists under a name: `find` gives the `Listing` or `None`; `ref` gives its version's ref, or raises `UnknownName`. |
 
-Bond keeps no filing ([hosts.md](hosts.md#no-filing)): a write is a new version, and the host decides what its catalog lists under which name. A name, if a writer gives one, must not be blank (`invalid_name`). To check a write without doing it, `check` and don't `put`: that is how the agent tools' `dry_run` works.
+Bond keeps no filing ([hosts.md](hosts.md#no-filing)): a write is a new version, and the host decides what its catalog lists under which name. A name, if a writer gives one, must not be blank (`invalid_name`). To check a write without doing it, `check` and don't `put`: that is how the agent tools' `dry_run` works. A host that checks what it keeps (`bond.host.Checks`: a folder's names, an artifact schema) is asked during `check`, and its issues come back with Bond's.
 
 To add a source to a host that takes them through Bond (`bond.host.AddsSources`, as a folder does), `bond.sources.add(bond, name, bytes_or_path, format=None, replace=False)` checks Bond can read it and returns its ref.
 

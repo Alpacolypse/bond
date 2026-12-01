@@ -66,11 +66,11 @@ budget) or not_applicable (nothing that needs support). Prefer supported evidenc
 search(workspace, phrase, within=<passage handle>). Copy handles from search results; never make one up.
    trace(workspace, handle) gives the same support status with the reasons it falls short, and what the span \
 rests on, hop by hop, down to its sources, each with its own handle. Neither evaluates whether a claim is true.
-3. write(workspace, document, draft) creates a document. To change one, read(workspace, document, \
-citations=true) gives it with its citations written in as tags, and its base; then edit(workspace, document, \
-edits, base) changes that text, or write(workspace, document, draft, base) replaces it. Each successful write \
-returns the next base, and the support status of what you wrote. If someone else changed the document since your \
-base, read it again with citations=true.
+3. write(workspace, draft, document=NAME) creates a document. To change one, read(workspace, document, \
+citations=true) gives it with its citations written in as tags, and its base; then edit(workspace, edits, base) \
+changes that text, or write(workspace, draft, base=base) writes it whole. Each successful write returns the next \
+base, the support status of what you wrote, and the documents it is listed as. If someone else changed the \
+document since your base, read it again with citations=true.
 
 Markdown drafts cite with inline tags around the text they cover:
   <bond:cite kind="quote" from="HANDLE">text exactly as the handle's span has it</bond:cite>
@@ -264,23 +264,26 @@ def authoring_tools(served: Served) -> list[ServedTool]:
 
     @tool(writing)
     async def write(
-        workspace: str, document: str, draft: str, base: str | None = None, dry_run: bool = False,
+        workspace: str, draft: str, document: str | None = None, base: str | None = None, dry_run: bool = False,
         format: Writable | None = None,
     ) -> Outcome:
-        """Write a whole draft, citations written in, as the document's next version in `workspace`.
+        """Write a whole draft, citations written in, in `workspace`.
 
-        Leave `base` out only to create a new document, in `format` (else as its name's suffix says, else
-        markdown); to change one, pass the base from read() or from your last write. The outcome's status says
-        what happened: "written", with the base for the next change and the support status of what was written;
-        "refused", with issues saying what to fix, and nothing written; or with dry_run, "checked" if nothing would
-        stop the write.
+        To create a document, name it with `document` (some workspaces name what you write themselves, and need
+        none), in `format` (else as its name's suffix says, else markdown). To change one, pass the base from read()
+        or from your last write; it keeps its name unless you give another. The outcome's status says what
+        happened: "written", with the base for the next change, the support status of what was written, and the
+        documents it is listed as; "refused", with issues saying what to fix, and nothing written; or with dry_run,
+        "checked" if nothing would stop the write.
         """
         fmt = Format(format) if format is not None else None
         return await tools(workspace).write(document, draft, base, dry_run, fmt)
 
     @tool(writing)
-    async def edit(workspace: str, document: str, edits: list[Edit], base: str, dry_run: bool = False) -> Outcome:
-        """Find-and-replace edits on the text read(citations=true) showed for `base`, applied in order, then written.
+    async def edit(workspace: str, edits: list[Edit], base: str, document: str | None = None,
+                   dry_run: bool = False) -> Outcome:
+        """Find-and-replace edits on the text read(citations=true) showed for `base`, applied in order, then written,
+        under the name the base is listed as unless `document` gives another.
 
         Each edit's `old` must occur exactly once in the text (tags included), unless replace_all. Every
         edit must apply and the result must pass, or nothing is written.

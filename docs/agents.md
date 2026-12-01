@@ -19,8 +19,8 @@ hit = next(h for h in hits if h.support is SupportStatus.SUPPORTED)
 # The same words also appear, unsourced, in Reducto's chunk-level text: those hits come back "unsupported".
 
 out = await tools.write("notes", f'<bond:cite kind="quote" from="{hit.handle}">No significant damage to other rooms.</bond:cite>')
-# Written(base="…", support=SupportStatus.SUPPORTED): the base for the next change, and whether it all
-# rests on sources; or Refused(issues=[…]), every issue in the agent's terms, with nothing written
+# Written(base="…", support=SupportStatus.SUPPORTED, documents=["notes"]): the base for the next change, whether it all
+# rests on sources, and where the host lists it; or Refused(issues=[…]), every issue in the agent's terms, nothing written
 
 await tools.trace(hit.handle)      # support status and reasons, then what it rests on, hop by hop: the OCR's text, a region of page 2
 tagged = await tools.read("notes", citations=True)   # the text with its citations as tags, the evidence, and its base
@@ -33,7 +33,7 @@ await tools.edit("notes", [Edit(old="…", new="…")], tagged.base)    # find-a
 | `read(document, workspace=None, citations=False)` | A document and its `base`; with `workspace`, one of a workspace it links to. By default exactly as it is, to read in full before citing. With `citations`, its citations written in as tags and the `evidence` they point at: the text `edit` changes and `write` takes back. |
 | `search(phrases, document=None, within=None, limit=20, workspace=None)` | Matches with exact handles, in this workspace and every workspace it links to (or only `workspace`), each with the `workspace` it is in, its `support` status, the `kinds` of citation over it, where it is, the text around it, and its passage's handle. Every match is returned; the agent prefers supported ones. A linked workspace's handles are cited as they are. |
 | `trace(handle, limit=30)` | The span's support `status` and `issues`, then what it rests on, nearest first, down to a page region, a declared source or unsourced text: each span with its handle, its citations and its `undeclared` parts. |
-| `write(document, draft, base=None, dry_run=False, format=None)`, `edit(document, edits, base, dry_run=False)` | Write a whole draft, or find-and-replace on the text `read(…, citations=True)` returned. The outcome's `status` says what happened: `written`, with the next `base` and the `support` status of what was written; `refused`, with `issues` in the agent's terms and nothing written; or, with `dry_run`, `checked` if nothing would stop the write. A new document is in `format`, else the one its name's suffix names (`notes.json`, `intake.srg`), else Markdown. Each write is a new version; the document's name and base are passed to the host, which decides where it goes (a folder writes that file, and refuses one that changed since the base). |
+| `write(document, draft, base=None, dry_run=False, format=None)`, `edit(document, edits, base, dry_run=False)` | Write a whole draft, or find-and-replace on the text `read(…, citations=True)` returned. The outcome's `status` says what happened: `written`, with the next `base`, the `support` status of what was written and the `documents` the host lists it as; `refused`, with `issues` in the agent's terms and nothing written; or, with `dry_run`, `checked` if nothing would stop the write, the host's checks included. A new document is in `format`, else the one its name's suffix names (`notes.json`, `intake.srg`), else Markdown. Each write is a new version; its name and base are passed to the host, which decides where it goes (a folder writes that file, and refuses one that changed since the base). `document` may be `None`: a change then goes under the name its base is listed as, and a host that names writes itself (an event log of artifacts) needs none. |
 
 ## Citation markup
 
