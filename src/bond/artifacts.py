@@ -8,7 +8,8 @@ atomically accept a record against its base (or raise WriteError), and make it d
 
 from __future__ import annotations
 
-from collections import Counter
+import threading
+from collections import Counter, OrderedDict
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
@@ -32,6 +33,40 @@ class Artifacts(Protocol):
     async def read(self, refs: Sequence[str]) -> Mapping[str, bytes]: ...
 
     async def put(self, data: bytes, format: Format) -> str: ...
+
+
+class ArtifactIdentities:
+    """Optional bounded hash memo shared across sessions of one native store namespace.
+
+    References in that namespace must identify immutable bytes. This retains no bytes and grants no access:
+    ArtifactHost consults it only for sources explicitly admitted to the current session.
+    """
+
+    def __init__(self, max_entries: int = 200_000):
+        if max_entries < 0:
+            raise ValueError("max_entries must be nonnegative")
+        self.max_entries = max_entries
+        self._hashes: OrderedDict[str, str] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def get(self, ref: str) -> str | None:
+        with self._lock:
+            if (sha := self._hashes.get(ref)) is not None:
+                self._hashes.move_to_end(ref)
+            return sha
+
+    def remember(self, ref: str, sha256: str) -> None:
+        with self._lock:
+            if ref in self._hashes and self._hashes[ref] != sha256:
+                raise BondError(f"immutable artifact {ref!r} was assigned different hashes")
+            self._hashes[ref] = sha256
+            self._hashes.move_to_end(ref)
+            while len(self._hashes) > self.max_entries:
+                self._hashes.popitem(last=False)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._hashes.clear()
 
 
 @dataclass(frozen=True)
@@ -144,10 +179,11 @@ class ArtifactHost:
     def __init__(
         self, workspace: Workspace, artifacts: Artifacts, sources: Sequence[Source] = (),
         records: Sequence[ArtifactRecord] = (), *, validate_output: Validate | None = None,
-        publish: Publish | None = None,
+        publish: Publish | None = None, identities: ArtifactIdentities | None = None,
     ):
         self.workspace, self.artifacts = workspace, artifacts
         self._validate_output, self._publish = validate_output, publish
+        self._identities = identities if identities is not None else ArtifactIdentities()
         self.changes: list[ArtifactChange] = []
         self.lost: Counter[str] = Counter()
         written_refs = {r.content_ref for r in records}
@@ -169,8 +205,9 @@ class ArtifactHost:
                 if ref in self._source_refs:
                     self._bind(ref, sha)
         for source in admitted:
-            if source.sha256 is not None:
-                self._bind(source.ref, source.sha256)
+            sha = source.sha256 if source.sha256 is not None else self._identities.get(source.ref)
+            if sha is not None:
+                self._bind(source.ref, sha)
         for record in records:
             if record.document in self._sources or self._conflict(record):
                 self.lost[record.document] += 1
@@ -200,6 +237,7 @@ class ArtifactHost:
         if ref in self._hashes and self._hashes[ref] != sha:
             raise BondError(f"immutable artifact {ref!r} was assigned different hashes")
         self._hashes[ref] = sha
+        self._identities.remember(ref, sha)
         self._refs.setdefault(sha, ref)
 
     async def _hash(self, sources: Sequence[Source]) -> None:

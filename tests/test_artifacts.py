@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pytest
 
 from bond import BondError, Citation, CitationKind, Format, Ref, TextLocator, VersionLocator, WriteError
-from bond.artifacts import ArtifactChange, ArtifactHost, ArtifactRecord, Source
+from bond.artifacts import ArtifactChange, ArtifactHost, ArtifactIdentities, ArtifactRecord, Source
 from bond.authoring import Tools, Written
 from bond.ids import hash_bytes
 from bond.models import Content, VersionId, Workspace
@@ -214,3 +214,32 @@ def test_records_reject_disagreement_and_unknown_envelopes():
         ArtifactRecord.decode(b'{"bond_artifact_record": 2}')
     with pytest.raises(ValueError):
         ArtifactHost(WS, Store(), [Source("same", "a", Format.JSON), Source("same", "b", Format.JSON)])
+
+
+async def test_shared_identity_memo_preserves_warm_writes_without_granting_access():
+    store = Store()
+    selected = sources(store)
+    memo = ArtifactIdentities()
+    host = ArtifactHost(WS, store, selected, identities=memo)
+    tools = Tools(host.bond())
+    [hit] = await tools.search("Six weeks", document="record")
+    draft = f'<bond:cite kind="quote" from="{hit.handle}">Six weeks</bond:cite>'
+    assert isinstance(await tools.write("one", draft), Written)
+    store.reads.clear()
+    warm = ArtifactHost(WS, store, selected, host.records, identities=memo)
+    assert isinstance(await Tools(warm.bond()).write("two", draft), Written)
+    assert "other:rev1" not in [r for batch in store.reads for r in batch]
+    hidden = ArtifactHost(WS, store, [], identities=memo)
+    assert not await hidden.contents([hash_bytes(store.data["record:rev1"])])
+
+
+def test_identity_memo_is_bounded_clearable_and_scoped_by_the_caller():
+    memo = ArtifactIdentities(max_entries=1)
+    memo.remember("one", "a")
+    memo.remember("two", "b")
+    assert memo.get("one") is None and memo.get("two") == "b"
+    with pytest.raises(BondError):
+        memo.remember("two", "changed")
+    memo.clear()
+    assert memo.get("two") is None
+    assert ArtifactIdentities().get("two") is None

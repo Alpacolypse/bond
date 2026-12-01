@@ -84,6 +84,13 @@ while retaining distinct provenance versions. `host.artifact(version)` returns a
 and its bytes for application renderers. `host.hold(data, ref)` registers an artifact a producer already stored
 before asking Bond to file it.
 
+For warm calls, a deployment may pass the same `ArtifactIdentities` instance as `identities=` to successive
+sessions over one native store namespace. This is a bounded, thread-safe memo of native reference/hash pairs
+(200,000 entries by default), with no content bytes. Native references must be globally unique within that
+memo's namespace. It is consulted only for selected sources, so it grants no access; `clear()` drops its entries.
+Separate stores with overlapping native references use separate memos. Published source bindings also work
+without a process memo, including after a restart.
+
 This implementation replays a bounded journal into memory. It is a convenience host for cases and sessions;
 listing, prefix resolution and broad phrase search still enumerate the workspace. An indexed large-corpus
 host can continue to implement `Resolver` directly.
