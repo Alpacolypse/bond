@@ -69,6 +69,7 @@ view = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "anyio" },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "mcp" },
@@ -94,6 +95,7 @@ provides-extras = ["view", "mcp"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "anyio", specifier = ">=4.15.1" },
     { name = "fastapi", specifier = ">=0.143.0" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "mcp", specifier = ">=2.3.0" },

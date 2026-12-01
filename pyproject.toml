@@ -37,6 +37,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "anyio>=4.15.1",  # its pytest plugin runs the async tests (anyio_mode below)
     "fastapi>=0.143.0",
     "httpx>=0.28.1",
     "mcp>=2.3.0",
