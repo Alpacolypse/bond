@@ -20,6 +20,7 @@ Changes must also keep the [invariants](concepts.md#invariants).
 src/bond/
   api.py          the Bond class: the core API
   host.py         what a host gives Bond: Resolver and keep; the filing rule keep applies
+  journal.py      the documents a log-backed host's filings make, replayed, and a turn's own writes
   manifest.py     the manifest a host keeps beside each version Bond wrote, and a source's record from its bytes
   folder.py       the host Bond ships: a folder of files, with Bond's manifests beside them in .bond
   models.py       plain data types passed in and out of the core API
