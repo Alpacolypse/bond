@@ -1,9 +1,9 @@
 # Architecture
 
-Bond is a core, two APIs over it, hosts that keep the documents, and deployments that decide which workspaces there are and who reaches them.
+Bond has a provenance core, portable agent tools, transport adapters, hosts that keep documents, and deployments that decide which workspaces exist and who reaches them.
 
 - The **core** (`bond`) keeps provenance. It is also the API for software: a program opens workspaces and calls `Bond` directly, as importers do. It stores nothing and keeps no filing: `Bond` reads a host's workspace backend and hands each version it accepts to the backend's `save_version` (`bond.backend`, [hosts.md](hosts.md)). `bond.folder` is the host Bond ships.
-- **`bond.mcp`** is the API for agents: the authoring tools over MCP, and the document in the chat (the app view, `show_document`, adding sources). **`bond.http`** is the read-only JSON API the viewer uses.
+- **`bond.tools`** defines the agent tools, their schemas, instructions, behavioral hints, JSON validation, and workspace/policy binding. It has no server dependency. **`bond.mcp`** registers this catalog over MCP and adds the document in the chat (the app view, `show_document`, adding sources). **`bond.http`** is the read-only JSON API the viewer uses.
 - A **deployment** decides which workspaces an API offers and which each links to (whose versions its citations may rest on). It hands the first over as a `bond.workspaces.WorkspaceProvider`: `list_workspace_names()` and `open_workspace(name)`, read on every call; each `Bond` it opens carries its links (`Bond.set_readable_workspaces`, a list or a function read on every call). `FixedWorkspaces` holds workspaces a program opened itself. **`bond.local`** is one deployment: one person's computer, where workspaces live in a home and the person decides who reaches them (see [Running Bond locally](local.md)).
 
 ## Layering rules
@@ -57,6 +57,11 @@ src/bond/
     tools.py      small workspace- and policy-bound AuthoringTools facade
     codecs.py, drafts.py, markup.py, jsonmarkup.py, tablemarkup.py, handles.py
                   citation-markup compilation/rendering and handle syntax
+  tools/          the public agent-tool integration API, independent of any transport
+    catalog.py    the six model-facing functions and their shared registration metadata
+    definitions.py schemas, validation, result serialization, and host binding
+    context.py    internal workspace/policy dependencies and per-call workspace access
+    instructions.py agent workflow and current workspace discovery
   mcp/            the API for agents: the authoring tools over MCP (server), and the document in the chat
                   (view: the app view, show_document, adding sources), over any WorkspaceProvider
   http/           the read-only JSON API for the viewer (server, ui/API.md), from whole-workspace reads (viewer)
@@ -71,4 +76,4 @@ examples/         case_001.py: the end-to-end example; workspaces.py: a policies
 tests/
 ```
 
-Import implementation types and helpers from the modules that define them. The package-level `bond` and `bond.authoring` exports provide the public entry points for constructing and using the engine and authoring tools. Bond is in early development: module moves and API changes do not retain compatibility aliases or forwarding modules.
+Import implementation types and helpers from the modules that define them. `bond` exposes the engine, `bond.authoring` exposes typed operations bound to one workspace, and `bond.tools` exposes the agent-tool catalog for framework integrations. Bond is in early development: module moves and API changes do not retain compatibility aliases or forwarding modules.

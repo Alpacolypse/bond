@@ -1,0 +1,161 @@
+"""The public agent tool catalog, used directly without an MCP server."""
+
+import inspect
+import json
+import subprocess
+import sys
+
+import pytest
+from pydantic import ValidationError
+
+from bond import ALLOW_UNCOVERED_CONTENT, Bond
+from bond.authoring import WriteRejected, WriteSuccess
+from bond.tools import INSTRUCTIONS, TOOLS, ToolError, instructions
+from bond.workspaces import FixedWorkspaces
+from conftest import ingest, local
+
+DEFINITIONS = {tool.name: tool for tool in TOOLS}
+
+
+def test_catalog_describes_only_agent_arguments_and_json_results():
+    assert set(DEFINITIONS) == {
+        "list_documents", "read_document", "search_text", "trace_provenance", "write_document", "edit_document",
+    }
+    for tool in TOOLS:
+        schema = tool.input_schema
+        assert next(iter(schema["properties"])) == "workspace"
+        assert "workspace" in schema["required"]
+        assert not {"context", "workspaces", "policy"} & schema["properties"].keys()
+        assert schema["additionalProperties"] is False
+        assert tool.description
+        assert tool.hints.read_only == (tool.name not in {"write_document", "edit_document"})
+        json.dumps([schema, tool.output_schema])
+        bound = tool.bind(FixedWorkspaces({}))
+        assert inspect.isfunction(bound)
+        assert set(inspect.signature(bound).parameters) == set(schema["properties"])
+        assert bound.__name__ == tool.name and inspect.getdoc(bound) == tool.description
+    assert DEFINITIONS["list_documents"].output_schema["type"] == "array"
+    assert len(DEFINITIONS["write_document"].output_schema["anyOf"]) == 3
+    formats = DEFINITIONS["write_document"].input_schema["properties"]["format"]["anyOf"][0]["enum"]
+    assert set(formats) == {"markdown", "json", "csv", "tsv", "srg"}
+
+
+async def test_json_tool_calls_search_write_read_trace_and_edit(bond):
+    await ingest(bond, "policy.md", b"Six weeks.")
+    workspaces = FixedWorkspaces({"case": bond})
+    handlers = {tool.name: tool.bind(workspaces) for tool in TOOLS}
+
+    async def call(name, **arguments):
+        result = await handlers[name](workspace="case", **arguments)
+        serialized = DEFINITIONS[name].serialize_result(result)
+        assert json.loads(json.dumps(serialized)) == serialized
+        return serialized
+
+    assert await call("list_documents") == [{"document_name": "policy.md", "format": "markdown"}]
+    [hit] = await call("search_text", phrases=["Six weeks."])
+    draft = f'<bond:cite kind="quote" from="{hit["citation_handle"]}">Six weeks.</bond:cite>'
+    refused = await call("write_document", document_name="refused.md", draft="Uncited words.")
+    assert refused["status"] == "refused" and refused["issues"]
+    assert await call("write_document", document_name="preview.md", draft=draft, dry_run=True) == {"status": "checked"}
+    assert await bond.find_document("preview.md") is None
+    written = await call("write_document", document_name="notes.md", draft=draft)
+    assert written["status"] == "written" and written["source_chain_status"] == "supported"
+    reading = await call("read_document", document_name="notes.md", include_citation_markup=True)
+    assert reading["version_handle"] == written["version_handle"]
+    trace = await call("trace_provenance", citation_handle=reading["version_handle"])
+    assert trace["status"] == "supported" and not trace["truncated"]
+    edited = await call("edit_document", base_version_handle=reading["version_handle"], document_name="notes.md", edits=[
+        {"old": "</bond:cite>", "new": '</bond:cite> <bond:cite kind="unsourced">Review.</bond:cite>'},
+    ])
+    assert edited["status"] == "written" and edited["version_handle"] != written["version_handle"]
+    assert (await call("read_document", document_name="notes.md"))["text"] == "Six weeks. Review."
+
+
+@pytest.mark.parametrize(("name", "arguments", "reason"), [
+    ("search_text", {"phrases": "sensitive-value"}, "list_type"),
+    ("search_text", {"phrases": ["sensitive-value"], "max_results_per_phrase_per_workspace": 0}, "greater_than_equal"),
+    ("edit_document", {"edits": [{"old": "sensitive-value"}], "base_version_handle": "base"}, "missing"),
+    ("write_document", {"draft": "sensitive-value", "format": "pdf"}, "literal_error"),
+    ("write_document", {"draft": "sensitive-value", "policy": {"allow_uncovered_content": True}}, "unexpected_keyword_argument"),
+])
+async def test_bad_json_arguments_fail_before_accessing_a_workspace(name, arguments, reason):
+    class UnusedProvider:
+        def list_workspace_names(self) -> list[str]:
+            pytest.fail("invalid arguments must be rejected before workspace access")
+
+        def open_workspace(self, name: str) -> Bond:
+            pytest.fail("invalid arguments must be rejected before workspace access")
+
+    with pytest.raises(ToolError) as error:
+        await DEFINITIONS[name].bind(UnusedProvider())(workspace="case", **arguments)
+    assert reason in str(error.value) and "sensitive-value" not in str(error.value)
+
+
+async def test_workspace_access_is_resolved_again_after_binding(bond, tmp_path):
+    await ingest(bond, "first.md", b"First.")
+    offered = {"case": bond}
+    bound = DEFINITIONS["list_documents"].bind(FixedWorkspaces(offered))
+    assert [d.document_name for d in await bound(workspace="case")] == ["first.md"]
+    offered.clear()
+    with pytest.raises(ToolError, match="none yet"):
+        await bound(workspace="case")
+    replacement = local(tmp_path / "replacement")
+    await ingest(replacement, "second.md", b"Second.")
+    offered["case"] = replacement
+    assert [d.document_name for d in await bound(workspace="case")] == ["second.md"]
+
+
+async def test_the_host_binds_the_write_policy(bond):
+    workspaces = FixedWorkspaces({"case": bond})
+    write = DEFINITIONS["write_document"]
+    default = await write.bind(workspaces)(workspace="case", draft="Uncited words.", document_name="default.md")
+    assert isinstance(default, WriteRejected)
+    relaxed = await write.bind(workspaces, policy=ALLOW_UNCOVERED_CONTENT)(
+        workspace="case", draft="Uncited words.", document_name="relaxed.md",
+    )
+    assert isinstance(relaxed, WriteSuccess)
+    assert [d.name for d in await bond.list_documents()] == ["relaxed.md"]
+
+
+async def test_backend_validation_errors_are_not_reported_as_bad_arguments():
+    failure = ValidationError.from_exception_data("Backend", [{"type": "int_parsing", "loc": ("row",), "input": "corrupt"}])
+
+    class BrokenProvider:
+        def list_workspace_names(self) -> list[str]:
+            return ["case"]
+
+        def open_workspace(self, name: str) -> Bond:
+            raise failure
+
+    with pytest.raises(ValidationError) as error:
+        await DEFINITIONS["list_documents"].bind(BrokenProvider())(workspace="case")
+    assert error.value is failure
+
+
+def test_instructions_can_include_the_hosts_current_workspaces(bond, tmp_path):
+    assert "<bond:cite" in INSTRUCTIONS and "source_workspace" in INSTRUCTIONS
+    assert "No workspaces are available" in instructions(FixedWorkspaces({}))
+    policies = local(tmp_path / "policies")
+    bond.set_readable_workspaces([policies])
+    assert instructions(FixedWorkspaces({"case": bond})).endswith("- 'case', links to: 'policies'\n")
+
+
+def test_tool_catalog_import_and_schemas_need_no_optional_servers():
+    script = '''
+import importlib.abc
+import sys
+
+class NoServers(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname.split(".")[0] in {"mcp", "mcp_types", "fastapi", "uvicorn"}:
+            raise ImportError(f"optional server imported: {fullname}")
+
+sys.meta_path.insert(0, NoServers())
+from bond.tools import TOOLS, INSTRUCTIONS
+from bond.workspaces import FixedWorkspaces
+assert INSTRUCTIONS
+for tool in TOOLS:
+    assert tool.input_schema and tool.output_schema
+    tool.bind(FixedWorkspaces({}))
+'''
+    subprocess.run([sys.executable, "-c", script], check=True, capture_output=True, text=True)

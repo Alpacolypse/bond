@@ -1,6 +1,44 @@
 # Agents
 
-`bond.authoring.AuthoringTools` binds a Bond workspace and a citation policy. Its tools read and write drafts with inline citation markup, so callers do not need to manage character offsets. The MCP server serves the same operations.
+`bond.tools` exposes a catalog of agent tools for any framework. Each tool has a name, description, input/output JSON schemas, behavioral hints, and a binding to the host's workspace provider and citation policy. The MCP server consumes this catalog.
+
+## Use with any agent framework
+
+Install `bond`; server extras are optional. `workspaces` below is your existing `WorkspaceProvider`, such as `FixedWorkspaces({"case-001": case})`.
+
+```python
+from bond.tools import INSTRUCTIONS, TOOLS
+
+definitions = {tool.name: tool for tool in TOOLS}
+handlers = {tool.name: tool.bind(workspaces) for tool in TOOLS}
+
+# Register with your framework using each tool's metadata:
+for tool in TOOLS:
+    register_tool(
+        name=tool.name,
+        description=tool.description,
+        input_schema=tool.input_schema,
+        output_schema=tool.output_schema,
+        hints=tool.hints,
+        handler=handlers[tool.name],
+    )
+
+async def call_tool(name, arguments):
+    result = await handlers[name](**arguments)
+    return definitions[name].serialize_result(result)
+```
+
+`register_tool` represents your framework's registration function. Register the bound handlers directly when the framework handles typed Python results; use `call_tool` when it needs JSON-compatible responses. Give `INSTRUCTIONS` to the agent along with the tools; `bond.tools.instructions(workspaces)` adds the currently available workspace names and their readable links.
+
+Each bound function accepts decoded JSON arguments, including `workspace` on every call. Binding validates them and converts nested edit objects into `Edit` instances. Results retain their Python types; `serialize_result` converts dataclasses, lists, enums, and write-result variants into JSON-compatible data that can be passed to `json.dumps`.
+
+The host chooses a custom policy with `tool.bind(workspaces, policy=my_policy)`. Providers and policies are excluded from agent schemas. Workspace access is resolved on each call, so granting, revoking, or replacing access after binding takes effect. `ToolError` identifies invalid arguments or a call the agent can correct; return its message as a tool error. Write rejections are ordinary results with issues to fix. Backend failures retain their original exceptions.
+
+See [examples/agent_tools.py](../examples/agent_tools.py) for a complete, runnable example using the base package.
+
+## Calling authoring operations from Python
+
+`bond.authoring.AuthoringTools` binds one Bond workspace and a citation policy for typed Python calls. These operations read and write drafts with inline citation markup, so callers do not need to manage character offsets.
 
 ```python
 from bond.authoring import AuthoringTools, Edit
@@ -23,7 +61,7 @@ await tools.trace_provenance(match.citation_handle)
 
 ## Tools
 
-Every tool is async. The Python `AuthoringTools` object is already bound to a working workspace. Over MCP, every tool takes that working `workspace` as its first argument. The server remembers no current workspace.
+Every tool is async. The Python `AuthoringTools` object is already bound to a working workspace. Through the shared tool catalog or MCP, every tool takes that working `workspace` as its first argument. There is no current workspace remembered between calls.
 
 | Python and MCP tool | Purpose |
 |---|---|
@@ -71,7 +109,7 @@ Symbolic reasoning policy (`.srg`) drafts use the same tags around each complete
 
 Read with `include_citation_markup=True` before editing. `Edit.old` must occur exactly once unless `replace_all=True`. Edits apply in order; the entire batch must apply and validate before anything is saved. Untouched tags carry citations forward. A write/edit takes `base_version_handle` from the read or prior write's `version_handle`. The folder backend refuses a stale base or an attempt to overwrite a named document without one; other backends can publish each version independently.
 
-A citation handle starts with 12 hex characters derived from the version ID and contains its locator. It is self-contained; resolving uses no stored handle table. Ambiguous prefixes are refused. Existing handles and their encoding are unchanged by the naming refactor.
+A citation handle starts with 12 hex characters derived from the version ID and contains its locator. It is self-contained; resolving uses no stored handle table. Ambiguous prefixes are refused.
 
 | Selection | Example |
 |---|---|
@@ -100,16 +138,16 @@ The first two select existing workspaces in the Bond home. Grant mode serves wor
 A deployment can serve its own backends:
 
 ```python
-from bond.mcp.server import AuthoringService, create_server
+from bond.mcp.server import create_server
 from bond.mcp.view import packaged_view
 from bond.workspaces import FixedWorkspaces
 
 case.set_readable_workspaces([policies])
 workspaces = FixedWorkspaces({"case-001": case})
-server = create_server(AuthoringService(workspaces), view=packaged_view())
+server = create_server(workspaces, view=packaged_view())
 ```
 
-`create_server` accepts a `WorkspaceProvider` or an `AuthoringService` binding a custom policy. Providers are consulted on every call. `authoring_tools(service)` returns tool definitions for another server integration. `bond.local.grants.create_server(GrantedWorkspaces(home, configuration_name), view=...)` adds grant mode. Additional tools, instructions, and app-only extensions can be supplied through `tools`, `more`, and `extend`.
+`create_server` accepts a `WorkspaceProvider` and an optional host-selected `policy=`. Providers are consulted on every call. `bond.local.grants.create_server(GrantedWorkspaces(home, configuration_name), view=..., policy=...)` adds grant mode. Additional MCP tools (`bond.mcp.server.MCPTool`), instructions, and app-only extensions can be supplied through `tools`, `more`, and `extend`. Document display, uploads, and grants belong to their respective integrations and are excluded from the portable catalog.
 
 With a built view, `show_document(workspace, document_name)` presents a document in the chat. Successful writes and edits also render it. The view can follow citations through text, JSON, tables, and PDF regions. `read_document` reads content for the agent; `show_document` presents it to the person.
 

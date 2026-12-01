@@ -7,10 +7,11 @@ from typing import Any
 from mcp import Client
 from mcp_types import TextContent
 
-from bond import Bond, CitationKind, ContentRef, WholeVersionLocator, inspection
+from bond import ALLOW_UNCOVERED_CONTENT, Bond, CitationKind, ContentRef, WholeVersionLocator, inspection
 from bond.authoring import AuthoringTools
 from bond.ids import ref_digest
 from bond.mcp.server import create_server
+from bond.tools import TOOLS
 from bond.workspaces import WorkspaceProvider
 from conftest import fixed, folder, ingest, local, written
 
@@ -75,6 +76,27 @@ async def test_the_server_offers_the_authoring_tools_and_says_how_to_cite(bond):
     assert list(by_name["read_document"].input_schema["properties"]) == ["workspace", "document_name", "source_workspace", "include_citation_markup"]
     assert all(by_name[n].annotations.read_only_hint for n in ("list_documents", "read_document", "search_text", "trace_provenance"))
     assert not by_name["write_document"].annotations.read_only_hint and not by_name["write_document"].annotations.destructive_hint
+
+
+async def test_mcp_uses_the_public_tool_catalog(bond):
+    _, offered_tools = await session(bond, offered)
+    by_name = {tool.name: tool for tool in offered_tools}
+    assert by_name.keys() == {tool.name for tool in TOOLS}
+    for tool in TOOLS:
+        published = by_name[tool.name]
+        assert published.description == tool.description
+        for key in ("properties", "required", "$defs"):
+            assert published.input_schema.get(key) == tool.input_schema.get(key)
+        assert published.annotations.read_only_hint == tool.hints.read_only
+        assert published.annotations.destructive_hint == tool.hints.destructive
+        assert published.annotations.idempotent_hint == tool.hints.idempotent
+
+
+async def test_mcp_binds_the_hosts_policy_to_the_shared_tools(bond):
+    async with Client(create_server(fixed({CASE: bond}), policy=ALLOW_UNCOVERED_CONTENT)) as client:
+        result = await call(client, "write_document", workspace=CASE, draft="Uncited words.", document_name="note.md")
+    assert result["status"] == "written"
+    assert await bond.find_document("note.md") is not None
 
 
 async def test_the_instructions_list_each_workspace_and_its_links_or_that_there_are_none_yet(bond, tmp_path):

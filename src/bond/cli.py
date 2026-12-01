@@ -44,7 +44,6 @@ import webbrowser
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from types import ModuleType
-from typing import TYPE_CHECKING
 
 from . import inspection
 from .engine import Bond
@@ -54,9 +53,6 @@ from .local import LocalWorkspaceRegistry
 from .models import BondError, Format, VersionId
 from .sources import SourceFile, add_sources, readable
 from .workspaces import FixedWorkspaces, WorkspaceProvider
-
-if TYPE_CHECKING:
-    from .mcp.server import AuthoringService
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -355,20 +351,16 @@ def run_mcp(args: argparse.Namespace) -> int:
         from .mcp.server import create_server
         from .mcp.view import packaged_view
 
-        served = mcp_served(args)
-        serve = grant_server if isinstance(served.workspaces, GrantedWorkspaces) else create_server
-        serve(served, view=packaged_view()).run("stdio")
+        workspaces = mcp_workspaces(args)
+        if isinstance(workspaces, GrantedWorkspaces):
+            server = grant_server(workspaces, view=packaged_view())
+        else:
+            server = create_server(workspaces, view=packaged_view())
+        server.run("stdio")
         return 0
     except (BondError, ImportError) as e:
         print(f"bond mcp: {e}", file=sys.stderr)
         return 1
-
-
-def mcp_served(args: argparse.Namespace) -> AuthoringService:
-    """What bond mcp serves: its workspaces, bound to the agent's policy."""
-    from .mcp.server import AuthoringService
-
-    return AuthoringService(mcp_workspaces(args))
 
 
 def mcp_workspaces(args: argparse.Namespace) -> WorkspaceProvider:

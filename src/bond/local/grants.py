@@ -13,10 +13,12 @@ from dataclasses import dataclass
 
 from mcp.server.mcpserver import MCPServer
 
+from ..authoring import AGENT_POLICY
 from ..engine import Bond
-from ..mcp.server import AuthoringService, ToolDefinition, reported
+from ..mcp.server import MCPTool, reported
 from ..mcp.server import create_server as mcp_server
 from ..mcp.view import ACTING, READING, ViewTools
+from ..policies import CitationPolicy
 from .workspace_registry import LocalWorkspaceRegistry, check_config
 
 GRANTING = """
@@ -81,13 +83,10 @@ class GrantedWorkspaces:
             return self._open[name]
 
 
-def create_server(grants: GrantedWorkspaces | AuthoringService, *, view: str | None) -> MCPServer:
-    """The authoring tools over what grants holds (bound to AGENT_POLICY unless given as AuthoringService), with list_workspaces()
-    and, given the view, the picker."""
-    served = grants if isinstance(grants, AuthoringService) else AuthoringService(grants)
-    if not isinstance(served.workspaces, GrantedWorkspaces):
+def create_server(grants: GrantedWorkspaces, *, view: str | None, policy: CitationPolicy = AGENT_POLICY) -> MCPServer:
+    """Serve granted workspaces under the host's policy, with list_workspaces and an optional picker."""
+    if not isinstance(grants, GrantedWorkspaces):
         raise TypeError("grant mode serves the workspaces granted in a home (GrantedWorkspaces)")
-    grants = served.workspaces
 
     async def list_workspaces() -> GrantedWorkspaceList:
         """The workspaces you can work in now, and a picker where the person can grant you another (only they
@@ -121,5 +120,5 @@ def create_server(grants: GrantedWorkspaces | AuthoringService, *, view: str | N
             home.grant(config, name)
             return WorkspaceAccessResult(name)
 
-    return mcp_server(served, view=view, tools=[ToolDefinition(reported(list_workspaces), "list_workspaces", READING)],
+    return mcp_server(grants, view=view, policy=policy, tools=[MCPTool(reported(list_workspaces), "list_workspaces", READING)],
                       more=GRANTING, extend=picker)

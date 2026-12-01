@@ -50,7 +50,9 @@ from ..engine import Bond
 from ..formats import spec
 from ..models import BondError, VersionId
 from ..sources import SourceAddOutcome, SourceFile, add_sources
-from .server import AuthoringService, ToolDefinition
+from ..tools.context import open_workspace
+from ..workspaces import WorkspaceProvider
+from .server import MCPTool
 
 VIEW_URI = "ui://bond/workspace"
 VIEW_FILE = Path(str(resources.files("bond") / "static" / "app" / "index.html"))
@@ -122,7 +124,7 @@ class ViewTools:
 
 
 def attach_view(
-    html: str, viewed: Sequence[ToolDefinition], *, served: AuthoringService,
+    html: str, viewed: Sequence[MCPTool], *, workspaces: WorkspaceProvider,
     extend: Callable[[ViewTools], None] | None = None,
 ) -> tuple[Apps, AppOnly]:
     """The Apps extension: the model tools in viewed bound to the view, the app-only tools (with any extend adds),
@@ -131,7 +133,7 @@ def attach_view(
     apps = Apps()
 
     def opened(workspace: str) -> Bond:
-        return served.open_workspace(workspace)
+        return open_workspace(workspaces, workspace)
 
     # The person's acts need a secret that only the view holds: the host renders ui:// resources but doesn't hand
     # them to its model, so even a host that let its model see app-only tools wouldn't let it act as the person.
@@ -144,7 +146,7 @@ def attach_view(
                             "restarted, show it again")
 
     for tool in viewed:
-        apps.tool(resource_uri=VIEW_URI, name=tool.name, annotations=tool.annotations)(tool.fn)
+        apps.tool(resource_uri=VIEW_URI, name=tool.name, description=tool.description, annotations=tool.annotations)(tool.fn)
     app_only: list[str] = [t.name for t in viewed if t.name == "show_document"]  # nothing to show without the view
 
     def app_tool(name: str, annotations: ToolAnnotations) -> Callable[[AppTool], AppTool]:
@@ -166,7 +168,7 @@ def attach_view(
         if not api:
             from ..http.server import create_app
 
-            api.append(create_app(served.workspaces, static_dir=None))
+            api.append(create_app(workspaces, static_dir=None))
         params = [(k, v) for k, v in parse_qsl(query, keep_blank_values=True) if k != "workspace"]
         status, body = await _asgi_get(api[0], f"{path}?{urlencode([*params, ('workspace', workspace)])}")
         return ApiResponse(status, body)
