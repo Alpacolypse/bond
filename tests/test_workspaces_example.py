@@ -18,8 +18,8 @@ async def test_the_example_builds_a_policies_workspace_and_a_workspace_per_case(
         case = local(tmp_path / "ws" / name, links=[policies])
         assert case.workspace.name == name
         fax = workspaces.CASES[name][0]
-        assert [d.name for d in await case.documents()] == ["determination", fax, f"{fax}.reducto"]
-        determination = (await case.document("determination")).head
+        assert [d.name for d in await case.listing()] == ["determination", fax, f"{fax}.reducto"]
+        determination = (await case.ref("determination"))
         assert await case.verify(determination) == []
         case.set_links([])
         assert {i.code.value for i in await case.verify(determination)} == {"unreachable"}

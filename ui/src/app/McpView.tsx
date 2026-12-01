@@ -90,7 +90,7 @@ function DocumentCard({ host, view }: { host: Host; view: Extract<View, { kind: 
     setError(null);
     try {
       // The document's current version, by its exact name.
-      const { version } = await callTool<{ version: string }>(host.app, "view_head", { workspace, document });
+      const { version } = await callTool<{ version: string }>(host.app, "view_version", { workspace, document });
       await host.requestDisplayMode("fullscreen");
       setViewing(version);
     } catch (e) {

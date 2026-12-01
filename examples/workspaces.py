@@ -22,10 +22,11 @@ import shutil
 import sys
 from pathlib import Path
 
-from bond import Bond, Ref, SupportStatus, VersionId, VersionLocator, details
+from bond import Bond, Format, Ref, SupportStatus, VersionId, VersionLocator, details
 from bond.authoring import Tools, Written
 from bond.folder import Folder
 from bond.importers.reducto import import_reducto
+from bond.sources import add
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 CRITERION_TEXT = "A needed repair still not made after at least 6 weeks of written notice to the landlord."
@@ -41,8 +42,8 @@ CASES = {
 async def build_policies(root: Path) -> Bond:
     """The policies workspace: two policies, and a criteria summary that quotes IP-112."""
     policies = Folder(_made(root / "policies")).bond()
-    await policies.ingest("policy/IP-112", FIXTURES / "policy_ip112.md")
-    await policies.ingest("policy/IP-140", FIXTURES / "policy_ip140.md")
+    await add(policies, "policy/IP-112", FIXTURES / "policy_ip112.md")
+    await add(policies, "policy/IP-140", FIXTURES / "policy_ip140.md")
     tools = Tools(policies)
     [hit] = await tools.search(CRITERION_TEXT, document="policy/IP-112")
     draft = (f'<bond:cite kind="unsourced">IP-112, criterion 2:</bond:cite> '
@@ -56,7 +57,8 @@ async def build_case(root: Path, name: str, policies: Bond) -> tuple[Bond, Versi
     """A case's workspace, linked to policies, and an agent's determination in it; the determination's version."""
     fax, notice, verdict = CASES[name]
     case = Folder(_made(root / name)).bond(links=[policies])
-    await import_reducto(case, (FIXTURES / f"{fax}.pdf").read_bytes(), (FIXTURES / f"{fax}.reducto.json").read_bytes(), fax)
+    pdf = await add(case, fax, FIXTURES / f"{fax}.pdf", format=Format.PDF)
+    await import_reducto(case, pdf, (FIXTURES / f"{fax}.reducto.json").read_bytes(), f"{fax}.reducto")
     tools = Tools(case)
 
     # Every match comes back with its support status; an OCR parse also holds unsourced copies of its text.
@@ -69,7 +71,7 @@ async def build_case(root: Path, name: str, policies: Bond) -> tuple[Bond, Versi
              f'<bond:cite kind="quote" from="{rule.handle}">{CRITERION}</bond:cite>.\n')
     written = await tools.write("determination", draft)
     assert isinstance(written, Written), written
-    version = (await case.document("determination")).head
+    version = await case.ref("determination")
     issues = await case.verify(version)
     reached = sorted({b.workspace.name for n in (await case.trace(Ref(version, VersionLocator()))).nodes
                       if (b := await details.owner(case, n.version)) is not None})
@@ -80,10 +82,10 @@ async def build_case(root: Path, name: str, policies: Bond) -> tuple[Bond, Versi
 
 async def ask_every_case(policies: Bond, cases: dict[str, Bond]) -> dict[str, list[str]]:
     """What rests on the six-week criterion of IP-112, in every case: the same version id everywhere."""
-    [span] = await policies.search(CRITERION, documents=["policy/IP-112"])
+    [span] = await policies.search(CRITERION, names=["policy/IP-112"])
     found = {}
     for name, case in cases.items():
-        found[name] = sorted({d.name for c in await case.cited_by(span.ref) for d in await details.filed_in(case, c.owner_version)})
+        found[name] = sorted({n for c in await case.cited_by(span.ref) for n in await details.names(case, c.owner_version)})
     return found
 
 
@@ -95,13 +97,13 @@ def _made(folder: Path) -> Path:
 async def build(root: Path) -> dict[str, list[str]]:
     print("policies")
     policies = await build_policies(root)
-    print(f"  {', '.join(d.name for d in await policies.documents())}")
+    print(f"  {', '.join(d.name for d in await policies.listing())}")
     cases: dict[str, Bond] = {}
     for name in CASES:
         print(name)
         cases[name], _ = await build_case(root, name, policies)
     found = await ask_every_case(policies, cases)
-    policy = (await policies.document("policy/IP-112")).head
+    policy = await policies.ref("policy/IP-112")
     print(f"\nthe host asks every case what rests on {CRITERION!r} (IP-112, version {policy[:12]}…):")
     for name, documents in found.items():
         print(f"  {name}: {', '.join(documents)}")

@@ -54,8 +54,6 @@ function row(v: string): StoredVersion {
 }
 
 function summary(v: StoredVersion): VersionSummary {
-  const siblings = versions.filter((s) => s.name === v.name);
-  const index = siblings.indexOf(v) + 1;
   return {
     version: v.version,
     workspace: "mock",
@@ -64,9 +62,6 @@ function summary(v: StoredVersion): VersionSummary {
     title: v.title,
     documents: v.documents,
     format: v.format,
-    version_index: index,
-    version_count: siblings.length,
-    latest: index === siblings.length,
   };
 }
 
@@ -132,7 +127,7 @@ function neighborhood(center: StoredVersion, depth: number, limit = 200, fanout 
   return { ...graphOf([...seen].map(row)), center: center.version, depth, truncated };
 }
 
-/** Documents as the snapshot files them: each name's versions in order, the last its head. */
+/** Names as the snapshot lists them: each name's last version is the one it lists. */
 function documentItems(): DocumentItem[] {
   const names = [...new Set(versions.flatMap((v) => v.documents))].sort();
   return names.flatMap((name) => {
@@ -142,9 +137,8 @@ function documentItems(): DocumentItem[] {
     const item: DocumentItem = {
       name,
       title: held.find((v) => v.name === name)?.title ?? null,
-      head: head.version,
+      ref: head.version,
       format: head.format,
-      version_count: held.length,
     };
     return [item];
   });
@@ -174,7 +168,6 @@ function detail(v: StoredVersion): VersionDetail {
   return {
     ...summary(v),
     content: v.content,
-    siblings: versions.filter((s) => s.name === v.name).map(summary),
   };
 }
 

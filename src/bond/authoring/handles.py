@@ -1,6 +1,6 @@
 """Handles: a readable, self-contained name for an exact span of a version, so citing needs no lookup table.
 
-A handle is the version's id prefix followed by its locator, written out:
+A handle is a version's name (the start of its ref's digest, ids.ref_digest) followed by its locator, written out:
 
     88dd9008a1f3                                        the whole version
     88dd9008a1f3@305-393                                code points [305, 393) of a text version

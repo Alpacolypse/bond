@@ -25,15 +25,15 @@ from bond import (
 from bond.authoring import ToolError, Tools
 from bond.locators import CsvLocator
 from bond.models import SupportReason as R
-from conftest import FIXTURES, local, rewrite_record, store_unchecked
+from conftest import FIXTURES, ingest, local, rewrite_record, store_unchecked
 
 
 async def write(bond, name, text, citations):
-    return (await bond.write_document(name, text.encode(), citations, format=Format.MARKDOWN, policy=ALLOW_GAPS)).version
+    return (await bond.write(text.encode(), citations, format=Format.MARKDOWN, policy=ALLOW_GAPS, name=name))
 
 
 async def source(bond, text="source"):
-    return Ref((await bond.ingest(text, text.encode())).version, TextLocator(0, len(text)))
+    return Ref((await ingest(bond, text, text.encode())), TextLocator(0, len(text)))
 
 
 async def declared_source(bond, text: str) -> Ref:
@@ -156,7 +156,7 @@ async def test_shared_dependency_uses_shortest_path_for_depth_budget(bond):
     (Format.TSV, b"!\thello", CsvLocator(0, 0)),
 ])
 async def test_not_applicable_means_exempt_content_not_absence_of_citations(bond, fmt, data, loc):
-    v = (await bond.write_document("doc", data, [], format=fmt, policy=ALLOW_GAPS)).version
+    v = (await bond.write(data, [], format=fmt, policy=ALLOW_GAPS, name="doc"))
     r = await bond.check_support(Ref(v, loc))
     assert r.status is S.NOT_APPLICABLE
     assert r.regions == r.issues == ()
@@ -177,7 +177,7 @@ async def test_heading_still_needs_declaration_and_empty_support_does_not_prove_
     (Format.TSV, b"alpha beta", CsvLocator(0, 0), CsvLocator(0, 0, (0, 5)), CsvLocator(0, 0, (6, 10))),
 ])
 async def test_partial_coverage_on_arbitrary_structured_spans(bond, fmt, data, whole, left, right):
-    v = (await bond.write_document("mixed", data, [Citation(K.SOURCE, left, [])], format=fmt, policy=ALLOW_GAPS)).version
+    v = (await bond.write(data, [Citation(K.SOURCE, left, [])], format=fmt, policy=ALLOW_GAPS, name="mixed"))
     r = await bond.check_support(Ref(v, whole))
     assert r.status is S.PARTIALLY_SUPPORTED
     assert [(p.ref.locator, p.status) for p in r.regions] == [(left, S.SUPPORTED), (right, S.UNSUPPORTED)]
@@ -186,27 +186,15 @@ async def test_partial_coverage_on_arbitrary_structured_spans(bond, fmt, data, w
 
 
 async def test_json_container_scalar_and_table_scope_results(bond):
-    v = (await bond.write_document(
-        "json",
-        b'{"a":42,"b":false,"c":"yes"}',
-        [
+    v = (await bond.write(b'{"a":42,"b":false,"c":"yes"}', [
         Citation(K.SOURCE, JsonLocator((0,)), []),
-    ],
-        format=Format.JSON,
-        policy=ALLOW_GAPS,
-    )).version
+    ], format=Format.JSON, policy=ALLOW_GAPS, name="json"))
     r = await bond.check_support(Ref(v, JsonLocator()))
     assert r.status is S.PARTIALLY_SUPPORTED
     assert [p.status for p in r.regions] == [S.SUPPORTED, S.UNSUPPORTED, S.UNSUPPORTED]
-    v = (await bond.write_document(
-        "csv",
-        b"a,b\nc,d",
-        [
+    v = (await bond.write(b"a,b\nc,d", [
         Citation(K.SOURCE, CsvLocator(row=0), []),
-    ],
-        format=Format.CSV,
-        policy=ALLOW_GAPS,
-    )).version
+    ], format=Format.CSV, policy=ALLOW_GAPS, name="csv"))
     assert (await bond.check_support(Ref(v, CsvLocator(row=0)))).status is S.SUPPORTED
     assert (await bond.check_support(Ref(v, CsvLocator(column=0)))).status is S.PARTIALLY_SUPPORTED
 
@@ -214,24 +202,19 @@ async def test_json_container_scalar_and_table_scope_results(bond):
 async def test_pdf_coverage_is_geometric_and_never_vacuously_supported(bond):
     data = next(FIXTURES.rglob("*.pdf")).read_bytes()
     left, right = PdfLocator(0, (0, 0, .5, 1)), PdfLocator(0, (.5, 0, 1, 1))
-    v = (await bond.write_document("partial", data, [Citation(K.SOURCE, left, [])], format=Format.PDF)).version
+    v = (await bond.write(data, [Citation(K.SOURCE, left, [])], format=Format.PDF, name="partial"))
     whole = Ref(v, PdfLocator(0, (0, 0, 1, 1)))
     r = await bond.check_support(whole)
     assert r.status is S.PARTIALLY_SUPPORTED
     assert (await bond.declarations(whole)).undeclared == (Ref(v, right),)
     assert (await bond.check_support(Ref(v, left))).status is S.SUPPORTED
-    empty = (await bond.write_document("empty", data, [], format=Format.PDF)).version
+    empty = (await bond.write(data, [], format=Format.PDF, name="empty"))
     assert (await bond.check_support(Ref(empty, right))).status is S.UNSUPPORTED
-    both = (await bond.write_document(
-        "both",
-        data,
-        [
+    both = (await bond.write(data, [
         Citation(K.SOURCE, left, []), Citation(K.SOURCE, right, []),
-    ],
-        format=Format.PDF,
-    )).version
+    ], format=Format.PDF, name="both"))
     assert (await bond.check_support(Ref(both, whole.locator))).status is S.SUPPORTED
-    ingested = (await bond.ingest("source-pdf", data, format=Format.PDF)).version
+    ingested = (await ingest(bond, "source-pdf", data, format=Format.PDF))
     assert (await bond.check_support(Ref(ingested, VersionLocator()))).status is S.SUPPORTED
 
 
@@ -288,7 +271,7 @@ async def test_deep_chain_does_not_depend_on_python_recursion_limit(bond):
 
 async def test_a_chain_deeper_than_the_stack_can_be_written(bond):
     length = 1050
-    v = (await bond.write_document("deep", "x" * length, chain(length), format=Format.MARKDOWN)).version
+    v = (await bond.write("x" * length, chain(length), format=Format.MARKDOWN, name="deep"))
     assert len(await bond.citations(v)) == length
 
 
@@ -305,9 +288,8 @@ async def test_unknown_propagates_through_a_cycle_without_hiding_other_regions(b
 async def test_support_is_recomputed_from_workspace_evidence_without_persisting_assessments(bond, tmp_path):
     async def snapshot():
         versions = await details.versions(bond)
-        documents = await bond.documents()
-        return (versions, documents, [await bond.citations(v.id) for v in versions],
-                [await bond.history(d.name) for d in documents])
+        documents = await bond.listing()
+        return (versions, documents, [await bond.citations(v.id) for v in versions])
 
     external = local(tmp_path / "external")
     library = local(tmp_path / "library")

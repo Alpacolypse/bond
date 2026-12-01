@@ -15,11 +15,17 @@ from bond import (
 )
 from bond.http import viewer
 from case_001 import SUMMARY, build_citations, claim_locator
+from conftest import ingest
 
 
 @pytest.fixture
 async def summary(bond, case) -> str:
-    return (await bond.write_document("summary", SUMMARY.encode(), await build_citations(bond, case), format=Format.MARKDOWN)).version
+    return (await bond.write(
+        SUMMARY.encode(),
+        await build_citations(bond, case),
+        format=Format.MARKDOWN,
+        name="summary",
+    ))
 
 
 async def test_annotations(bond, case, summary):
@@ -36,15 +42,9 @@ async def test_annotations(bond, case, summary):
 async def test_annotations_report_exact_gaps(bond, case):
     first = "Water leaking through the bathroom ceiling for 8 weeks."
     [hit] = [h for h in await bond.search("Water leaking", within=Ref(case["fax"], VersionLocator())) if h.kinds == {CitationKind.TRANSCRIPTION}]
-    v = (await bond.write_document(
-        "thin",
-        first.encode(),
-        [
+    v = (await bond.write(first.encode(), [
         Citation(CitationKind.QUOTE, TextLocator(0, 13), [hit.ref]),
-    ],
-        format=Format.MARKDOWN,
-        policy=ALLOW_GAPS,
-    )).version
+    ], format=Format.MARKDOWN, policy=ALLOW_GAPS, name="thin"))
     [unit] = (await viewer.claim_annotations(bond, v))["units"]
     assert unit["kinds"] == ["quote"]  # the unit is partly cited...
     # ...and the rest of it is a gap, which the viewer marks as uncited.
@@ -58,15 +58,10 @@ async def test_trace_nodes_carry_display_data(bond, case):
     content = "One. Two."
     one = [h for h in await bond.search("Active drip from the bathroom ceiling light fixture.", within=Ref(case["fax"], VersionLocator())) if h.kinds == {CitationKind.TRANSCRIPTION}][0].ref
     whole = Ref(one.version, JsonLocator(one.locator.path))
-    v = (await bond.write_document(
-        "twice",
-        content.encode(),
-        [
+    v = (await bond.write(content.encode(), [
         Citation(CitationKind.PARAPHRASE, TextLocator(0, 4), [whole]),
         Citation(CitationKind.PARAPHRASE, TextLocator(5, 9), [whole]),
-    ],
-        format=Format.MARKDOWN,
-    )).version
+    ], format=Format.MARKDOWN, name="twice"))
     g = await viewer.trace(bond, Ref(v, VersionLocator()))
     ids = [n["id"] for n in g["nodes"]]
     assert len(ids) == len(set(ids)) and g["root"] == ids[0]
@@ -94,7 +89,7 @@ async def test_graph(bond, case, summary):
     assert list(nodes) == [v.id for v in await details.versions(bond)]
     assert nodes[case["pdf"]]["is_source"] and nodes[case["policy"]]["is_source"]
     assert not nodes[case["fax"]]["is_source"] and not nodes[summary]["is_source"]
-    assert nodes[summary]["latest"] and nodes[summary]["name"] == "summary"
+    assert nodes[summary]["name"] == "summary"
     fax_citations = await bond.citations(case["fax"])
     fax = nodes[case["fax"]]
     assert fax["citation_count"] == len(fax_citations)
@@ -115,48 +110,31 @@ async def test_graph_counts_a_citation_once_per_cited_version(bond, case):
     [hit] = [h for h in await bond.search("No significant damage to other rooms.", within=Ref(case["fax"], VersionLocator())) if h.kinds == {CitationKind.TRANSCRIPTION}]
     [policy] = await bond.search("6 weeks of written notice", within=Ref(case["policy"], VersionLocator()))
     content = SUMMARY[claim.start:claim.end]
-    v = (await bond.write_document(
-        "two",
-        content.encode(),
-        [
+    v = (await bond.write(content.encode(), [
         Citation(CitationKind.PARAPHRASE, TextLocator(0, len(content)), [hit.ref, hit.ref, policy.ref]),
-    ],
-        format=Format.MARKDOWN,
-    )).version
+    ], format=Format.MARKDOWN, name="two"))
     edges = {(e["from"], e["to"]): e for e in (await viewer.graph(bond))["edges"]}
     assert edges[(v, case["fax"])]["count"] == 1 and edges[(v, case["policy"])]["count"] == 1
 
 
-async def test_summaries_follow_the_home_documents_history(versioned):
-    bond = versioned
-    v1 = (await bond.ingest("note", b"One.")).version
-    v2 = (await bond.ingest("note", b"Two.", base=v1)).version
-    assert (await bond.ingest("note", b"One.", base=v2)).version == v1  # a revert: the same bytes are the same version
-    await bond.ingest("elsewhere", b"Two.")  # the same version, filed in a second document
+async def test_a_summary_names_where_its_version_is_listed(bond):
+    v = (await ingest(bond, "note", b"Two."))
+    await ingest(bond, "elsewhere", b"Two.")  # the same version, under a second name
     s = viewer.Summaries(bond)
-    one, two = await s.summary(await details.version(bond, v1)), await s.summary(await details.version(bond, v2))
-    # Each version counts once, at its latest entry: after the revert, v1 is last and latest.
-    assert (one["version_index"], one["version_count"], one["latest"]) == (2, 2, True)
-    assert (two["version_index"], two["latest"]) == (1, False)
-    assert (two["name"], two["documents"]) == ("note", ["note", "elsewhere"])
-    assert [x["version"] for x in await s.siblings(v1)] == [v2, v1]
+    summary = await s.summary(await details.version(bond, v))
+    assert (summary["name"], summary["documents"]) == ("elsewhere", ["elsewhere", "note"])
 
 
 async def test_a_hub_doesnt_fill_a_neighborhood_with_its_other_citers(bond):
     text = "Six weeks of written notice."
-    policy = (await bond.ingest("policy", text.encode(), format=Format.MARKDOWN)).version
+    policy = (await ingest(bond, "policy", text.encode(), format=Format.MARKDOWN))
     summaries = []
     for i in range(40):
         content = f"{text} Case {i}."
-        summaries.append((await bond.write_document(
-            f"summary/{i}",
-            content.encode(),
-            [
+        summaries.append(await bond.write(content.encode(), [
             Citation(CitationKind.QUOTE, TextLocator(0, len(text)), [Ref(policy, TextLocator(0, len(text)))]),
             Citation(CitationKind.UNSOURCED, TextLocator(len(text) + 1, len(content)), []),
-        ],
-            format=Format.MARKDOWN,
-        )).version)
+        ], format=Format.MARKDOWN, name=f"summary/{i}"))
     # From one summary, two hops out: the policy, and at most fanout of the policy's other citers.
     near = await viewer.neighborhood(bond, summaries[0], depth=2, fanout=10)
     ids = [n["version"] for n in near["nodes"]]

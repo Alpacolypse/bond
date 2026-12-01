@@ -42,8 +42,8 @@ from bond.jsonvalue import JsonObject
 from bond.local import DECISIONS, Home
 from bond.local.home import WORKSPACES
 from bond.locators import format_pointer
-from bond.models import WriteResult
 from bond.parsers import JsonDoc, Malformed
+from bond.sources import add
 from case_001 import (
     EXPENSE_CITATIONS,
     EXPENSE_HISTORY,
@@ -233,18 +233,17 @@ def determination(d: Determination) -> tuple[str, list[Spec]]:
 
 
 async def write(bond: Bond, docs: dict[str, VersionId], key: str, name: str, content: str, specs: list[Spec],
-          fmt: Format = Format.MARKDOWN, policy: Policy = STRICT) -> WriteResult:
+          fmt: Format = Format.MARKDOWN, policy: Policy = STRICT) -> VersionId:
     citations = await build_citations(bond, docs, content, specs)
-    result = await bond.write_document(name, content.encode(), citations, format=fmt, policy=policy)
-    docs[key] = result.version
+    result = await bond.write(content.encode(), citations, format=fmt, policy=policy, name=name)
+    docs[key] = result
     return result
 
 
 async def import_fax(bond: Bond, docs: dict[str, VersionId], case: str, ocr: Path) -> None:
-    pdf = (FIXTURES / f"fax_case_{case}.pdf").read_bytes()
-    imported = await import_reducto(bond, pdf, ocr.read_bytes(), f"fax_case_{case}")
-    docs[f"pdf_{case}"] = imported.pdf.version
-    docs[f"fax_{case}"] = imported.parse.version
+    pdf = await add(bond, f"fax_case_{case}", FIXTURES / f"fax_case_{case}.pdf", format=Format.PDF)
+    docs[f"pdf_{case}"] = pdf
+    docs[f"fax_{case}"] = (await import_reducto(bond, pdf, ocr.read_bytes(), f"fax_case_{case}.reducto"))
 
 
 async def seed(bond: Bond, case: str = "001", policies: Bond | None = None) -> dict[str, VersionId]:
@@ -254,9 +253,9 @@ async def seed(bond: Bond, case: str = "001", policies: Bond | None = None) -> d
         raise ValueError(f"unknown demo case {case!r}")
     if policies is not None:
         bond.set_links([policies])
-        policy = (await policies.document("policy_ip112")).head
+        policy = await policies.ref("policy_ip112")
     else:
-        policy = (await bond.ingest("policy_ip112", FIXTURES / "policy_ip112.md")).version
+        policy = await add(bond, "policy_ip112", FIXTURES / "policy_ip112.md")
     docs = {"policy_112": policy}
     await import_fax(bond, docs, case, FIXTURES / f"fax_case_{case}.reducto.json")
     if case == "001":
@@ -270,24 +269,24 @@ async def seed(bond: Bond, case: str = "001", policies: Bond | None = None) -> d
 async def seed_expenses(bond: Bond, docs: dict[str, VersionId]) -> None:
     case_001 = {"pdf": docs["pdf_001"], "fax": docs["fax_001"], "policy": docs["policy_112"]}
     docs["expenses_001"] = await ingest_expenses(bond)  # a CSV, cited by cell, row and column
-    docs["summary_001"] = (await bond.write_document(
-        "summary_case_001",
+    docs["summary_001"] = (await bond.write(
         SUMMARY_001.encode(),
         await summary_citations(bond, case_001, docs["expenses_001"]),
         format=Format.MARKDOWN,
-    )).version
-    docs["expense_history_001"] = (await bond.write_document(
-        "expense_history_case_001",
+        name="summary_case_001",
+    ))
+    docs["expense_history_001"] = (await bond.write(
         EXPENSE_HISTORY.encode(),
         await build_citations(bond, {"expenses": docs["expenses_001"]}, EXPENSE_HISTORY, EXPENSE_CITATIONS),
         format=Format.MARKDOWN,
-    )).version
-    docs["expense_rollup_001"] = (await bond.write_document(
-        "expense_rollup_case_001",
+        name="expense_history_case_001",
+    ))
+    docs["expense_rollup_001"] = (await bond.write(
         EXPENSE_ROLLUP.encode(),
         await build_citations(bond, {"expenses": docs["expenses_001"]}, EXPENSE_ROLLUP, ROLLUP_CITATIONS),
         format=Format.CSV,
-    )).version
+        name="expense_rollup_case_001",
+    ))
 
 
 async def seed_review(bond: Bond, docs: dict[str, VersionId]) -> None:
@@ -304,12 +303,11 @@ async def print_summary(bond: Bond, root: Path, docs: dict[str, VersionId]) -> N
     kinds = Counter([c.kind.value for version in versions for c in await bond.citations(version.id)])
     gaps = sum([len((await bond.declarations(Ref(version.id, VersionLocator()))).undeclared)
                 for version in versions if version.format is not Format.PDF])
-    documents = sorted(await bond.documents(), key=lambda d: d.name)
+    documents = sorted(await bond.listing(), key=lambda d: d.name)
     print(f"seeded {bond.workspace.name} in {root}: {len(versions)} versions in {len(documents)} documents, "
           f"{sum(kinds.values())} citations, {gaps} gap(s)\n")
     for d in documents:
-        n = len(await bond.history(d.name))
-        print(f"  {d.name:<28} {(await details.version(bond, d.head)).format.value:<9} {n} version{'s' if n > 1 else ''}")
+        print(f"  {d.name:<28} {d.format.value}")
     print()
     for kind in CitationKind:
         print(f"  {kind.value:<15} {kinds[kind.value]}")
@@ -333,7 +331,7 @@ async def build(root: Path) -> None:
     home = Home(root)
     home.create("policies")
     policies = home.open("policies")
-    policy = await policies.ingest("policy_ip112", FIXTURES / "policy_ip112.md")
+    policy = await add(policies, "policy_ip112", FIXTURES / "policy_ip112.md")
     await retitle(policies)
     for case in ("001", "003"):
         home.create(f"case-{case}")
@@ -341,7 +339,7 @@ async def build(root: Path) -> None:
         docs = await seed(bond, case, policies)
         await print_summary(bond, root, docs)
         home.link(f"case-{case}", "policies")
-    await print_summary(policies, root, {"policy_112": policy.version})
+    await print_summary(policies, root, {"policy_112": policy})
 
 
 async def main(argv: list[str] | None = None) -> int:

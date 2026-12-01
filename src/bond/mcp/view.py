@@ -11,7 +11,7 @@ The view fetches what it shows through app-only tools, so model tool results sta
 
 - view_api(workspace, url): any GET of the viewer's JSON API (ui/API.md), answered by bond.http's handlers, as
   `bond view` answers it, in process.
-- view_head(workspace, document): the version a document now points at, to open the viewer at.
+- view_version(workspace, document): the version a document names, to open the viewer at.
 - view_blob(workspace, version, offset): a version's bytes, in chunks.
 - upload_part(upload, offset, data) and add_sources(workspace, files, update): files the person picked, sent in
   parts and then added as sources (bond.sources).
@@ -89,7 +89,7 @@ class ApiResponse:
 
 
 @dataclass(frozen=True)
-class Head:
+class Listed:
     version: str  # the whole id: the viewer's API names versions by it
 
 
@@ -171,13 +171,13 @@ def attach_view(
         status, body = await _asgi_get(api[0], f"{path}?{urlencode([*params, ('workspace', workspace)])}")
         return ApiResponse(status, body)
 
-    @app_tool("view_head", READING)
-    async def view_head(workspace: str, document: str) -> Head:
-        """For Bond's view: the version a document now points at, to open the viewer at."""
+    @app_tool("view_version", READING)
+    async def view_version(workspace: str, document: str) -> Listed:
+        """For Bond's view: the version a document names, to open the viewer at."""
         found = await opened(workspace).find(document)
         if found is None:
             raise BondError(f"there's no document named {document!r} in {workspace!r}")
-        return Head(found.head)
+        return Listed(found.ref)
 
     @app_tool("view_blob", READING)
     async def view_blob(workspace: str, version: str, offset: int = 0) -> BlobChunk:

@@ -1,7 +1,7 @@
 """Producers' outputs, cited: for each producer, a function that turns what it returned into citations of the source
 it read.
 
-A producer's output is written like any other document, with bond.write_document and the citations its function
+A producer's output is written like any other document, with bond.write and the citations its function
 gives, under a policy that allows the kinds it uses (transcription, classification, assessment, description). An
 agent's draft is written the same way. Who wrote a version is the host's to record, not Bond's.
 

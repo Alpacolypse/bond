@@ -22,6 +22,7 @@ from bond import (
 from bond.authoring import AGENT_POLICY, Checked, Edit, Shortfall, ToolError, Tools
 from bond.authoring.markup import Unrenderable, parse, render
 from bond.authoring.tools import TRACE_TEXT
+from bond.ids import ref_digest
 from bond.models import Citation, SupportReason
 from conftest import local, refused, written
 
@@ -35,10 +36,6 @@ async def cite(tools: Tools, phrase: str) -> str:
     [hit] = [e for e in await tools.search(phrase) if "fax_case_001.reducto" in e.documents and e.support == "supported"]
     return hit.handle
 
-
-async def head(bond: Bond, document: str) -> VersionId:
-    """The version a document now points at: what the last write of it stored."""
-    return (await bond.document(document)).head
 
 
 async def content(bond: Bond, version: VersionId) -> str:
@@ -63,7 +60,7 @@ async def test_tools_only_binds_a_workspace_policy_and_sources(bond, case):
     assert tools.policy is AGENT_POLICY
     draft = await summary(tools)
     written(await tools.write("a", draft)), written(await tools.write("b", draft))
-    assert await head(bond, "a") == await head(bond, "b")  # same bytes and citations
+    assert await bond.ref("a") == await bond.ref("b")  # same bytes and citations
     assert await tools.read("a", citations=True) == dataclasses.replace(await tools.read("b", citations=True), document="a")
 
 
@@ -73,9 +70,8 @@ async def test_tools_only_binds_a_workspace_policy_and_sources(bond, case):
 async def test_an_agent_writes_a_cited_document(bond, case):
     tools = Tools(bond)
     out = written(await tools.write("findings", await summary(tools)))
-    version = await head(bond, "findings")
-    assert out.advanced
-    assert out.base == version[:12]  # the base for the next change
+    version = await bond.ref("findings")
+    assert out.base == ref_digest(version)[:12]  # the base for the next change
     # The heading is unsourced, so not all of it rests on declared sources.
     assert out.support is SupportStatus.PARTIALLY_SUPPORTED
     assert await content(bond, version) == f"Findings\n\n- {FIRST}\n- {SECOND}\n"  # markup is never stored
@@ -105,13 +101,13 @@ async def test_a_token_that_isnt_a_handle_is_refused(bond, case):
 async def test_a_handle_names_its_span_outright(bond, case):
     tools = Tools(bond)
     handle = await cite(tools, FIRST)
-    # The version's id prefix, then the locator written out: here a range inside one value of the OCR output.
-    assert re.fullmatch(case["fax"][:12] + r"/result/chunks/\d+/blocks/\d+/content@\d+-\d+", handle)
+    # The version's name (its ref's digest, cut short), then the locator written out: here a range inside one value of the OCR output.
+    assert re.fullmatch(ref_digest(case["fax"])[:12] + r"/result/chunks/\d+/blocks/\d+/content@\d+-\d+", handle)
     # Nothing is remembered, so a handle written out by hand works as well as one a search returned.
     written(await Tools(bond).write("x", f'<bond:cite kind="quote" from="{handle}">{FIRST}</bond:cite>'))
     # A handle naming no version, or a range outside its text, names nothing.
     [issue] = refused(await tools.write("y", '<bond:cite kind="paraphrase" from="00000000@0-5">Leg pain.</bond:cite>'))
-    assert "no version's id starts with '00000000'" in issue
+    assert "no version here is named '00000000'" in issue
     beyond = re.sub(r"@\d+-\d+$", "@0-99999", handle)
     [issue] = refused(await tools.write("z", f'<bond:cite kind="paraphrase" from="{beyond}">Leg pain.</bond:cite>'))
     assert "doesn't fit its version" in issue
@@ -135,7 +131,10 @@ async def test_the_host_policy_keeps_an_agent_from_marking_its_text_source(bond,
 async def test_a_misquote_names_the_tag(bond, case):
     tools = Tools(bond)
     handle = await cite(tools, FIRST)
-    [issue] = refused(await tools.write("x", f'<bond:cite id="q" kind="quote" from="{handle}">Water leaking for months.</bond:cite>'))
+    [issue] = refused(await tools.write(
+        "x",
+        f'<bond:cite id="q" kind="quote" from="{handle}">Water leaking for months.</bond:cite>',
+    ))
     assert issue.startswith('<bond:cite id="q">') and "does not match" in issue
 
 
@@ -144,7 +143,7 @@ async def test_a_conclusion_can_rest_on_the_documents_own_tags(bond, case):
     draft = (f'<bond:cite id="pain" kind="quote" from="{await cite(tools, FIRST)}">{FIRST}</bond:cite>\n\n'
              '<bond:cite kind="paraphrase" from="#pain">Leg pain for two months.</bond:cite>\n')
     written(await tools.write("x", draft))
-    version = await head(bond, "x")
+    version = await bond.ref("x")
     conclusion = (await bond.citations(version))[1]
     assert conclusion.supports == [Ref(version, TextLocator(0, len(FIRST)))]
     assert conclusion.as_written().supports == [SelfRef(TextLocator(0, len(FIRST)))]
@@ -157,7 +156,7 @@ async def test_an_anchor_lets_a_conclusion_rest_on_part_of_a_sentence(bond, case
              f'{FIRST[len(phrase):]}</bond:cite>\n\n'
              f'<bond:cite kind="paraphrase" from="#pain">{phrase} is the main complaint.</bond:cite>\n')
     written(await tools.write("x", draft))
-    version = await head(bond, "x")
+    version = await bond.ref("x")
     quote, conclusion = await bond.citations(version)  # the anchor adds no citation
     assert conclusion.as_written().supports == [SelfRef(TextLocator(0, len(phrase)))]
     # The anchor marks its place: the same words elsewhere (here, in the conclusion itself) don't confuse it.
@@ -181,9 +180,15 @@ async def test_removing_an_anchor_that_a_tag_rests_on_is_refused(bond, case):
 async def test_html_in_markdown_is_content_and_the_bond_prefix_is_reserved(bond, case):
     tools = Tools(bond)
     handle = await cite(tools, FIRST)
-    written(await tools.write("x", f'<bond:cite kind="paraphrase" from="{handle}">Leg pain, <cite>8 weeks</cite>.</bond:cite>'))
-    assert await content(bond, await head(bond, "x")) == "Leg pain, <cite>8 weeks</cite>."
-    issues = refused(await tools.write("y", f'<bond:note>hi</bond:note> <bond:cite kind="quote" from="{handle}">{FIRST}</bond:cite>'))
+    written(await tools.write(
+        "x",
+        f'<bond:cite kind="paraphrase" from="{handle}">Leg pain, <cite>8 weeks</cite>.</bond:cite>',
+    ))
+    assert await content(bond, await bond.ref("x")) == "Leg pain, <cite>8 weeks</cite>."
+    issues = refused(await tools.write(
+        "y",
+        f'<bond:note>hi</bond:note> <bond:cite kind="quote" from="{handle}">{FIRST}</bond:cite>',
+    ))
     assert len(issues) == 2 and all("reserved" in i for i in issues)  # <bond:note> and </bond:note>
 
 
@@ -193,15 +198,19 @@ async def test_html_in_markdown_is_content_and_the_bond_prefix_is_reserved(bond,
 async def test_changing_a_document_that_exists_needs_its_base(bond, case):
     tools = Tools(bond)
     first = written(await tools.write("findings", await summary(tools)))
-    [issue] = refused(await tools.write("findings", await summary(tools)))
-    assert "pass the base read() returned" in issue
+    [issue] = refused(await tools.write("findings", "<bond:cite kind=\"unsourced\">Other findings</bond:cite>\n"))
+    assert "pass the base read() returned" in issue  # the folder won't replace what the writer didn't start from
     # The base names a whole version; a span, or a prefix that names nothing, isn't one.
     [issue] = refused(await tools.write("findings", await summary(tools), base=await cite(tools, FIRST)))
     assert "names part of a version" in issue
     [issue] = refused(await tools.write("findings", await summary(tools), base="00000000"))
-    assert "no version's id starts with" in issue
-    again = written(await tools.write("findings", await summary(tools), base=first.base))  # the same text again: nothing changes
-    assert not again.advanced and again.base == first.base
+    assert "changed since the base you started from" in issue
+    again = written(await tools.write(
+        "findings",
+        await summary(tools),
+        base=first.base,
+    ))  # the same text again: nothing changes
+    assert again.base == first.base
 
 
 async def test_a_change_from_a_stale_base_is_refused(bond, case):
@@ -218,7 +227,7 @@ async def test_each_write_returns_the_base_for_the_next(bond, case):
     out = written(await tools.write("findings", await summary(tools)))
     out = written(await tools.edit("findings", [Edit("Findings", "Results")], out.base))
     out = written(await tools.edit("findings", [Edit("Results", "Summary")], out.base))  # no read in between
-    assert (await content(bond, await head(bond, "findings"))).startswith("Summary\n")
+    assert (await content(bond, await bond.ref("findings"))).startswith("Summary\n")
 
 
 # --- editing --------------------------------------------------------------------------
@@ -227,7 +236,7 @@ async def test_each_write_returns_the_base_for_the_next(bond, case):
 async def test_an_edit_carries_untouched_citations_forward(bond, case):
     tools = Tools(bond)
     written(await tools.write("findings", await summary(tools)))
-    first = await head(bond, "findings")
+    first = await bond.ref("findings")
     reading = await tools.read("findings", citations=True)
     assert reading.text.count("<bond:cite") == 3
     assert [e.documents for e in reading.evidence] == [["fax_case_001.reducto"]] * 2  # OCR text, ligatures and all
@@ -235,12 +244,12 @@ async def test_an_edit_carries_untouched_citations_forward(bond, case):
     old = re.findall(r"<bond:cite [^>]*>.*?</bond:cite>", reading.text)[2]
     written(await tools.edit("findings", [Edit(old, f'<bond:cite kind="quote" from="{await cite(tools, new)}">{new}</bond:cite>')],
                        reading.base))
-    edited = await head(bond, "findings")
+    edited = await bond.ref("findings")
     assert edited != first
     before, after = await bond.citations(first), await bond.citations(edited)
     assert [(c.kind, c.claim, c.supports) for c in after[:2]] == [(c.kind, c.claim, c.supports) for c in before[:2]]
     assert await bond.text(Ref(edited, after[2].claim)) == new
-    assert (await bond.history("findings"))[-2:] == [first, edited]
+    assert await details.readable(bond, edited) and not await details.readable(bond, first)  # a folder keeps no old bytes
 
 
 async def test_an_edit_matching_more_than_once_is_refused_with_every_match(bond, case):
@@ -248,7 +257,7 @@ async def test_an_edit_matching_more_than_once_is_refused_with_every_match(bond,
     base = written(await tools.write("findings", await summary(tools))).base
     [issue] = refused(await tools.edit("findings", [Edit("</bond:cite>", "")], base))
     assert "occurs 3 times" in issue and "line 1" in issue and "line 3" in issue
-    assert len(await bond.history("findings")) == 1  # nothing was written
+    assert ref_digest(await bond.ref("findings"))[:12] == base  # nothing was written
 
 
 async def test_edits_apply_together_or_not_at_all(bond, case):
@@ -256,12 +265,12 @@ async def test_edits_apply_together_or_not_at_all(bond, case):
     base = written(await tools.write("findings", await summary(tools))).base
     [issue] = refused(await tools.edit("findings", [Edit("Findings", "Results"), Edit("not in the text", "x")], base))
     assert issue.startswith("edit 2: 'not in the text' isn't in the text")
-    assert len(await bond.history("findings")) == 1
+    assert ref_digest(await bond.ref("findings"))[:12] == base  # nothing was written
     # An edit that leaves words uncovered is refused as a whole too.
     [issue] = refused(await tools.edit("findings", [Edit(SECOND + "</bond:cite>\n",
                                                    SECOND + "</bond:cite>\n- Pending review.\n")], base))
     assert issue.startswith("no citation covers 'Pending review.'")
-    assert len(await bond.history("findings")) == 1
+    assert ref_digest(await bond.ref("findings"))[:12] == base  # nothing was written
 
 
 # --- viewing and searching ----------------------------------------------------------------
@@ -356,7 +365,7 @@ async def test_only_formats_with_a_codec_can_be_written_and_a_document_keeps_its
     assert issue == "pdf documents can't be written yet (only markdown, json, csv, tsv, srg)"
     out = written(await tools.write("notes", await summary(tools)))
     [issue] = refused(await tools.write("notes", await summary(tools), out.base, format=Format.JSON))
-    assert issue == "'notes' is markdown; a document keeps its format"
+    assert issue == "'notes' is markdown; a change keeps its base's format"
 
 
 @pytest.mark.parametrize("case_id", ["001", "003"])
@@ -364,12 +373,13 @@ async def test_every_seeded_markdown_document_round_trips(tmp_path, case_id):
     bond = local(tmp_path / "store")
     await seed.seed(bond, case_id)
     tools = Tools(bond, ALLOW_GAPS)  # the round trip is under test, not the agent policy
-    markdown = [d for d in await bond.documents() if (await details.version(bond, d.head)).format is Format.MARKDOWN]
-    assert len(markdown) >= 3
+    markdown = [d for d in await bond.listing() if (await details.version(bond, d.ref)).format is Format.MARKDOWN
+                and await bond.corpus.records([d.ref])]  # what Bond wrote: a source is its host's, not Bond's
+    assert len(markdown) >= 2
     for doc in markdown:
         reading = await tools.read(doc.name, citations=True)
-        out = written(await tools.write(doc.name, reading.text, reading.base))
-        assert (await head(bond, doc.name), out.advanced) == (doc.head, False), doc.name
+        written(await tools.write(doc.name, reading.text, reading.base))
+        assert await bond.ref(doc.name) == doc.ref, doc.name
 
 
 # --- markup and handles ---------------------------------------------------------------------
@@ -480,13 +490,13 @@ async def test_an_assessment_rests_on_text_in_the_document(bond, case):
     draft = (f'<bond:cite id="q" kind="quote" from="{await cite(tools, FIRST)}">{FIRST}</bond:cite> '
              '<bond:cite kind="assessment" from="#q">Sure.</bond:cite>\n')
     written(await tools.write("graded", draft))
-    version = await head(bond, "graded")
+    version = await bond.ref("graded")
     quote, assessment = await bond.citations(version)
     assert assessment.supports == [Ref(version, quote.claim)]
     assert assessment.id in [c.id for c in await bond.cited_by(Ref(version, quote.claim))]
     reading = await tools.read("graded", citations=True)
-    again = written(await tools.write("graded", reading.text, reading.base))
-    assert (await head(bond, "graded"), again.advanced) == (version, False)
+    written(await tools.write("graded", reading.text, reading.base))
+    assert await bond.ref("graded") == version
     # There is no way to name a citation itself.
     [issue] = refused(await tools.write("graded", reading.text.replace("#c1", "@c1"), reading.base, dry_run=True))
     assert "'@c1' isn't a handle" in issue
@@ -508,7 +518,7 @@ async def test_trace_follows_a_span_down_to_the_page_with_handles_to_cite_along_
     assert [(r.kind, r.handles) for r in ocr.rests_on] == [(CitationKind.TRANSCRIPTION, [page.handle])]
     assert page.text is None and page.where == "page 2"
     assert [(r.kind, r.handles) for r in page.rests_on] == [(CitationKind.SOURCE, [])]
-    assert note.undeclared == [] and await bond.verify(await head(bond, "findings")) == []
+    assert note.undeclared == [] and await bond.verify(await bond.ref("findings")) == []
 
 
 async def test_trace_is_bounded_and_says_where_it_stopped(bond, case):
@@ -539,3 +549,21 @@ async def test_trace_reports_status_and_where_support_falls_short(bond, case):
 async def test_trace_refuses_a_handle_that_names_nothing(bond, case):
     with pytest.raises(ToolError, match="search"):
         await Tools(bond).trace("nothing@1-2")
+
+
+async def test_a_dry_run_sees_the_hosts_refusal_and_a_write_says_where_it_went(bond, case):
+    tools = Tools(bond)
+    first = written(await tools.write("findings", await summary(tools)))
+    assert first.documents == ["findings"]
+    # The folder won't replace a file without its base: a dry run says so, as the write would. (The same draft again
+    # would be a retry, which it allows.)
+    changed = (await summary(tools)).replace("Findings", "Results")
+    [issue] = refused(await tools.write("findings", changed, dry_run=True))
+    assert "already exists" in issue
+
+
+async def test_an_unnamed_change_keeps_the_name_its_base_is_listed_under(bond, case):
+    tools = Tools(bond)
+    first = written(await tools.write("findings", await summary(tools)))
+    edited = written(await tools.edit(None, [Edit("Findings", "Results")], first.base))
+    assert edited.documents == ["findings"] and edited.base != first.base

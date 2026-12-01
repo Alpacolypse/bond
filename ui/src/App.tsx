@@ -276,7 +276,7 @@ function BrowseLayout({
       <Brand workspace={overview.workspace.name} overview={overview} mock={mock} actions={top.actions}>
         {plural(overview.document_count, "document")}
       </Brand>
-      <DocumentList selected={open} onOpen={(d) => nav.navigate(d.head)} refresh={top.epoch} />
+      <DocumentList selected={open} onOpen={(d) => nav.navigate(d.ref)} refresh={top.epoch} />
       {(shown || hood.error) && (
         // Kept to the space between the document list and the drawer.
         <div

@@ -8,15 +8,15 @@ from typing import Any
 import pytest
 
 import case_001
-from bond import Bond, Citation, Format, VersionId, WriteError, api
+from bond import Bond, Citation, Format, Ref, VersionId, WriteError, api
 from bond.authoring import Outcome, Refused, Written
 from bond.folder import Folder
-from bond.host import Document, filing_problem
-from bond.ids import dumps, hash_bytes, version_id
-from bond.manifest import NewVersion, now
-from bond.models import Content, Issue, Workspace, WriteResult
+from bond.host import Blob
+from bond.ids import dumps, hash_bytes
+from bond.manifest import Output, manifest, now
+from bond.models import Issue, Listing, Workspace
 from bond.parsers import JsonDoc, Malformed
-from bond.plans import FilingChange, WritePlan
+from bond.sources import add
 from bond.workspaces import Fixed
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,9 +31,22 @@ def local(root: Path, links: Iterable[Bond] = ()) -> Bond:
 
 def folder(bond: Bond) -> Folder:
     """The folder a workspace is, for tests that reach behind the engine."""
-    resolver = bond._source.resolver
-    assert isinstance(resolver, Folder)
-    return resolver
+    corpus = bond.corpus
+    assert isinstance(corpus, Folder)
+    return corpus
+
+
+async def ingest(bond: Bond, name: str, source: bytes | str | Path, *, format: Format | None = None,
+                 replace: bool = False) -> VersionId:
+    """Add a source to bond's host under name (as a person does), and say its ref."""
+    return await add(bond, name, source, format=format, replace=replace)
+
+
+async def listed(bond: Bond, name: str) -> Listing:
+    """What bond's host lists under name, which the test knows is there."""
+    found = await bond.find(name)
+    assert found is not None, f"nothing is listed as {name!r}"
+    return found
 
 
 @pytest.fixture
@@ -41,63 +54,48 @@ def bond(tmp_path: Path) -> Bond:
     return local(tmp_path / "case")
 
 
-class Versioned:
-    """A system of record that keeps every version of every document, as S3 versioning, git or a document platform's
-    revisions do, in memory: for testing what Bond does with superseded versions, which a plain folder doesn't keep."""
+class Log:
+    """A system of record like an agent platform's event log of artifacts, in memory: every version is kept as its
+    own artifact under a content-addressed ref, nothing is ever replaced, and names are the host's own (an alias of
+    each ref), never a writer's. The shape of a host with no filing, for tests that Bond needs none."""
 
     def __init__(self, name: str = "case"):
         self.workspace = Workspace("ws_" + hash_bytes(name.encode())[:32], name, now())
-        self.data: dict[str, bytes] = {}  # bytes by their sha256
-        self.stored: dict[VersionId, bytes] = {}  # manifests by version
-        self.docs: dict[str, Document] = {}
+        self.blobs: dict[VersionId, Blob] = {}
+        self.stored: dict[VersionId, bytes] = {}  # manifests by ref
+        self.listed: list[VersionId] = []  # in the order they were added: the log
 
     def bond(self, links: Iterable[Bond] = ()) -> Bond:
-        return api.Bond(self, self.workspace, keep=self.keep, links=list(links))
+        return api.Bond(self, self.workspace, links=list(links))
 
-    async def names(self) -> list[str]:
-        return list(self.docs)
+    def _append(self, ref: VersionId, data: bytes, fmt: Format) -> VersionId:
+        self.blobs[ref] = Blob(data, fmt)
+        if ref not in self.listed:
+            self.listed.append(ref)
+        return ref
 
-    async def documents(self, names: Sequence[str]) -> Mapping[str, Document]:
-        return {n: self.docs[n] for n in names if n in self.docs}
+    async def catalog(self) -> Sequence[Listing]:
+        return [Listing(ref[-12:], ref, self.blobs[ref].format) for ref in self.listed]
 
-    async def contents(self, ids: Sequence[str]) -> Mapping[str, Content]:
-        wanted = set(ids)
-        found: dict[str, Content] = {}
-        for d in self.docs.values():
-            for c in (*(d.earlier or ()), d.head):
-                if c.id in wanted:
-                    found.setdefault(c.id, c)  # the same bytes held in two formats: the first document's
-        return found
+    async def read(self, refs: Sequence[VersionId]) -> Mapping[VersionId, Blob]:
+        return {r: self.blobs[r] for r in refs if r in self.blobs}
 
-    async def read(self, sha256s: Sequence[str]) -> Mapping[str, bytes]:
-        return {h: self.data[h] for h in sha256s if h in self.data}
+    async def records(self, refs: Sequence[VersionId]) -> Mapping[VersionId, bytes]:
+        return {r: self.stored[r] for r in refs if r in self.stored}
 
-    async def manifests(self, versions: Sequence[VersionId]) -> Mapping[VersionId, bytes]:
-        return {v: self.stored[v] for v in versions if v in self.stored}
+    async def put(self, output: Output) -> VersionId:
+        ref = VersionId(f"log://{self.workspace.id}/{output.digest}")
+        self.stored[ref] = output.manifest
+        return self._append(ref, output.data, output.format)
 
-    async def keep(self, plan: WritePlan) -> bool:
-        f = plan.filing
-        doc = self.docs.get(f.document)
-        if conflict := filing_problem(doc.head.id if doc else None, f.document, f.base, f.version):
-            raise WriteError([conflict.issue()])
-        if plan.new is not None:
-            self.data[plan.new.content_hash] = plan.new.data
-            if (body := plan.new.manifest) is not None:
-                self.stored.setdefault(plan.new.id, body)
-        if doc is not None and doc.head.id == f.version:
-            if f.title is not None:
-                self.docs[f.document] = Document(doc.name, doc.head, f.title, doc.earlier)
-            return False
-        earlier = () if doc is None else (*(doc.earlier or ()), doc.head)
-        title = f.title if f.title is not None else (doc.title if doc else None)
-        self.docs[f.document] = Document(f.document, f.content, title, earlier)
-        return True
+    async def add(self, name: str, data: bytes, format: Format, *, replace: bool = False) -> VersionId:
+        return self._append(VersionId(f"log://{self.workspace.id}/{hash_bytes(data)}"), data, format)
 
 
 @pytest.fixture
-def versioned() -> Bond:
-    """A workspace on a system of record that keeps every version (Versioned)."""
-    return Versioned().bond()
+def log() -> Bond:
+    """A workspace on a system of record with no filing (Log)."""
+    return Log().bond()
 
 
 @pytest.fixture
@@ -115,8 +113,8 @@ def manifest_path(bond: Bond, version: VersionId) -> Path:
 
 def rewrite_record(bond: Bond, version: VersionId, change: Callable[[dict[str, Any]], None]) -> None:
     """Change a version's manifest (its JSON, as bond.manifest writes it) behind Bond's back, on either host."""
-    host = bond._source.resolver
-    if isinstance(host, Versioned):
+    host = bond.corpus
+    if isinstance(host, Log):
         record = json.loads(host.stored[version])
         change(record)
         host.stored[version] = dumps(record).encode()
@@ -128,21 +126,19 @@ def rewrite_record(bond: Bond, version: VersionId, change: Callable[[dict[str, A
 
 
 async def store_unchecked(bond: Bond, content: str, citations: list[Citation], document: str) -> VersionId:
-    """Keep a version the way another code path might: with a valid id, but none of Bond's checks."""
+    """Keep a version the way another code path might: with a manifest pinning what it cites, but none of Bond's
+    checks."""
     data = content.encode()
-    version = version_id(hash_bytes(data), Format.MARKDOWN, citations)
-    new = NewVersion(version, hash_bytes(data), Format.MARKDOWN, data, citations)
-    host = bond._source.resolver
-    assert isinstance(host, Folder | Versioned)
-    await host.keep(WritePlan(bond.workspace.id, new, FilingChange(document, new.content, None)))
-    return version
+    pins = {s.version: await bond._pin(s.version) for c in citations for s in c.supports if isinstance(s, Ref)}
+    body = manifest(hash_bytes(data), Format.MARKDOWN, citations, pins)
+    return await bond.corpus.put(Output(data, Format.MARKDOWN, body, document))
 
 
 async def planned_issues(bond: Bond, document: str, content: str | bytes, citations: list[Citation],
                    **kwargs: Any) -> list[Issue]:
-    """Every issue a write would be refused for, filing included, found by planning it: nothing is stored."""
+    """Every issue a write would be refused for, found by checking it: nothing is stored."""
     try:
-        await bond.plan_write(document, content, citations, **kwargs)
+        await bond.check(content, citations, name=document, **kwargs)
     except WriteError as e:
         return e.errors
     return []
@@ -167,16 +163,16 @@ def json_doc(text: str) -> JsonDoc:
     return doc
 
 
-async def transcribe(bond: Bond, document: str) -> WriteResult:
+async def transcribe(bond: Bond, document: str) -> VersionId:
     """Read the PDF document holds with pypdf, and write its text as `<document>.pypdf`: what a host does with a
     producer's output, here the one Bond runs."""
     from bond.importers import text_layer
 
-    pdf = (await bond.document(document)).head
+    pdf = (await listed(bond, document)).ref
     output, cited = text_layer.transcribe(await bond.blob(pdf), pdf)
     name = f"{document}.pypdf"
     existing = await bond.find(name)  # this helper is the only writer of its transcriptions
-    return await bond.write_document(name, output, cited, format=Format.JSON, base=existing.head if existing else None)
+    return await bond.write(output, cited, format=Format.JSON, name=name, replaces=existing.ref if existing else None)
 
 
 def fixed(workspaces: Mapping[str, Bond]) -> Fixed:

@@ -17,7 +17,12 @@ from conftest import folder
 
 @pytest.fixture
 async def summary(bond, case) -> str:
-    return (await bond.write_document("summary", SUMMARY.encode(), await build_citations(bond, case), format=Format.MARKDOWN)).version
+    return (await bond.write(
+        SUMMARY.encode(),
+        await build_citations(bond, case),
+        format=Format.MARKDOWN,
+        name="summary",
+    ))
 
 
 async def test_all_versions_and_blob(bond, case, summary):

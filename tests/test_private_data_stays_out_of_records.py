@@ -19,7 +19,7 @@ from bond import Bond, CitationKind, Format, Ref, VersionLocator, details
 from bond.authoring import AGENT_POLICY, Tools
 from bond.jsonvalue import JsonValue
 from bond.locators import locator_from_dict
-from conftest import folder, refused, transcribe, written
+from conftest import folder, ingest, refused, transcribe, written
 
 HASH = re.compile(r"[0-9a-f]{64}")
 
@@ -38,16 +38,15 @@ ROSTER = "Zelphine Quarrow,CL-QX7731\nWexmoor Tenants Union,1961-04-17\n"
 async def store(bond: Bond, request) -> Bond:
     """The demo store, plus adversarial sources and an agent's writes about them."""
     await seed.seed(bond, request.param)
-    written_by_pypdf = await transcribe(bond, f"fax_case_{request.param}")  # the fax's own text layer, too
-    assert written_by_pypdf.advanced
-    await bond.ingest("intake/Zelphine Quarrow (CL-QX7731).json", json.dumps(INTAKE).encode(), format=Format.JSON)
-    await bond.ingest("roster/Wexmoor Tenants Union.csv", ROSTER.encode(), format=Format.CSV)
-    await bond.ingest(
+    assert await transcribe(bond, f"fax_case_{request.param}")  # the fax's own text layer, too
+    await ingest(bond, "intake/Zelphine Quarrow (CL-QX7731).json", json.dumps(INTAKE).encode(), format=Format.JSON)
+    await ingest(bond, "roster/Wexmoor Tenants Union.csv", ROSTER.encode(), format=Format.CSV)
+    await ingest(bond, 
         "notes/Zelphine Quarrow.md",
         b"# Zelphine Quarrow\n\nMet at Wexmoor Tenants Union on 1961-04-17 (CL-QX7731).\n",
         format=Format.MARKDOWN,
-        title="Intake note: Zelphine Quarrow, CL-QX7731",
     )
+    folder(bond).retitle("notes/Zelphine Quarrow.md", "Intake note: Zelphine Quarrow, CL-QX7731")
 
     tools = Tools(bond, AGENT_POLICY)
 
@@ -94,14 +93,14 @@ async def test_words_offered_as_tag_attributes_are_refused(store):
 
 
 def kept(bond: Bond, part: str) -> list[Any]:
-    """Every file Bond keeps in one part of the folder's .bond (manifests, documents), as JSON."""
+    """Every file Bond keeps in one part of the folder's .bond (its manifests), as JSON."""
     return [json.loads(p.read_bytes()) for p in sorted((folder(bond).meta / part).iterdir())]
 
 
 def test_no_file_bond_names_holds_text_from_any_document_or_name(store):
     # File names reach logs and listings that contents don't, so even names, which are filing, are hashed in them.
     for path in folder(store).meta.rglob("*"):
-        if path.is_file() and path.name != "workspace.json":
+        if path.is_file() and path.name not in ("workspace.json", "names.json"):
             assert HASH.fullmatch(path.name.removesuffix(".json")), path
 
 
@@ -111,27 +110,29 @@ def test_every_record_value_is_a_hash_an_enum_a_number_or_a_registered_id(store)
     records = kept(store, "manifests")
     assert records
     for r in records:
-        assert set(r) == {"bond_manifest", "id", "content_hash", "format", "citations"}, "a field this check doesn't cover"
-        assert r["bond_manifest"] == 2
-        assert HASH.fullmatch(r["id"]) and HASH.fullmatch(r["content_hash"]) and r["format"] in formats
+        assert set(r) == {"bond_manifest", "content_hash", "format", "citations", "pins"}, "a field this check doesn't cover"
+        assert r["bond_manifest"] == 3
+        assert HASH.fullmatch(r["content_hash"]) and r["format"] in formats
+        # A folder's refs are hashes: what a pin names, and what it pinned.
+        assert all(HASH.fullmatch(ref) and HASH.fullmatch(pin) for ref, pin in r["pins"].items())
         for c in r["citations"]:
             assert set(c) == {"id", "kind", "claim", "supports"}, "a field this check doesn't cover"
             assert HASH.fullmatch(c["id"]) and c["kind"] in kinds
             assert_closed_locator(c["claim"])
             for version, locator in c["supports"]:
-                assert HASH.fullmatch(version)
+                assert version == "self" or HASH.fullmatch(version)
                 assert_closed_locator(locator)
         text = json.dumps(r, ensure_ascii=False).lower()
         assert not [w for w in WORDS if w in text], r
 
 
 async def test_the_words_are_in_the_store_so_their_absence_from_records_means_something(store):
-    filing = " ".join(json.dumps(v, ensure_ascii=False) for v in kept(store, "documents"))
-    assert "Zelphine Quarrow" in filing and "CL-QX7731" in filing  # document names and a title are filing
+    filing = (folder(store).meta / "names.json").read_text(encoding="utf-8")
+    assert "Zelphine Quarrow" in filing and "CL-QX7731" in filing  # document names and a title are the folder's
     # And the content itself is the agent's to read, through the version.
-    [summary] = [d for d in await store.documents() if d.name == "summaries/CL-QX7731.json"]
-    text = await store.text(Ref(summary.head, VersionLocator()))
+    [summary] = [d for d in await store.listing() if d.name == "summaries/CL-QX7731.json"]
+    text = await store.text(Ref(summary.ref, VersionLocator()))
     assert text is not None and "CL-QX7731" in text
-    [cited] = await store.citations(summary.head)
-    assert await details.pointer(store, Ref(summary.head, cited.claim)) == "/CL-QX7731/Zelphine Quarrow"
+    [cited] = await store.citations(summary.ref)
+    assert await details.pointer(store, Ref(summary.ref, cited.claim)) == "/CL-QX7731/Zelphine Quarrow"
     assert "CL-QX7731" in await details.pointer(store, cited.supports[0])

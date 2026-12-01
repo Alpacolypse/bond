@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import KW_ONLY, dataclass, field
+from dataclasses import KW_ONLY, dataclass
 from enum import Enum, StrEnum
 from typing import NamedTuple, NewType
 
@@ -31,11 +31,11 @@ class CitationKind(Enum):
     DESCRIPTION = "description"
 
 
-# A version's id: a hash of its bytes, format and citations (see store.version_id).
-# Not the hash of its bytes alone, which names its blob.
+# A version's id: the ref its host keeps it under (an artifact ref, an object key, a content hash). A host never
+# changes what a ref names: Bond's citations rest on refs, and pin what each named when it was cited.
 VersionId = NewType("VersionId", str)
 
-# How a support inside the version being written is hashed and written: its id isn't known yet.
+# How a support inside the version being written is hashed and written: its ref isn't known until its host keeps it.
 SELF = "self"
 
 
@@ -54,8 +54,8 @@ class Ref:
 class SelfRef:
     """A locator in the version being written, in one of its own citations' supports.
 
-    That version's id hashes its citations, so no citation can name it by id; once stored, SelfRef is stored
-    as a Ref to it.
+    That version has no ref until its host keeps it, so no citation can name it by ref; once read back, SelfRef is
+    a Ref to it.
     """
 
     locator: Locator
@@ -97,13 +97,13 @@ class StoredCitation:
 
 @dataclass(frozen=True)
 class Version:
-    """A stored version: evidence, immutable and nameless. Documents file it under names (see DocumentRef).
+    """A version: evidence, immutable, named by its host's ref. The host lists it under a name (see Listing).
 
     Its bytes are read with Bond.text or Bond.blob, and its citations with Bond.citations.
     """
 
-    id: VersionId
-    content_hash: str  # sha256 of its bytes; versions with the same bytes share them
+    id: VersionId  # the host's ref
+    content_hash: str  # sha256 of its bytes
     format: Format
 
     def to_dict(self) -> JsonObject:
@@ -112,45 +112,21 @@ class Version:
 
 
 @dataclass(frozen=True)
-class Content:
-    """One state of a document's content, as its host knows it: the sha256 of its bytes, its format, and, for content
-    Bond wrote, the version id keep was handed for it.
+class Listing:
+    """A version as its host lists it: under a name, with its ref and format.
 
-    Its id is that version id, or for a source (content no one wrote through Bond) its sha256: a host names its own
-    files by their hash, and only what Bond writes has a Bond id."""
-
-    sha256: str
-    format: Format
-    version: VersionId | None = None
-
-    @property
-    def id(self) -> VersionId:
-        return self.version if self.version is not None else VersionId(self.sha256)
-
-
-@dataclass(frozen=True)
-class DocumentRef:
-    """A document: a host's name for a version, its head, and the versions it held before.
-
-    Documents are filing, not provenance: citations point at versions, never at documents, so renaming, retitling
-    or advancing a document changes no provenance. The name is how agents and code address a document, unique in
-    its workspace; the title, if set, is how people read it ("Fax OCR, case 001" for "fax_case_001.reducto").
-    versions are the ones it held before its head, oldest first, or None if the host keeps no such record: then a
-    document holds only its head, and Bond can't say that a version no head holds was superseded.
+    The host decides the names and what each names (a file's path, an artifact's alias); Bond keeps no filing, so a
+    write never moves a name. name is how agents and code address it, unique in its workspace; title, if the host has
+    one, is how people read it.
     """
 
     name: str
-    head: VersionId
+    ref: VersionId
+    format: Format
     title: str | None = None
-    versions: tuple[VersionId, ...] | None = None
-
-    def history(self) -> list[VersionId]:
-        """Every version it held, each once at its latest place, oldest first: the head is last."""
-        held = [*(self.versions or ()), self.head]
-        return list(reversed(dict.fromkeys(reversed(held))))
 
     def to_dict(self) -> JsonObject:
-        return {"name": self.name, "title": self.title, "head": self.head}
+        return {"name": self.name, "title": self.title, "ref": self.ref, "format": self.format.value}
 
 
 @dataclass(frozen=True)
@@ -252,15 +228,12 @@ class SupportReport:
 @dataclass(frozen=True)
 class Hit:
     ref: Ref  # the matched text itself
-    workspace: str  # the name of the workspace the version is filed in: this one, or one it links to
-    documents: list[str]  # names of the documents there whose history holds the version
+    workspace: str  # the name of the workspace the version is in: this one, or one it links to
+    names: list[str]  # the names its host lists the version under there
     format: Format
     snippet: str
     context: Context  # display aids: line and headings, keys, or row and column
     declarations: Declarations
-    # Documents that hold the version but have moved past it, each with its head now. Empty when the version is
-    # every holding document's head: what search finds in heads, unless searched within an older version.
-    newer: dict[str, VersionId] = field(default_factory=dict)
 
     @property
     def kinds(self) -> frozenset[CitationKind]:
@@ -268,32 +241,9 @@ class Hit:
         return frozenset(c.kind for c in self.declarations.citations)
 
     def to_dict(self) -> JsonObject:
-        return {"ref": self.ref.to_dict(), "workspace": self.workspace, "documents": self.documents,
+        return {"ref": self.ref.to_dict(), "workspace": self.workspace, "names": self.names,
                 "format": self.format.value, "snippet": self.snippet, "context": self.context.to_dict(),
-                "kinds": sorted(k.value for k in self.kinds), "declarations": self.declarations.to_dict(),
-                "newer": dict(self.newer)}
-
-
-@dataclass(frozen=True)
-class WriteResult:
-    version: VersionId  # the version written
-    advanced: bool  # whether anything changed: False if the document already pointed at version
-    warnings: tuple[Issue, ...] = ()  # what the write didn't refuse but a writer should know (cites_superseded)
-
-
-@dataclass(frozen=True)
-class TranscriptionOf:
-    """A version that transcribes another: the documents it is filed in, and those it is the head of.
-
-    A document that held it may hold another transcription now (of another version of the source, say), so read
-    a document named in current, or the version itself, to read this transcription."""
-
-    version: VersionId
-    documents: list[str]  # every document whose history holds it
-    current: list[str]  # the documents it is the head of now
-
-    def to_dict(self) -> JsonObject:
-        return {"version": self.version, "documents": self.documents, "current": self.current}
+                "kinds": sorted(k.value for k in self.kinds), "declarations": self.declarations.to_dict()}
 
 
 @dataclass(frozen=True)
@@ -314,8 +264,6 @@ class Trace:
     complete: bool  # False if node/depth limits omitted traversal; unreachable versions are reported separately
     # Versions of nodes in neither this workspace nor any it links to: nothing more is known of them here.
     unreachable: frozenset[VersionId] = frozenset()
-    # Versions of nodes that documents here have moved past: version -> {document: its head now}.
-    newer: dict[VersionId, dict[str, VersionId]] = field(default_factory=dict)
     support: SupportReport | None = None  # whether root rests on declared sources: check_support of the same walk
 
     def edges_at(self, node: Ref) -> list[TraceEdge]:
@@ -335,9 +283,9 @@ class UnknownVersion(BondError):
         return f"unknown version {self.args[0]!r}"
 
 
-class UnknownDocument(BondError):
+class UnknownName(BondError):
     def __str__(self) -> str:
-        return f"unknown document {self.args[0]!r}"
+        return f"nothing is listed as {self.args[0]!r}"
 
 
 class CorruptVersion(BondError):
@@ -365,17 +313,16 @@ class IssueCode(Enum):
     # Policy: what the policy a version is checked against requires.
     UNCOVERED_CLAIM = "uncovered_claim"  # words no citation covers
     KIND_NOT_ALLOWED = "kind_not_allowed"  # a citation of a kind the policy doesn't allow
-    # Filing: only at write.
-    INVALID_NAME = "invalid_name"  # a document's name or title is blank
-    DOCUMENT_EXISTS = "document_exists"  # no base given, but the document already exists
-    UNKNOWN_DOCUMENT = "unknown_document"  # a base given, but no document has that name
-    STALE_BASE = "stale_base"  # the document has moved past the base the writer started from
-    # A warning at write, never a refusal: a newer version of what a citation rests on exists.
-    CITES_SUPERSEDED = "cites_superseded"  # a support's version is no longer the head of any document that held it
+    # Names: never Bond's own checks. A host that lists what is written under the names writers give (bond.folder)
+    # raises these from put when it won't put a version where it was asked.
+    INVALID_NAME = "invalid_name"  # a name the host can't list a document under
+    NAME_TAKEN = "name_taken"  # the name is taken, and the writer didn't say it replaces what is there
+    STALE_BASE = "stale_base"  # the name has moved past the version the writer said it replaces
     # Stored data: only by verify.
-    BLOB_MISSING = "blob_missing"  # a version's bytes are gone from the blob directory
+    BLOB_MISSING = "blob_missing"  # a version's bytes are gone from its host
     BLOB_MISMATCH = "blob_mismatch"  # a version's bytes don't hash to its content hash
-    ID_MISMATCH = "id_mismatch"  # a version's content hash, format and citations don't hash to its id
+    ID_MISMATCH = "id_mismatch"  # a citation doesn't hash to its id
+    PIN_MISMATCH = "pin_mismatch"  # what a support's ref names now isn't what it named when it was cited
 
 
 @dataclass(frozen=True)

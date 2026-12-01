@@ -28,20 +28,17 @@ export type Kind =
 
 export type VersionSummary = {
   version: string;
-  /** The workspace it is filed in: this one, or one this one links to (a policy library, say). */
+  /** The workspace it is in: this one, or one this one links to (a policy library, say). */
   workspace: string;
   /** sha256 of the version's bytes; versions with the same bytes share it. */
   content_hash: string;
-  /** The version's home: the first document it was filed in. */
+  /** The version's home: the first name its host lists it under. */
   name: string;
   /** The home document's title for people, if it has one. */
   title: string | null;
-  /** Every document whose history holds the version. */
+  /** Every name its host lists the version under. */
   documents: string[];
   format: Format;
-  version_index: number;
-  version_count: number;
-  latest: boolean;
 };
 
 export type Support = {
@@ -103,11 +100,9 @@ export type DocumentItem = {
   name: string;
   /** Its title for people, if it has one. */
   title: string | null;
-  /** The version the document points at now. */
-  head: string;
+  /** The version listed under the name. */
+  ref: string;
   format: Format;
-  /** How many distinct versions it has held, as far as its host keeps them. */
-  version_count: number;
 };
 
 export type DocumentPage = { total: number; offset: number; documents: DocumentItem[] };
@@ -117,7 +112,6 @@ export type Neighborhood = Graph & { center: string; depth: number; truncated: b
 
 export type VersionDetail = VersionSummary & {
   content: string | null;
-  siblings: VersionSummary[];
 };
 
 /** A claim unit and the kinds of the citations covering it (empty if uncited). */

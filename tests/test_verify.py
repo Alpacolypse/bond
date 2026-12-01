@@ -5,7 +5,6 @@ import pytest
 from bond import (
     ALLOW_GAPS,
     STRICT,
-    BondError,
     Citation,
     CitationKind,
     Format,
@@ -18,9 +17,10 @@ from bond import (
     VersionLocator,
     details,
 )
+from bond.host import Blob
 from bond.models import Issue, SupportStatus
 from case_001 import SUMMARY, build_citations
-from conftest import Versioned, planned_issues, rewrite_record, store_unchecked
+from conftest import Log, planned_issues, rewrite_record, store_unchecked
 
 FIRST = "Water leaking through the bathroom ceiling for 8 weeks."
 
@@ -44,23 +44,23 @@ async def check(bond, content: str, citations: list[Citation], policy: Policy = 
 @pytest.fixture
 def bond():
     """A host that hands Bond whatever it holds, so these can damage it as a failing disk or a careless hand might."""
-    return Versioned().bond()
+    return Log().bond()
 
 
-def host(bond) -> Versioned:
-    found = bond._source.resolver
-    assert isinstance(found, Versioned)
+def host(bond) -> Log:
+    found = bond.corpus
+    assert isinstance(found, Log)
     return found
 
 
 async def set_bytes(bond, version: VersionId, data: bytes) -> None:
-    """Replace the bytes the host holds for a version."""
-    host(bond).data[(await details.version(bond, version)).content_hash] = data
+    """Replace the bytes the host holds under a ref: what a host must never do."""
+    host(bond).blobs[version] = Blob(data, host(bond).blobs[version].format)
 
 
 async def lose_bytes(bond, version: VersionId) -> None:
     """Lose the bytes the host holds for a version."""
-    del host(bond).data[(await details.version(bond, version)).content_hash]
+    del host(bond).blobs[version]
 
 
 def codes(issues: list[Issue]) -> set[IssueCode]:
@@ -73,12 +73,12 @@ def codes(issues: list[Issue]) -> set[IssueCode]:
 async def test_a_checked_write_finds_everything_and_stores_nothing(bond, case):
     content = f"{FIRST}\n\nLandlord ignored every notice.\n"
     citations = [await quote(bond, TextLocator(0, len(FIRST)), case["fax"], FIRST)]
-    before, documents = await details.versions(bond), await bond.documents()
+    before, documents = await details.versions(bond), await bond.listing()
     [gap] = await check(bond, content, citations)
     assert gap.code is IssueCode.UNCOVERED_CLAIM and gap.version is None
     assert await planned_issues(bond, "draft", content, citations, format=Format.MARKDOWN, policy=ALLOW_GAPS) == []
-    assert await details.versions(bond) == before and await bond.documents() == documents  # nothing was stored
-    assert (await bond.write_document("draft", content, citations, format=Format.MARKDOWN, policy=ALLOW_GAPS)).advanced
+    assert await details.versions(bond) == before and await bond.listing() == documents  # nothing was stored
+    assert (await bond.write(content, citations, format=Format.MARKDOWN, policy=ALLOW_GAPS, name="draft"))
 
 
 async def test_a_policy_is_data_coverage_and_allowed_kinds(bond, case):
@@ -91,7 +91,7 @@ async def test_a_policy_is_data_coverage_and_allowed_kinds(bond, case):
     [refused] = await check(bond, content, [cite, pending], no_sources)
     assert (refused.code, refused.citation_index) == (IssueCode.KIND_NOT_ALLOWED, 1)
     assert codes(await check(bond, content, [cite], no_sources)) == {IssueCode.UNCOVERED_CLAIM}
-    assert (await bond.write_document("mostly", content, [cite], format=Format.MARKDOWN, policy=Policy(gaps=True))).advanced
+    assert (await bond.write(content, [cite], format=Format.MARKDOWN, policy=Policy(gaps=True), name="mostly"))
 
 
 async def test_a_policy_cannot_waive_integrity(bond, case):
@@ -115,25 +115,32 @@ def set_kind(bond, version, citation, kind):
 
 
 async def test_verify_detects_tampering_anywhere_beneath(bond, case):
-    summary = (await bond.write_document("summary", SUMMARY.encode(), await build_citations(bond, case), format=Format.MARKDOWN)).version
+    summary = (await bond.write(
+        SUMMARY.encode(),
+        await build_citations(bond, case),
+        format=Format.MARKDOWN,
+        name="summary",
+    ))
     assert await bond.verify(summary) == []
     # Rewriting one citation in the fax's OCR output, two hops down, breaks its id, and the
     # rewritten citation breaks its kind's rules too.
     first = (await bond.citations(case["fax"]))[0]
     set_kind(bond, case["fax"], first.id, "paraphrase")
     issues = await bond.verify(summary)
-    assert codes(issues) == {IssueCode.ID_MISMATCH, IssueCode.INVALID_CITATION}
-    assert {i.version for i in issues} == {case["fax"]}
+    assert codes(issues) == {IssueCode.ID_MISMATCH, IssueCode.INVALID_CITATION, IssueCode.PIN_MISMATCH}
+    # The summary pinned the fax's manifest as it was, so it finds the change too, whatever the host's refs are.
+    assert {(i.code, i.version) for i in issues if i.code is IssueCode.PIN_MISMATCH} == {
+        (IssueCode.PIN_MISMATCH, summary)}
     assert any(f"citation {first.id[:12]}… does not hash to its id" in i.message for i in issues)
     set_kind(bond, case["fax"], first.id, first.kind.value)
     assert await bond.verify(summary) == []
-    # So does changing a blob's bytes.
+    # So does changing a source's bytes under its ref: what cites it pinned the bytes it cited.
     await set_bytes(bond, case["policy"], await bond.blob(case["policy"]) + b"\nAmended.")
     [issue] = await bond.verify(summary)
-    assert (issue.code, issue.version) == (IssueCode.BLOB_MISMATCH, case["policy"])
+    assert (issue.code, issue.version) == (IssueCode.PIN_MISMATCH, summary)
     # And losing them.
     await lose_bytes(bond, case["policy"])
-    assert (IssueCode.BLOB_MISSING, case["policy"]) in {(i.code, i.version) for i in await bond.verify(summary)}
+    assert (IssueCode.UNREACHABLE, case["policy"]) in {(i.code, i.version) for i in await bond.verify(summary)}
 
 
 async def test_verify_rechecks_the_rules_behind_valid_hashes(bond, case):
@@ -157,17 +164,12 @@ async def test_verify_applies_the_policy(bond, case):
 async def test_verify_applies_the_policy_to_every_version_beneath(bond, case):
     content = f"{FIRST}\n\nLandlord ignored every notice.\n"
     cite = await quote(bond, TextLocator(0, len(FIRST)), case["fax"], FIRST)
-    draft = (await bond.write_document("draft", content.encode(), [cite], format=Format.MARKDOWN, policy=ALLOW_GAPS)).version
+    draft = (await bond.write(content.encode(), [cite], format=Format.MARKDOWN, policy=ALLOW_GAPS, name="draft"))
     # A summary that cites only the draft's cited part passes on its own...
     summary = "Leg pain for eight weeks."
-    v = (await bond.write_document(
-        "summary",
-        summary.encode(),
-        [
+    v = (await bond.write(summary.encode(), [
         Citation(CitationKind.PARAPHRASE, TextLocator(0, len(summary)), [Ref(draft, TextLocator(0, len(FIRST)))]),
-    ],
-        format=Format.MARKDOWN,
-    )).version
+    ], format=Format.MARKDOWN, name="summary"))
     assert await check(bond, summary, await bond_citations(bond, v)) == []
     # ...but verify holds everything beneath it to the policy too.
     [issue] = await bond.verify(v, STRICT)
@@ -178,15 +180,10 @@ async def test_verify_applies_the_policy_to_every_version_beneath(bond, case):
 async def test_every_written_version_verifies_under_the_policy_it_was_written_with(bond, case):
     content, p1 = f"{FIRST}\n\nLeg pain for two months.\n", TextLocator(0, len(FIRST))
     p2 = TextLocator(len(FIRST) + 2, len(content) - 1)
-    v = (await bond.write_document(
-        "self",
-        content.encode(),
-        [
+    v = (await bond.write(content.encode(), [
         await quote(bond, p1, case["fax"], FIRST),
         Citation(CitationKind.PARAPHRASE, p2, [SelfRef(p1)]),
-    ],
-        format=Format.MARKDOWN,
-    )).version
+    ], format=Format.MARKDOWN, name="self"))
     # Supports into the version itself are checked as they were written: as SELF.
     assert await bond.verify(v) == []
     for written in await details.versions(bond):
@@ -194,12 +191,17 @@ async def test_every_written_version_verifies_under_the_policy_it_was_written_wi
 
 
 async def test_verify_reports_a_cited_version_it_cant_read_without_failing(bond, case):
-    summary = (await bond.write_document("summary", SUMMARY.encode(), await build_citations(bond, case), format=Format.MARKDOWN)).version
+    summary = (await bond.write(
+        SUMMARY.encode(),
+        await build_citations(bond, case),
+        format=Format.MARKDOWN,
+        name="summary",
+    ))
     # The policy's bytes are replaced by bytes that aren't text at all: the policy says so, and what rests on it is
     # taken as written, not checked against what can't be read.
     await set_bytes(bond, case["policy"], b"\xff\xfe not text")
     assert {(i.code, i.version) for i in await bond.verify(summary)} == {
-        (IssueCode.BLOB_MISMATCH, case["policy"]), (IssueCode.INVALID_CONTENT, case["policy"])}
+        (IssueCode.PIN_MISMATCH, summary), (IssueCode.INVALID_CONTENT, case["policy"])}
 
 
 async def test_a_lost_blob_beneath_hides_nothing_about_what_rests_on_it(bond, case):
@@ -210,7 +212,7 @@ async def test_a_lost_blob_beneath_hides_nothing_about_what_rests_on_it(bond, ca
     await lose_bytes(bond, case["policy"])
     issues = await bond.verify(v)
     assert {(i.code, i.version) for i in issues} == {
-        (IssueCode.UNCOVERED_CLAIM, v), (IssueCode.BLOB_MISSING, case["policy"])}
+        (IssueCode.UNCOVERED_CLAIM, v), (IssueCode.UNREACHABLE, case["policy"])}
     [uncovered] = [i for i in issues if i.version == v]
     assert uncovered.message == "no citation covers 'Not cited at all.'"
 
@@ -220,9 +222,7 @@ async def bond_citations(bond, version: VersionId) -> list[Citation]:
 
 
 async def test_a_whole_record_swapped_under_another_key_is_caught(bond):
-    a = (await bond.write_document("a", "First note.", [Citation(CitationKind.UNSOURCED, TextLocator(0, 11), [])])).version
-    b = (await bond.write_document("b", "Second note.", [Citation(CitationKind.UNSOURCED, TextLocator(0, 12), [])])).version
+    a = (await bond.write("First note.", [Citation(CitationKind.UNSOURCED, TextLocator(0, 11), [])], name="a"))
+    b = (await bond.write("Second note.", [Citation(CitationKind.UNSOURCED, TextLocator(0, 12), [])], name="b"))
     host(bond).stored[a] = host(bond).stored[b]  # an intact manifest, misfiled
-    with pytest.raises(BondError, match="corrupt"):
-        await bond.blob(a)
-    assert IssueCode.ID_MISMATCH in {i.code for i in await bond.verify(a)}
+    assert IssueCode.BLOB_MISMATCH in {i.code for i in await bond.verify(a)}

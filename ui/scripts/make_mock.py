@@ -74,30 +74,30 @@ async def main() -> int:
         bond = Folder(root).bond()
         docs = await ingest(bond)
         expenses = await ingest_expenses(bond)  # a CSV, for the table view; the summary's request rests on it too
-        await bond.write_document(
-            "summary_case_001",
+        await bond.write(
             SUMMARY.encode(),
             await summary_citations(bond, docs, expenses),
             format=Format.MARKDOWN,
+            name="summary_case_001",
         )
-        await bond.write_document(
-            "summary_case_001_reviewed",
+        await bond.write(
             REVIEWED.encode(),
             await reviewed_citations(bond, docs),
             format=Format.MARKDOWN,
             policy=ALLOW_GAPS,
+            name="summary_case_001_reviewed",
         )
-        await bond.write_document(
-            "expense_history_case_001",
+        await bond.write(
             EXPENSE_HISTORY.encode(),
             await build_citations(bond, {"expenses": expenses}, EXPENSE_HISTORY, EXPENSE_CITATIONS),
             format=Format.MARKDOWN,
+            name="expense_history_case_001",
         )
-        await bond.write_document(
-            "expense_rollup_case_001",
+        await bond.write(
             EXPENSE_ROLLUP.encode(),
             await build_citations(bond, {"expenses": expenses}, EXPENSE_ROLLUP, ROLLUP_CITATIONS),
             format=Format.CSV,
+            name="expense_rollup_case_001",
         )
         await retitle(bond)
 

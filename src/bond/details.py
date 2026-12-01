@@ -1,5 +1,5 @@
-"""Lower-level reads over one workspace, for tools built on the core: version records, the documents a version is
-filed in, where a span is and the text around it, a version's claim units, and JSON Pointers.
+"""Lower-level reads over one workspace, for tools built on the core: version records, the names a version is
+listed under, where a span is and the text around it, a version's claim units, and JSON Pointers.
 
 The viewer and the authoring layer use these to show evidence to people and agents; most callers of Bond never
 need them.
@@ -13,7 +13,6 @@ from .models import (
     CitationCounts,
     CitationEdge,
     CitationKind,
-    DocumentRef,
     Format,
     Ref,
     StoredCitation,
@@ -30,8 +29,20 @@ async def version(bond: Bond, version: VersionId) -> Version:
 
 
 async def versions(bond: Bond) -> list[Version]:
-    """Every version stored in the workspace itself, oldest first."""
+    """Every version the workspace's host lists, in its order, each once."""
     return await bond._source.versions()
+
+
+async def refs(bond: Bond) -> list[VersionId]:
+    """Every version bond can name: those its host lists and those they cite, here and in the workspaces it links
+    to, each once. What a handle can resolve to."""
+    found: dict[VersionId, None] = {}
+    for b in [bond, *bond.reachable()]:
+        for v in await b._source.versions():
+            found.setdefault(v.id)
+        for v in await b._source.outside():
+            found.setdefault(v)
+    return list(found)
 
 
 async def owner(bond: Bond, version: VersionId) -> Bond | None:
@@ -45,10 +56,9 @@ async def held_by(bond: Bond, version: VersionId) -> Bond:
     return await bond._held(version)
 
 
-async def filed_in(bond: Bond, version: VersionId) -> list[DocumentRef]:
-    """The documents whose history holds a version, oldest first, in the workspace it is read from (see owner).
-    Compare each one's head to see if it's current."""
-    return await (await bond._held(version))._source.holding(version)
+async def names(bond: Bond, version: VersionId) -> list[str]:
+    """The names a version is listed under, in the workspace it is read from (see owner)."""
+    return await (await bond._held(version))._source.names(version)
 
 
 async def locator_problem(bond: Bond, ref: Ref) -> str | None:

@@ -4,7 +4,9 @@ what is in the workspace and in the workspaces it links to.
 Each tool is a plain function of a workspace and its arguments; nothing is remembered between calls.
 Handles name their spans outright (see handles.py), and the base a write or edit starts from is passed
 in explicitly: read returns it, and a successful write returns the next one. The tools translate; the
-core enforces: every write goes through write_document under the policy given.
+core enforces: every write goes through Bond.check under the policy given. Where a write goes is the host's:
+the tools pass on the document's name and the base, and the host lists the version as it does (a folder writes the
+file of that name, and refuses one that changed since the base).
 
 A write the core would refuse is an Outcome (Refused, with every issue in the writer's terms), never an
 error: the writer fixes it and writes again. A ToolError is a call that can't be carried out at all.
@@ -24,6 +26,7 @@ from typing import Literal
 from .. import details
 from ..api import Bond
 from ..formats import from_suffix, spec
+from ..ids import ref_digest
 from ..locators import Addresses, JsonLocator, Locator, VersionLocator, contains, overlaps
 from ..models import (
     BondError,
@@ -71,14 +74,11 @@ class Evidence:
     """A span that can be cited, by its handle: its version's id prefix and the span written out."""
 
     handle: str
-    workspace: str  # the workspace its version is filed in: this one, or one it links to
-    documents: list[str]  # where the span's version is filed there
+    workspace: str  # the workspace its version is in: this one, or one it links to
+    documents: list[str]  # the names its version is listed under there
     text: str  # exactly the text the handle cites
     support: SupportStatus  # whether everything in it rests, hop by hop, on declared sources; trace() says how
     kinds: list[CitationKind]  # the kinds of the citations overlapping it
-    # Documents that hold its version but have moved past it, each with the handle of its whole head now: search
-    # that for the same text before citing an older version. Empty when its version is current wherever it is.
-    newer: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -93,7 +93,7 @@ class SearchHit(Evidence):
 
 @dataclass(frozen=True)
 class Listing:
-    """A document in the store: its name, and the format of its current version."""
+    """A document the host lists: its name, and its format."""
 
     document: str
     format: Format
@@ -101,7 +101,7 @@ class Listing:
 
 @dataclass(frozen=True)
 class Reading:
-    """A document's current version: as it is, to read in full before citing it, or with its citations written
+    """The version a document names: as it is, to read in full before citing it, or with its citations written
     in, to edit it; and the base a write or edit of it starts from."""
 
     workspace: str  # the workspace it is in: this one, or one it links to
@@ -124,16 +124,15 @@ class Link:
 class Grounds:
     """One span in a chain of provenance, and what it rests on."""
 
-    handle: str  # for an unreachable span, its version's whole id: nothing here can resolve a handle to it
-    workspace: str | None  # the workspace its version is filed in; None if unreachable
-    documents: list[str]  # where the span's version is filed there
+    handle: str  # for an unreachable span, its version's whole ref: nothing here can resolve a handle to it
+    workspace: str | None  # the workspace its version is in; None if unreachable
+    documents: list[str]  # the names its version is listed under there
     text: str | None  # its text, cut short if long; None for a region of a page, or an unreachable span
     where: str  # page, heading path and line, or JSON path
     rests_on: list[Link]  # none if nothing covers it
     undeclared: list[str]  # handles of the parts of it no citation covers
     # In neither this workspace nor any it links to (a link was removed, say), so nothing more is known of it here.
     unreachable: bool = False
-    newer: dict[str, str] = field(default_factory=dict)  # documents that moved past its version: their heads' handles
 
 
 @dataclass(frozen=True)
@@ -166,10 +165,9 @@ class Edit:
 class Written:
     """A write or an edit that went through."""
 
-    base: str  # the handle of the document's version: the base for the next change
-    advanced: bool  # whether the document moved; False if it already held exactly this
+    base: str  # the handle of the version written: the base for the next change
     support: SupportStatus  # whether all of it rests on declared sources
-    warnings: list[str] = field(default_factory=list)  # what didn't stop the write but is worth acting on
+    documents: list[str]  # the names its host lists it under: how to read, search and cite it by name
     status: Literal["written"] = "written"
 
 
@@ -183,9 +181,9 @@ class Refused:
 
 @dataclass(frozen=True)
 class Checked:
-    """A dry run that found nothing to stop the write; nothing was written."""
+    """A dry run that found nothing to stop the write; nothing was written. The host may still refuse where it goes
+    (a name taken, or changed since the base)."""
 
-    warnings: list[str] = field(default_factory=list)  # what wouldn't stop the write but is worth acting on
     status: Literal["checked"] = "checked"
 
 
@@ -201,7 +199,7 @@ async def search(
 ) -> list[SearchHit]:
     """Matching text with exact handles, each with whether its support reaches declared sources.
 
-    Searches the current version of every document in the workspace and every workspace it links to, or only
+    Searches every document the host lists in the workspace and every workspace it links to, or only
     one of those workspaces (workspace, by name), or one document (in that workspace, or this one), or only
     inside the span of a handle (within), e.g. to find a phrase inside a passage found earlier. Several phrases
     are searched in one call, up to limit matches each, per workspace searched; each match says which phrase it
@@ -223,14 +221,14 @@ async def search(
     searched = [bond] if scope is not None else [linked(bond, workspace)] if workspace is not None else (
         [bond] if document is not None else [bond, *bond.reachable()])
     if document is not None:
-        await _head(searched[0], document)  # the document must exist
+        await _named(searched[0], document)  # the document must exist
     phrases = [phrases] if isinstance(phrases, str) else list(phrases)
     found: list[SearchHit] = []
     for phrase in phrases:
         for where in searched:
-            hits = await where.search(phrase, documents=None if document is None else [document], within=scope,
-                                limit=limit)
-            found += [await _hit(bond, phrase, hit.ref, hit.workspace, hit.documents) for hit in hits]
+            hits = await where.search(phrase, names=None if document is None else [document], within=scope,
+                                      limit=limit)
+            found += [await _hit(bond, phrase, hit.ref, hit.workspace, hit.names) for hit in hits]
     return found
 
 
@@ -250,7 +248,7 @@ async def _hit(bond: Bond, phrase: str, ref: Ref, workspace: str, documents: lis
     evidence = await _evidence(bond, ref, workspace, documents)
     passage = await _passage(bond, ref)
     return SearchHit(evidence.handle, evidence.workspace, evidence.documents, evidence.text, evidence.support,
-                     evidence.kinds, evidence.newer, phrase=phrase, where=await _where(bond, ref),
+                     evidence.kinds, phrase=phrase, where=await _where(bond, ref),
                      context=await _context(bond, ref), passage=None if passage is None else await _handle(bond, passage))
 
 
@@ -258,17 +256,10 @@ async def _evidence(bond: Bond, ref: Ref, workspace: str | None = None, document
     """A span to cite, with whether its support reaches declared sources and the kinds overlapping it."""
     if workspace is None or documents is None:
         workspace = (await details.held_by(bond, ref.version)).workspace.name
-        documents = [d.name for d in await details.filed_in(bond, ref.version)]
+        documents = await details.names(bond, ref.version)
     kinds = sorted({c.kind for c in (await bond.declarations(ref)).citations}, key=lambda k: k.value)
     support = (await bond.check_support(ref, limit=SUPPORT_LIMIT)).status
-    return Evidence(await _handle(bond, ref), workspace, documents, await bond.text(ref) or "", support, kinds,
-                    await _newer(bond, ref.version))
-
-
-async def _newer(bond: Bond, version: VersionId) -> dict[str, str]:
-    """The documents holding version that have moved past it, each with the handle of its whole head."""
-    return {d.name: await _handle(bond, Ref(d.head, VersionLocator())) for d in await details.filed_in(bond, version)
-            if d.head != version}
+    return Evidence(await _handle(bond, ref), workspace, documents, await bond.text(ref) or "", support, kinds)
 
 
 async def _passage(bond: Bond, ref: Ref) -> Ref | None:
@@ -304,8 +295,8 @@ async def _context(bond: Bond, ref: Ref, pad: int = 40) -> str:
 
 
 async def documents(bond: Bond) -> list[Listing]:
-    """Every document in the workspace, oldest first, with the format of its current version."""
-    return [Listing(d.name, (await details.version(bond, d.head)).format) for d in await bond.documents()]
+    """Every document the workspace's host lists, in its order, with its format."""
+    return [Listing(d.name, d.format) for d in await bond.listing()]
 
 
 # --- trace ----------------------------------------------------------------------
@@ -343,18 +334,17 @@ async def _grounds(bond: Bond, trace: Trace, node: Ref) -> Grounds:
         Link(e.citation.kind, [await _ref_handle(bond, s) for s in e.citation.supports])
         for e in trace.edges_at(node)
     ]
-    newer = {name: await _handle(bond, Ref(head, VersionLocator())) for name, head in trace.newer.get(node.version, {}).items()}
     return Grounds(await _handle(bond, node), (await details.held_by(bond, node.version)).workspace.name,
-                   [d.name for d in await details.filed_in(bond, node.version)],
+                   await details.names(bond, node.version),
                    None if text is None else clip(text, TRACE_TEXT), await details.where(bond, node), links,
-                   [await _handle(bond, r) for r in (await bond.declarations(node)).undeclared], newer=newer)
+                   [await _handle(bond, r) for r in (await bond.declarations(node)).undeclared])
 
 
 # --- read -----------------------------------------------------------------------
 
 
 async def read(bond: Bond, document: str, citations: bool = False) -> Reading:
-    """A document's current version, and the base a write or edit of it starts from.
+    """The version a document names, and the base a write or edit of it starts from.
 
     As it is by default, to read in full: every heading, label and field, and nothing in it a handle. To cite
     part of it, search for that text (with document=, or within= a passage) and cite the handle of the match.
@@ -362,27 +352,20 @@ async def read(bond: Bond, document: str, citations: bool = False) -> Reading:
     edit() changes and write() takes back. A format with no text of its own (a PDF) points to the documents
     that transcribe it instead.
     """
-    version = await details.version(bond, await _head(bond, document))
+    version = await details.version(bond, await _named(bond, document))
     if not await details.readable(bond, version.id):
         raise ToolError(f"{document!r} can't be read: the version Bond checked was changed or removed where the "
                         "workspace keeps its files. Ask the person about it, or write the whole document again with "
-                        f"base={_prefix(version.id)!r}")
+                        f"base={await _handle(bond, Ref(version.id, VersionLocator()))!r}")
     if not spec(version.format).has_text:
-        # Documents whose head transcribes this version: one that held such a transcription once may hold one of
-        # another version of the source now.
-        transcribing = sorted({d for t in await bond.transcriptions_of(version.id) for d in t.current})
+        transcribing = sorted({n for t in await bond.transcriptions_of(version.id) for n in await details.names(bond, t)})
         if transcribing:
             where = f"; documents that transcribe it: {', '.join(map(repr, transcribing))}"
         else:
-            earlier = sorted({d for v in await bond.history(document) if v != version.id
-                              for t in await bond.transcriptions_of(v) for d in t.documents})
-            where = "; no document transcribes its current version yet, so its text can't be read or cited: ask the "
-            where += "person to have it transcribed"
-            if earlier:
-                where += (f" (these transcribe an earlier version of it, and may not match it now: "
-                          f"{', '.join(map(repr, earlier))})")
+            where = "; nothing transcribes it yet, so its text can't be read or cited: ask the person to have it "
+            where += "transcribed"
         raise ToolError(f"{document!r} is {version.format.value}, which has no text of its own{where}")
-    base = _prefix(version.id)
+    base = await _handle(bond, Ref(version.id, VersionLocator()))
     if not citations:
         return Reading(bond.workspace.name, document, version.format,
                        await bond.text(Ref(version.id, VersionLocator())) or "", base)
@@ -396,11 +379,11 @@ async def read(bond: Bond, document: str, citations: bool = False) -> Reading:
     return Reading(bond.workspace.name, document, version.format, text, base, await _evidence_of(bond, version.id))
 
 
-async def _head(bond: Bond, document: str) -> VersionId:
+async def _named(bond: Bond, document: str) -> VersionId:
     doc = await bond.find(document)
     if doc is None:
         raise ToolError(f"no document is named {document!r}")
-    return doc.head
+    return doc.ref
 
 
 async def _render(bond: Bond, document: str, version: VersionId) -> str | Problem:
@@ -429,31 +412,33 @@ async def _evidence_of(bond: Bond, version: VersionId) -> list[Evidence]:
 
 
 async def write(
-    bond: Bond, document: str, draft: str, base: str | None = None, *, policy: Policy, dry_run: bool = False,
+    bond: Bond, document: str | None, draft: str, base: str | None = None, *, policy: Policy, dry_run: bool = False,
     format: Format | None = None,
 ) -> Outcome:
-    """Write draft (the whole document, citations written in, as read(citations=True) shows it) as document's next
-    version, starting from base.
+    """Write draft (the whole document, citations written in, as read(citations=True) shows it), starting from base.
 
-    base is the handle read() returned for the document, or the base of the last write's outcome; leave it
-    out only to create a new document, in format (else the one its name's suffix names, if writable, else
-    DEFAULT_FORMAT). A document keeps its format.
-    JSON is stored in one layout (see jsonmarkup.canonical), so a document laid out otherwise is reformatted
-    by its first write. With dry_run, nothing is written: the issues are what a write would find.
+    base is the handle read() returned for the version this changes, or the base of the last write's outcome; leave
+    it out to write a new document, in format (else the one document's suffix names, if writable, else
+    DEFAULT_FORMAT). A change keeps its base's format. document is what to call it: a host that lists writes under
+    writers' names (a folder) needs one for a new document; a change, unnamed, goes under the name its base is listed
+    under. A host that names writes itself (an event log of artifacts) needs none. The outcome says the names the
+    host lists the version under. JSON is stored in one layout (see jsonmarkup.canonical), so a document laid out
+    otherwise is reformatted by its first write. With dry_run, nothing is written: the issues are what a write would
+    find, the host's included.
     """
     base_version: VersionId | None = None
     if base is None:
-        if await bond.find(document) is not None:
-            return Refused([f"{document!r} already exists; pass the base read() returned for it, so your change is "
-                            "based on it"])
-        named = from_suffix(PurePosixPath(document).suffix)
+        named = None if document is None else from_suffix(PurePosixPath(document).suffix)
         fmt = format or (named if named in CODECS else DEFAULT_FORMAT)
     else:
-        started = await _whole_version(bond, base)
+        started = await _whole_version(bond, base, document)
         if isinstance(started, Problem):
             return Refused([started.message])
         base_version, fmt = started, (await details.version(bond, started)).format
-    mismatch = [f"{document!r} is {fmt.value}; a document keeps its format"] if format not in (None, fmt) else []
+        if document is None and (listed := await details.names(bond, started)):
+            document = listed[0]
+    label = document or "the draft"
+    mismatch = [f"{label!r} is {fmt.value}; a change keeps its base's format"] if format not in (None, fmt) else []
     codec = CODECS.get(fmt)
     if codec is None:
         return Refused(mismatch + [f"{fmt.value} documents can't be written yet (only "
@@ -467,53 +452,35 @@ async def write(
     if isinstance(citations, Refused):
         return citations
     try:
-        plan = await bond.plan_write(document, compiled.content, citations, format=fmt, base=base_version, policy=policy)
-    except WriteError as e:  # every issue the write would be refused for
-        return Refused(_explain(e.errors, compiled, codec, document))
-    warnings = [await _superseded_note(bond, citations, w) for w in plan.warnings]
-    if dry_run:
-        return Checked(warnings)
-    try:
-        result = await bond.commit(plan)
-    except WriteError as e:  # another write moved the document between planning and committing
-        return Refused(_explain(e.errors, compiled, codec, document))
-    whole = Ref(result.version, VersionLocator())
-    return Written(await _handle(bond, whole), result.advanced, (await bond.check_support(whole, limit=SUPPORT_LIMIT)).status,
-                   warnings)
-
-
-async def _superseded_note(bond: Bond, citations: Sequence[Citation], issue: Issue) -> str:
-    """A CITES_SUPERSEDED warning in the writer's terms: which handle, and where to look now, by handle."""
-    if issue.citation_index is None or issue.support_index is None:
-        return issue.message
-    support = citations[issue.citation_index].supports[issue.support_index]
-    if not isinstance(support, Ref):
-        return issue.message
-    newer = await _newer(bond, support.version)
-    parts = [f"{document!r} is at {head} now" for document, head in newer.items()]
-    return (f"{await _handle(bond, support)} cites an older version: " + "; ".join(parts)
-            + "; search the newer one for the same text, unless the older one is what you mean")
+        output = await bond.check(compiled.content, citations, format=fmt, policy=policy, name=document,
+                                  replaces=base_version)
+        if dry_run:
+            return Checked()
+        version = await bond.put(output)
+    except WriteError as e:  # every issue the write would be refused for, the host's included
+        return Refused(_explain(e.errors, compiled, codec, label))
+    whole = Ref(version, VersionLocator())
+    return Written(await _handle(bond, whole), (await bond.check_support(whole, limit=SUPPORT_LIMIT)).status,
+                   await details.names(bond, version))
 
 
 async def edit(
-    bond: Bond, document: str, edits: Sequence[Edit], base: str, *, policy: Policy, dry_run: bool = False,
+    bond: Bond, document: str | None, edits: Sequence[Edit], base: str, *, policy: Policy, dry_run: bool = False,
 ) -> Outcome:
-    """Apply find-and-replace edits, in order, to the draft of document's base version, and write the result.
+    """Apply find-and-replace edits, in order, to the draft of the base version, and write the result: as document,
+    or unnamed, under the name the base is listed under (see write).
 
     The edits apply to what read(citations=True) showed for that base. Every edit must apply and the result must pass the
     policy, or nothing is written.
     """
-    started = await _whole_version(bond, base)
+    started = await _whole_version(bond, base, document)
     if isinstance(started, Problem):
         return Refused([started.message])
-    found = await bond.find(document)
-    if found is not None and found.head != started:  # written since: say so, before reading a base that may be gone
-        return Refused([f"{document!r} changed since the base you started from; read it again (with citations) and "
-                        "redo your change"])
+    label = document or next(iter(await details.names(bond, started)), "the draft")
     if not await details.readable(bond, started):
-        return Refused([f"{document!r} can't be edited: the version Bond checked was changed or removed where the "
+        return Refused([f"{label!r} can't be edited: the version Bond checked was changed or removed where the "
                         f"workspace keeps its files. Write the whole document again with base={base!r}"])
-    text = await _render(bond, document, started)
+    text = await _render(bond, label, started)
     if isinstance(text, Problem):
         return Refused([text.message])
     problems: list[str] = []
@@ -528,11 +495,17 @@ async def edit(
     return await write(bond, document, text, base, policy=policy, dry_run=dry_run)
 
 
-async def _whole_version(bond: Bond, base: str) -> VersionId | Problem:
+async def _whole_version(bond: Bond, base: str, document: str | None) -> VersionId | Problem:
     """The version a base names, or why it names none: a base is the handle of a whole version."""
     ref = await _resolve(bond, base)
     if isinstance(ref, Problem):
-        return Problem(f"base {ref.message}")
+        if isinstance(parse_handle(base), BadHandle):
+            return Problem(f"base {ref.message}")
+        # A host need keep nothing it no longer lists (a folder keeps no old bytes): a base that names nothing here
+        # is most likely what the document held before someone else changed it.
+        what = "the document" if document is None else repr(document)
+        return Problem(f"base {base!r} names no version here: if {what} changed since the base you started "
+                       "from, read it again (with citations) and redo your change")
     if ref.locator.addresses is not Addresses.WHOLE:
         return Problem(f"base {base!r} names part of a version; pass the base read() returned, which names a whole one")
     return ref.version
@@ -577,6 +550,9 @@ def _explain(issues: Sequence[Issue], draft: Compiled, codec: Codec, document: s
 def _explain_one(issue: Issue, draft: Compiled, codec: Codec, document: str) -> str:
     if issue.code is IssueCode.STALE_BASE:
         return f"{document!r} changed since the base you started from; read it again (with citations) and redo your change"
+    if issue.code is IssueCode.NAME_TAKEN:
+        return (f"{document!r} already exists; pass the base read() returned for it, so your change is based on it, "
+                "or choose a new name")
     if issue.code is IssueCode.UNCOVERED_CLAIM:
         where = f" at {at}" if issue.locator is not None and (at := codec.where(draft.content, issue.locator)) else ""
         return (f"{issue.message}{where} ({codec.how_to_cite}: a quote or paraphrase citing a handle from "
@@ -614,26 +590,21 @@ async def _handle(bond: Bond, ref: Ref) -> str:
 
 
 async def _ref_handle(bond: Bond, ref: Ref) -> str:
-    """A ref's handle, or for an unreachable version, which nothing here can resolve, its whole id."""
+    """A ref's handle, or for an unreachable version, which nothing here can resolve, its whole ref."""
     if await details.owner(bond, ref.version) is None:
         return ref.version
     return await _handle(bond, ref)
 
 
-async def _ids(bond: Bond) -> list[VersionId]:
-    """Every version bond can read: its own and those of the workspaces it links to, each id once."""
-    return list(dict.fromkeys([v.id for b in [bond, *bond.reachable()] for v in await details.versions(b)]))
-
-
-# How much of a version's id a handle shows: 48 bits, so two versions a workspace can read sharing a prefix is a
-# one-in-many-billions event even at a million versions; resolving refuses an ambiguous one rather than guess.
+# How much of a version's digest a handle shows: 48 bits, so two versions a workspace can read sharing a prefix is
+# a one-in-many-billions event even at a million versions; resolving refuses an ambiguous one rather than guess.
 HANDLE_PREFIX = 12
 
 
 def _prefix(version: VersionId) -> str:
-    """The prefix of a version's id a handle shows: always the same, whatever else is stored, so a handle given out
-    once never changes."""
-    return version[:HANDLE_PREFIX]
+    """What a handle names a version by: the start of its ref's digest (ids.ref_digest), whatever the host's refs look
+    like. Always the same, whatever else is stored, so a handle given out once never changes."""
+    return ref_digest(version)[:HANDLE_PREFIX]
 
 
 async def _resolve(bond: Bond, token: str) -> Ref | Problem:
@@ -641,11 +612,11 @@ async def _resolve(bond: Bond, token: str) -> Ref | Problem:
     handle = parse_handle(token)
     if isinstance(handle, BadHandle):
         return Problem(f"{handle.message}; use search() to find evidence to cite")
-    matches = [v for v in await _ids(bond) if v.startswith(handle.prefix)]
+    matches = [v for v in await details.refs(bond) if ref_digest(v).startswith(handle.prefix)]
     if not matches:
-        return Problem(f"no version's id starts with {handle.prefix!r}, so {token!r} names nothing; search() again")
+        return Problem(f"no version here is named {handle.prefix!r}, so {token!r} names nothing; search() again")
     if len(matches) > 1:
-        return Problem(f"{handle.prefix!r} starts {len(matches)} versions' ids; use more of the id, as search() shows it")
+        return Problem(f"{handle.prefix!r} names {len(matches)} versions; use more of it")
     version = matches[0]
     if isinstance(handle.locator, Pointer):  # a JSON value: positioned in its version
         doc = await details.json_doc(bond, version)
@@ -707,9 +678,9 @@ class Tools:
     async def trace(self, handle: str, limit: int = 30) -> Chain:
         return await trace(self.bond, handle, limit)
 
-    async def write(self, document: str, draft: str, base: str | None = None, dry_run: bool = False,
+    async def write(self, document: str | None, draft: str, base: str | None = None, dry_run: bool = False,
               format: Format | None = None) -> Outcome:
         return await write(self.bond, document, draft, base, policy=self.policy, dry_run=dry_run, format=format)
 
-    async def edit(self, document: str, edits: Sequence[Edit], base: str, dry_run: bool = False) -> Outcome:
+    async def edit(self, document: str | None, edits: Sequence[Edit], base: str, dry_run: bool = False) -> Outcome:
         return await edit(self.bond, document, edits, base, policy=self.policy, dry_run=dry_run)

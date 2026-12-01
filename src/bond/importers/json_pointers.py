@@ -3,7 +3,7 @@
 A producer whose output is JSON (a parse, an extraction) says which values rest on what, by pointer, and everything
 else is unsourced:
 
-    bond.write_document(name, output, cite_json(output, [
+    bond.write(output, cite_json(output, [
         JsonCitation(CitationKind.TRANSCRIPTION, "/blocks/0/content", [Ref(pdf, PdfLocator(0, box))]),
         JsonCitation(CitationKind.ASSESSMENT, "/blocks/0/confidence", ["/blocks/0/content"]),
     ]), format=Format.JSON, policy=...)

@@ -11,11 +11,6 @@ from bond.authoring.markup import Unrenderable
 from conftest import json_doc, local, refused, written
 
 
-async def head(bond: Bond, document: str) -> VersionId:
-    """The version a document now points at: what the last write of it stored."""
-    return (await bond.document(document)).head
-
-
 async def content(bond: Bond, version: VersionId) -> str:
     text = await bond.text(Ref(version, VersionLocator()))
     assert text is not None
@@ -143,20 +138,25 @@ async def test_an_agent_writes_a_cited_json_document(bond, case):
         "weeks": {"$bond": {"cite": {"kind": "paraphrase", "from": "#q"}}, "value": 8},
     })
     written(await tools.write("intake", draft, format=Format.JSON))
-    version = await head(bond, "intake")
+    version = await bond.ref("intake")
     assert (await details.version(bond, version)).format is Format.JSON
     assert await content(bond, version) == canonical({"complaint": FIRST, "hip": SECOND, "weeks": 8})
     weeks = next(iter([c for c in await bond.citations(version) if Ref(version, c.claim) == await details.locate_pointer(bond, version, "/weeks")]))
     assert weeks.supports == [await details.locate_pointer(bond, version, "/complaint", (0, len(FIRST)))]
     # Read back, the draft writes the same version.
     reading = await tools.read("intake", citations=True)
-    again = written(await tools.write("intake", reading.text, reading.base))
-    assert (await head(bond, "intake"), again.advanced) == (version, False)
+    written(await tools.write("intake", reading.text, reading.base))
+    assert await bond.ref("intake") == version
 
 
 async def test_an_uncited_value_is_named_by_its_path(bond, case):
     tools = Tools(bond)
-    note, n = refused(await tools.write("intake", json.dumps({"note": "made up", "n": 2}), format=Format.JSON, dry_run=True))
+    note, n = refused(await tools.write(
+        "intake",
+        json.dumps({"note": "made up", "n": 2}),
+        format=Format.JSON,
+        dry_run=True,
+    ))
     assert note.startswith("no citation covers 'made up' at /note (wrap the value: {\"$bond\": {\"cite\":")
     assert n.startswith("no citation covers '2' at /n ")
     [source] = refused(await tools.write("intake", json.dumps({"c": {"$bond": {"cite": {"kind": "source"}}, "value": 1}}),
@@ -165,8 +165,12 @@ async def test_an_uncited_value_is_named_by_its_path(bond, case):
 
 
 async def test_an_agent_quotes_a_number_and_a_boolean_it_found(bond):
-    await bond.write_document("labs", b'{"a1c": 7.20, "diabetic": true}',
-                        [Citation(CitationKind.SOURCE, JsonLocator(()), [])], format=Format.JSON)
+    await bond.write(
+        b'{"a1c": 7.20, "diabetic": true}',
+        [Citation(CitationKind.SOURCE, JsonLocator(()), [])],
+        format=Format.JSON,
+        name="labs",
+    )
     tools = Tools(bond)
     [a1c] = await tools.search("7.20", document="labs")
     [diabetic] = await tools.search("true", document="labs")
@@ -179,7 +183,7 @@ async def test_an_agent_quotes_a_number_and_a_boolean_it_found(bond):
         return json.dumps({"a1c": quoting("A1C", a1c), "diabetic": quoting(True, diabetic)}).replace('"A1C"', a1c_value)
 
     written(await tools.write("summary", draft("7.20"), format=Format.JSON))
-    assert await content(bond, await head(bond, "summary")) == '{\n  "a1c": 7.20,\n  "diabetic": true\n}\n'  # as quoted
+    assert await content(bond, await bond.ref("summary")) == '{\n  "a1c": 7.20,\n  "diabetic": true\n}\n'  # as quoted
     for other in ["7.2", "8"]:  # the same number written otherwise isn't a quote of it
         [wrong] = refused(await tools.write("other", draft(other), format=Format.JSON, dry_run=True))
         assert f"quote claim '{other}' does not match its support '7.20'" in wrong
@@ -187,12 +191,12 @@ async def test_an_agent_quotes_a_number_and_a_boolean_it_found(bond):
 
 async def test_a_json_document_laid_out_otherwise_is_reformatted_by_its_first_write(bond, case):
     citations = [Citation(CitationKind.UNSOURCED, JsonLocator(()), [])]
-    first = (await bond.write_document("compact", b'{"a":"x","b":[1,2]}', citations, format=Format.JSON)).version
+    first = (await bond.write(b'{"a":"x","b":[1,2]}', citations, format=Format.JSON, name="compact"))
     tools = Tools(bond)
     reading = await tools.read("compact", citations=True)
-    out = written(await tools.write("compact", reading.text, reading.base))
-    version = await head(bond, "compact")
-    assert out.advanced and version != first
+    written(await tools.write("compact", reading.text, reading.base))
+    version = await bond.ref("compact")
+    assert version != first
     assert await content(bond, version) == canonical({"a": "x", "b": [1, 2]})
     assert [c.id for c in await bond.citations(version)] == [c.id for c in await bond.citations(first)]
 
@@ -206,9 +210,10 @@ async def test_every_seeded_json_document_round_trips(tmp_path, case_id):
     bond = local(tmp_path / "store")
     await seed.seed(bond, case_id)
     tools = Tools(bond, ALLOW_GAPS)  # the round trip is under test, not the agent policy
-    documents = [d for d in await bond.documents() if (await details.version(bond, d.head)).format is Format.JSON]
+    documents = [d for d in await bond.listing() if (await details.version(bond, d.ref)).format is Format.JSON
+                and await bond.corpus.records([d.ref])]  # what Bond wrote: a source is its host's, not Bond's
     assert len(documents) >= 1
     for doc in documents:
         reading = await tools.read(doc.name, citations=True)
-        out = written(await tools.write(doc.name, reading.text, reading.base))
-        assert (await head(bond, doc.name), out.advanced) == (doc.head, False), doc.name
+        written(await tools.write(doc.name, reading.text, reading.base))
+        assert await bond.ref(doc.name) == doc.ref, doc.name

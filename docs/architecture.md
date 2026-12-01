@@ -2,7 +2,7 @@
 
 Bond is a core, two APIs over it, hosts that keep the documents, and deployments that decide which workspaces there are and who reaches them.
 
-- The **core** (`bond`) keeps provenance. It is also the API for software: a program opens workspaces and calls `Bond` directly, as importers do. It stores nothing: `Bond` reads a host's resolver and hands accepted writes to its `keep` (`bond.host`, [hosts.md](hosts.md)). `bond.folder` is the host Bond ships.
+- The **core** (`bond`) keeps provenance. It is also the API for software: a program opens workspaces and calls `Bond` directly, as importers do. It stores nothing and keeps no filing: `Bond` reads a host's corpus and hands each version it accepts to the corpus's `put` (`bond.host`, [hosts.md](hosts.md)). `bond.folder` is the host Bond ships.
 - **`bond.mcp`** is the API for agents: the authoring tools over MCP, and the document in the chat (the app view, `show`, adding sources). **`bond.http`** is the read-only JSON API the viewer uses.
 - A **deployment** decides which workspaces an API offers and which each links to (whose versions its citations may rest on). It hands the first over as a `bond.workspaces.Workspaces`: `names()` and `open(name)`, read on every call; each `Bond` it opens carries its links (`Bond.set_links`, a list or a function read on every call). `Fixed` holds workspaces a program opened itself. **`bond.local`** is one deployment: one person's computer, where workspaces live in a home and the person decides who reaches them (see [Running Bond locally](local.md)).
 
@@ -10,7 +10,7 @@ Bond is a core, two APIs over it, hosts that keep the documents, and deployments
 
 The core imports neither API nor `bond.local`, `bond.http` imports neither `bond.mcp` nor `bond.local`, and `bond.mcp` never imports `bond.local`. `tests/test_layers.py` checks this. Only `bond.cli` ties them together.
 
-So a deployment with its own system of record and access control implements a host (a resolver and `keep`) and `Workspaces`, takes the APIs it wants, and leaves `bond.folder` and `bond.local` out.
+So a deployment with its own system of record and access control implements a host (a `Corpus`) and `Workspaces`, takes the APIs it wants, and leaves `bond.folder` and `bond.local` out.
 
 Changes must also keep the [invariants](concepts.md#invariants).
 
@@ -19,7 +19,7 @@ Changes must also keep the [invariants](concepts.md#invariants).
 ```
 src/bond/
   api.py          the Bond class: the core API
-  host.py         what a host gives Bond: Resolver and keep; the filing rule keep applies
+  host.py         what a host gives Bond: the Corpus (catalog, read, records, put), and AddsSources
   manifest.py     the manifest a host keeps beside each version Bond wrote, and a source's record from its bytes
   folder.py       the host Bond ships: a folder of files, with Bond's manifests beside them in .bond
   models.py       plain data types passed in and out of the core API

@@ -1,10 +1,9 @@
-"""Identity: the hashes that name blobs, citations and versions.
+"""Identity: the hashes that name bytes, citations and what a ref names.
 
-A version's id is a hash over its content hash, format and citations, and a
-citation's over everything it rests on, so an id commits to the version's
-provenance as well as its bytes. These are provenance rules, so they live in the
-core, never in a host: a host keeps what it is given, and verify recomputes every
-id from what it returns.
+A version is named by its host's ref. Bond hashes what it needs to check that a ref still names what it named:
+a version's bytes (its content hash), each citation (over its kind, claim and supports), and a manifest, which
+commits to its bytes, its citations and the pin of everything it cites (bond.manifest). These are provenance
+rules, so they live in the core, never in a host: verify recomputes every hash from what the host returns.
 """
 
 from __future__ import annotations
@@ -14,12 +13,11 @@ import json
 from collections.abc import Sequence
 
 from .jsonvalue import JsonObject, JsonValue
-from .locators import VersionLocator
-from .models import SELF, Citation, CitationKind, Format, Ref, Support, VersionId
+from .models import SELF, Citation, Ref, Support
 
-# Prefixed to the hashed forms of a version and of a citation, so neither hash can be mistaken for another.
-_VERSION_TAG = "bond.version.v2\n"
-_CITATION_TAG = "bond.citation.v3\n"
+# Prefixed to the hashed forms of a citation and of a ref, so neither hash can be mistaken for another.
+_CITATION_TAG = "bond.citation.v4\n"
+_REF_TAG = "bond.ref.v1\n"
 
 
 def hash_bytes(data: bytes) -> str:
@@ -30,29 +28,17 @@ def citation_id(c: Citation) -> str:
     """A citation's id: sha256 over its kind, claim and supports, as written.
 
     Its supports are a set: their order doesn't change the id. A support inside the version being written
-    is hashed with version "self"; one in another version by that version's id, so a citation's id commits
-    to everything it rests on. Who wrote a citation isn't part of it: that is the host's record.
+    is hashed with version "self"; one in another version by that version's ref. Who wrote a citation isn't part
+    of it: that is the host's record.
     """
     hashed: JsonObject = {"kind": c.kind.value, "claim": c.claim.to_dict(),
                           "supports": [[version, locator] for version, locator in supports(c)]}
     return hashlib.sha256((_CITATION_TAG + dumps(hashed)).encode()).hexdigest()
 
 
-def version_id(content_hash: str, fmt: Format, citations: Sequence[Citation]) -> VersionId:
-    """A version's id.
-
-    A source (a version whose only citation declares it a source throughout) is its content hash: the sha256 of
-    its bytes, which its host already knows it by, so a host names its own files without Bond. Any other version,
-    one Bond wrote, is sha256 over its content hash, its format and the set of its citations' ids: order means
-    nothing (the same citations in any order, or one listed twice, are the same version), and supports in other
-    versions are hashed by their ids, so the id commits to all the provenance beneath it. Names and timestamps are
-    labels, not provenance, and are left out.
-    """
-    if is_source(citations):
-        return VersionId(content_hash)
-    hashed: JsonObject = {"content": content_hash, "format": fmt.value,
-                          "citations": sorted({citation_id(c) for c in citations})}
-    return VersionId(hashlib.sha256((_VERSION_TAG + dumps(hashed)).encode()).hexdigest())
+def ref_digest(ref: str) -> str:
+    """A hash of a ref, as hex: how a handle names a version whatever its host's refs look like (a path, a URI)."""
+    return hashlib.sha256((_REF_TAG + ref).encode()).hexdigest()
 
 
 def canonical(citations: Sequence[Citation]) -> list[tuple[str, Citation]]:
@@ -73,9 +59,3 @@ def _support_version(s: Support) -> str:
 def dumps(v: JsonValue) -> str:
     """The canonical JSON form hashed and stored: sorted keys, no spaces."""
     return json.dumps(v, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-
-
-def is_source(citations: Sequence[Citation]) -> bool:
-    """Whether a version's citations declare it a source throughout, and nothing else."""
-    return (len(citations) == 1 and citations[0].kind is CitationKind.SOURCE
-            and isinstance(citations[0].claim, VersionLocator) and not citations[0].supports)
