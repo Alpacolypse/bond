@@ -1,9 +1,9 @@
 # Concepts
 
-A host keeps bytes, manifests (a version's citations) and filing ([Hosts](hosts.md)). Everything else, including the structure of each format, Bond computes on demand.
+A host keeps bytes, manifests (a version's citations) and whatever filing it has ([Hosts](hosts.md)). Everything else, including the structure of each format, Bond computes on demand.
 
-- **Version.** One exact file together with its citations, identified by a hash of its bytes, format and citations. Immutable and nameless: the unit of evidence, and the only thing a citation can point at. Every write, ingested or written, produces one.
-- **Document.** A host's name, like a file path, for a version, its head, and the versions it held before, if the host keeps them. Documents are filing, never provenance. One version can be filed in many documents, and one document can hold the same version more than once (a revert).
+- **Version.** One exact file together with its citations, named by the ref its host keeps it under, which never changes what it names. Immutable: the unit of evidence, and the only thing a citation can point at. Every write produces a new one.
+- **Document.** A name the host lists a version under, like a file path. Names are the host's, never provenance: Bond keeps no filing, so it never says what a name held before, and a write moves no name. One version can be listed under many names.
 - **Citation.** A provenance record: this part of a version (its subject span, stored as `claim`) rests on these parts of other versions (its supports), in this way (its kind); or declares a source; or declares no supporting evidence.
 - **Locator.** The address of a span inside one version, in that version's format: a character range, a JSON value, a table cell, a region of a PDF page. A locator always travels with its version as a `Ref(version, locator)`.
 - **Workspace.** A world of documents and their versions, such as one case. Writes cite versions in it, or in the workspaces it links to, where they are: a case links to a shared policy library and cites it with nothing copied. Who may open which workspace, and which links to which, are the host's access decisions.
@@ -70,19 +70,19 @@ Each format has exactly one canonical locator, which is what citations store and
 | `ALLOW_GAPS` | Nothing more: uncovered spans are stored as gaps, for drafts and migrations, listed exactly by `declarations(...).undeclared` and never turned into `unsourced`. |
 | `Policy(kinds=...)` | Only citations of these kinds, e.g. `bond.authoring.AGENT_POLICY`, which allows `quote`, `paraphrase` and `unsourced`. |
 
-A policy judges a version alone, never where it is filed: whether a cited version has been superseded since is a warning at write and a question for the application (`Hit.newer`, `Trace.newer`), never a rule. The policy is passed with each call and never stored: a version is a record of facts, and whether it meets a policy is a judgment different consumers can make differently. Bond checks that content is well-formed and its provenance structurally valid, not that it matches a schema: a caller that needs JSON of a given shape validates it before writing.
+A policy judges a version alone, never where it is listed: whether a cited version has been superseded since is the host's question, never a rule. The policy is passed with each call and never stored: a version is a record of facts, and whether it meets a policy is a judgment different consumers can make differently. Bond checks that content is well-formed and its provenance structurally valid, not that it matches a schema: a caller that needs JSON of a given shape validates it before writing.
 
-A version is its bytes, format and citations together: the same bytes with different citations are another version (sharing one blob), and the same write again returns the same version. Errors come back together as `Issue`s, each with a code, a message, and where it applies: the citation's index (and the support's, for a problem with one), the locator, the citations in a loop, and a hint. Nothing is written on failure.
+A version is its bytes, format and citations together: the same bytes with different citations are another version, and the same write again gives the same output for its host to keep. Errors come back together as `Issue`s, each with a code, a message, and where it applies: the citation's index (and the support's, for a problem with one), the locator, the citations in a loop, and a hint. Nothing is written on failure.
 
 ## Identity and verify
 
-A source (a version whose only citation declares it a source throughout) is identified by the sha256 of its bytes, which its host already knows it by. A citation's id is the sha256 of the canonical JSON of its kind, claim and supports (as a set). Any other version's id, one Bond wrote, is the sha256 of the canonical JSON of its bytes' hash, its format and the sorted ids of its citations, so neither depends on the order citations are listed in, and a version's citations can never change. Supports into the version itself are hashed as `"self"` and stored under the new id.
+A version is named by its host's ref, which never changes what it names. Bond hashes what it needs to check that: a version's bytes (its content hash), each citation (the sha256 of the canonical JSON of its kind, claim and supports, as a set), and, for each version a write cites, a **pin**: the cited source's content hash, or the sha256 of the cited written version's manifest. Pins make a manifest commit to the whole chain beneath it, whatever the host's refs look like, so one manifest (recorded with an artifact, say) anchors identity checks throughout its available provenance chain.
 
-An id hashes the ids it cites, so ids form a Merkle DAG: one expected id (recorded with an artifact, say) anchors identity checks throughout its available provenance chain. `verify` recomputes the blob hashes and ids from a version down, and runs the write checks again on each version as it was written, under the policy supplied to verification now. Hashes show nothing changed since it was stored; the checks show it met the rules, whatever code path stored it. The historical writing policy is not stored. Document names, histories and timestamps are filing, not provenance, and aren't covered: the same evidence hashes the same wherever it is filed.
+`verify` recomputes the content hashes, citation ids and pins from a version down, and runs the write checks again on each version as it was written, under the policy supplied to verification now. Hashes show nothing changed since it was kept (`pin_mismatch` names a ref that names something else now); the checks show it met the rules, whatever code path stored it. The historical writing policy is not stored. Names and timestamps are the host's, not provenance, and aren't covered.
 
 ## Trace
 
-A node `(V, L)` has an edge for every citation of `V` whose claim overlaps `L`, and that citation's supports are the next nodes. So a support pointing at a paragraph of a summary picks up every citation inside it, and each of those the text it cites, down to a page region. A chain ends at a `source` edge (declared origin), an `unsourced` edge (no declared support), a node with no edges (uncited), or an unreachable version: one held by no workspace the traced one links to now (a link was removed, say).
+A node `(V, L)` has an edge for every citation of `V` whose claim overlaps `L`, and that citation's supports are the next nodes. So a support pointing at a paragraph of a summary picks up every citation inside it, and each of those the text it cites, down to a page region. A chain ends at a `source` edge (declared origin), an `unsourced` edge (no declared support), a node with no edges (uncited), or an unreachable version: one no workspace the traced one links to can read now (a link was removed, or its host no longer has it).
 
 The graph is acyclic: supports into other versions must exist when a version is written, and supports inside one are checked for loops. `cited_by` walks one hop the other way: what to look at again when evidence turns out to be wrong, like an OCR misreading on page 2.
 
@@ -120,14 +120,14 @@ Bond reserves `SupportStatus` for its documented structural check. Application j
 
 What everything relies on, and what any change has to keep:
 
-1. Versions are immutable. A source is identified by the hash of its bytes; any other version by a hash of its bytes, format and citations, with cited versions by id. A version's citations are set once, when it is written.
-2. A version's id is global: computed from its content and citations alone, never from where it is stored, so the same version has the same id in every workspace.
+1. Versions are immutable. A version is named by its host's ref, which never changes what it names; a written version's manifest pins what every ref it cites named. A version's citations are set once, when it is written.
+2. Bond keeps no filing. A write is a new version; what a host lists under which name, and whether one version replaces another, is the host's.
 3. One canonical locator per format, always travelling with its version. Text offsets are code points over unmodified UTF-8; JSON values are addressed by position, never by key.
-4. A host keeps bytes, manifests and filing; Bond stores nothing, and computes all structure on demand with parsers.
+4. A host keeps bytes, manifests and whatever filing it has; Bond stores nothing, and computes all structure on demand with parsers.
 5. Provenance is one fixed citation structure plus an enum of kinds, each with a validator that checks as much as it honestly can.
 6. Coverage is enforced word by word by default. Absence of supporting evidence is declared with `unsourced` and an origin of evidence with `source`; Bond never infers either. Gaps (under `ALLOW_GAPS`) stay gaps.
 7. A PDF's text is a derived document whose citations transcribe it (a transcription), never part of ingestion. It is written like any document, by a writer whose policy allows the kinds it uses.
 8. Provenance composes by overlap, every edge runs between spans of versions, and edges never loop.
-9. Evidence and filing are separate. Citations point at versions, never documents, and a write advances a document only from the head it started from.
+9. Evidence and filing are separate. Citations point at versions, never documents.
 10. Manifests hold no content: every field of a version and its citations is a hash, an enum, a number or a positional locator.
 11. The workspace is the unit of access, isolation and deletion. Citations rest on versions in the workspace or in the workspaces it links to, which a deployment decides; a workspace can read what those link to in turn, links never give write access, and a deployment's links never loop, so a shared workspace never rests on the cases that cite it. A support no reachable workspace holds (its link was removed) is a valid state that `verify` reports as `unreachable` rather than fails.

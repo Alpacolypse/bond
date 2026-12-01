@@ -7,7 +7,7 @@ from bond import Bond, Citation, CitationKind, Format, Ref, TextLocator, details
 from bond.http.server import create_app
 from bond.workspaces import Fixed
 from case_001 import SUMMARY, build_citations, claim_locator
-from conftest import fixed, local, written
+from conftest import fixed, ingest, local, written
 
 
 @pytest.fixture
@@ -270,7 +270,7 @@ def test_the_packaged_ui_is_served_when_built(bond):
 async def test_a_workspace_shows_what_it_cites_in_linked_workspaces_and_what_is_unreachable(tmp_path):
     policies = local(tmp_path / "policies")
     case = local(tmp_path / "case-001")
-    policy = (await policies.ingest("policy", b"Six weeks of written notice.\n", format=Format.MARKDOWN)).version
+    policy = (await ingest(policies, "policy", b"Six weeks of written notice.\n", format=Format.MARKDOWN)).version
     text = "Six weeks"
     case.set_links([policies])
     note = (await case.write_document(
@@ -312,7 +312,7 @@ async def test_provenance_api_uses_display_refs_in_search_and_provenance(bond):
     from bond.authoring import Tools
 
     tools = Tools(bond)
-    source = await bond.ingest("source", b'{"x":"alpha beta"}', format=Format.JSON)
+    source = await ingest(bond, "source", b'{"x":"alpha beta"}', format=Format.JSON)
     [hit] = await tools.search("alpha")
     written(await tools.write("mixed", '{"x": "<bond:cite kind=\'quote\' from=\'' + hit.handle +
                         '\'>alpha</bond:cite> <bond:cite kind=\'unsourced\'>beta</bond:cite>"}', format=Format.JSON))
@@ -324,7 +324,7 @@ async def test_provenance_api_uses_display_refs_in_search_and_provenance(bond):
         assert {c["kind"] for c in p["citations"]} == {"quote", "unsourced"}
         unsourced = next(c for c in p["citations"] if c["kind"] == "unsourced")
         assert unsourced["claim"] == {"type": "json", "pointer": "/x", "start": 6, "end": 10}
-        mixed = (await bond.document("mixed")).head
+        mixed = (await bond.document("mixed")).ref
         response = client.get("/api/declarations", params={
             "version": mixed, "locator": json.dumps(found["ref"]["locator"]),
         })
@@ -367,8 +367,8 @@ async def test_workspace_selection_scopes_every_data_route(tmp_path):
 
     a = local(tmp_path / "case-a")
     b = local(tmp_path / "case-b")
-    av = (await a.ingest("record-a", b"Alice only", format=Format.MARKDOWN)).version
-    bv = (await b.ingest("record-b", b"Bob only", format=Format.MARKDOWN)).version
+    av = (await ingest(a, "record-a", b"Alice only", format=Format.MARKDOWN)).version
+    bv = (await ingest(b, "record-b", b"Bob only", format=Format.MARKDOWN)).version
     app = create_app(offered(a, b), static_dir=None)
     with TestClient(app) as client:
         stores = client.get("/api/workspaces").json()

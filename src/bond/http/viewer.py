@@ -27,7 +27,6 @@ from ..jsonvalue import JsonObject, JsonValue
 from ..locators import JsonLocator, Locator, LocatorError, VersionLocator, locator_from_dict
 from ..models import (
     CitationKind,
-    DocumentRef,
     Hit,
     Ref,
     StoredCitation,
@@ -227,52 +226,37 @@ class TextView(TypedDict):
 
 
 class Summaries:
-    """VersionSummary shapes, with each document's history read once.
+    """VersionSummary shapes, with the names each version is listed under read once.
 
-    A version is shown under its home: the first document it was filed in, in the
-    workspace that holds it (this one, or one it links to). Its
-    place among siblings is its place in that document's history, where each
-    version counts once, at its latest entry; so after a revert the reverted-to
-    version is last, and latest.
+    A version is shown under its home: the first name its host lists it under, in the workspace that holds it (this
+    one, or one it links to). Bond keeps no filing, so a version has no history of its own: it is the only version
+    of its home (version_index and version_count are 1; the viewer's history fields await removal).
     """
 
     def __init__(self, bond: Bond):
         self.bond = bond
-        self._filed: dict[VersionId, list[DocumentRef]] = {}
-        self._lineage: dict[tuple[str, str], list[VersionId]] = {}  # (workspace id, document name) -> its versions
+        self._names: dict[VersionId, list[str]] = {}
 
-    async def home(self, v: VersionId) -> DocumentRef | None:
-        return next(iter(await self.filed(v)), None)
-
-    async def filed(self, v: VersionId) -> list[DocumentRef]:
-        if v not in self._filed:
-            self._filed[v] = await details.filed_in(self.bond, v)
-        return self._filed[v]
-
-    async def lineage(self, doc: DocumentRef, of: VersionId) -> list[VersionId]:
-        """A document's versions, each once at its latest place, oldest first: the head is last. The document is
-        one of the workspace that holds version of."""
-        key = ((await details.held_by(self.bond, of)).workspace.id, doc.name)
-        if key not in self._lineage:
-            self._lineage[key] = doc.history()
-        return self._lineage[key]
+    async def names(self, v: VersionId) -> list[str]:
+        if v not in self._names:
+            self._names[v] = await details.names(self.bond, v)
+        return self._names[v]
 
     async def summary(self, version: Version) -> VersionSummary:
-        home = await self.home(version.id)
-        lineage = await self.lineage(home, version.id) if home else [version.id]
-        i = lineage.index(version.id) + 1
+        names = await self.names(version.id)
+        owner = await details.held_by(self.bond, version.id)
+        home = await owner.find(names[0]) if names else None
         return {
-            "version": version.id, "workspace": (await details.held_by(self.bond, version.id)).workspace.name,
+            "version": version.id, "workspace": owner.workspace.name,
             "content_hash": version.content_hash, "format": version.format.value,
-            "name": home.name if home else version.id[:12],
-            "title": home.title if home else None, "documents": [d.name for d in await self.filed(version.id)],
-            "version_index": i, "version_count": len(lineage), "latest": i == len(lineage),
+            "name": names[0] if names else version.id[:12],
+            "title": home.title if home else None, "documents": names,
+            "version_index": 1, "version_count": 1, "latest": True,
         }
 
     async def siblings(self, v: VersionId) -> list[VersionSummary]:
-        """Summaries of every version in v's home document, oldest first (including v)."""
-        home = await self.home(v)
-        return [await self.summary(await details.version(self.bond, s)) for s in (await self.lineage(home, v) if home else [v])]
+        """The version's own summary: with no filing, it is the only version of its home."""
+        return [await self.summary(await details.version(self.bond, v))]
 
     async def detail(self, version: Version) -> VersionDetail:
         """A version's summary, its text if it has text of its own, and its home document's versions."""
@@ -352,8 +336,8 @@ async def citations(bond: Bond, cited: list[StoredCitation]) -> list[CitationVie
         return versions[v]
 
     async def name(v: VersionId) -> str:
-        home = await names.home(v) if await version(v) else None
-        return home.name if home else v[:12]
+        listed = await names.names(v) if await version(v) else []
+        return listed[0] if listed else v[:12]
 
     async def snippet(r: Ref) -> str | None:
         # A whole version's text is the document itself; viewers already have it.
@@ -416,8 +400,7 @@ async def documents(bond: Bond, q: str = "", offset: int = 0, limit: int = 50) -
     page: list[DocumentRow] = []
     for d in matching[offset:offset + limit]:
         page.append({
-            "name": d.name, "title": d.title, "head": d.head, "format": (await details.version(bond, d.head)).format.value,
-            "version_count": len(d.history()),
+            "name": d.name, "title": d.title, "head": d.ref, "format": d.format.value, "version_count": 1,
         })
     return {"total": len(matching), "offset": offset, "documents": page}
 
@@ -543,9 +526,9 @@ async def trace(bond: Bond, ref: Ref, max_depth: int | None = None) -> TraceView
         if v not in owned:
             owned[v] = await bond.citations(v)
         version = await details.version(bond, v)
-        home = await summaries.home(v)
+        listed = await summaries.names(v)
         nodes.append({
-            "id": await node_id(bond, r), "version": v, "name": home.name if home else v[:12],
+            "id": await node_id(bond, r), "version": v, "name": listed[0] if listed else v[:12],
             "format": version.format.value, "locator": await shown(bond, r),
             "kinds": _values(covering_kinds(owned[v], r.locator)), "text": await bond.text(r), "unreachable": False,
         })

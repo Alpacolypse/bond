@@ -9,7 +9,7 @@ authoring tools `bond mcp` serves.
     bond new smith --folder ~/Cases/Smith                # a folder of files, as a workspace
     bond new jones                                       # a new folder in the Bond home
     bond add smith fax.md notes.md                       # files, as sources, named after the files
-    bond add smith fax-v2.md --as fax.md --update        # a new version of a document
+    bond add smith fax-v2.md --as fax.md --update        # replace a document's file
     bond transcribe smith report.pdf                     # its text, by a producer Bond runs: report.pdf.pypdf
     bond transcribe smith fax.pdf --with reducto --output fax.reducto.json   # a parse Reducto returned
     bond link smith --to criteria                        # smith's documents may cite criteria's
@@ -28,7 +28,7 @@ agent over MCP (stdio): the authoring tools, for the workspaces named and the on
 Workspaces are folders, named in the Bond home (BOND_HOME, or --home). Serving never creates one; `bond new` does,
 a person's decision.
 
-The command serves the home's workspaces. A deployment on its own system of record gives Bond a resolver and keep
+The command serves the home's workspaces. A deployment on its own system of record gives Bond a corpus
 (docs/hosts.md) and serves its workspaces with bond.mcp.server.create_server or bond.http.server.create_app.
 """
 
@@ -97,7 +97,7 @@ def parse(argv: Sequence[str] | None = None) -> argparse.Namespace:
     add.add_argument("files", nargs="+", type=Path, metavar="FILE")
     add.add_argument("--as", dest="name", help="the document's name (default: the file's name); one file only")
     add.add_argument("--update", action="store_true",
-                     help="add a file whose name is taken as that document's next version")
+                     help="add a file whose name is taken in place of what it holds")
     _home_argument(add)
     transcribe = commands.add_parser("transcribe", help="write the text of a source with none of its own (a PDF), "
                                                         "so it can be cited")
@@ -219,9 +219,7 @@ def run_transcribe(args: argparse.Namespace) -> int:
 async def _transcribe(args: argparse.Namespace, bond: Bond) -> int:
     from .importers import reducto, text_layer
 
-    version = VersionId(args.source) if args.source is not None else (await bond.document(args.document)).head
-    if version not in await bond.history(args.document):
-        raise BondError(f"{args.document!r} has never held version {version[:12]}…")
+    version = VersionId(args.source) if args.source is not None else (await bond.document(args.document)).ref
     source = await bond.blob(version)
     fmt = (await details.version(bond, version)).format
     if spec(fmt).has_text:
@@ -239,9 +237,9 @@ async def _transcribe(args: argparse.Namespace, bond: Bond) -> int:
     name = f"{args.document}.{producer}"
     existing = await bond.find(name)  # bond transcribe is the only writer of its output documents
     result = await bond.write_document(name, output, cited, format=Format.JSON,
-                                       base=existing.head if existing else None)
-    print(f"transcribed {args.document!r} as {name!r}" if result.advanced else
-          f"{name!r} already is this transcription; nothing written")
+                                       replaces=existing.ref if existing else None)
+    print(f"{name!r} already is this transcription; nothing written" if existing and existing.ref == result.version
+          else f"transcribed {args.document!r} as {name!r}")
     return 0
 
 

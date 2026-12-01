@@ -1,145 +1,97 @@
-"""What a host gives Bond: its documents to read, and a way to keep what Bond accepted.
+"""What a host gives Bond: the versions a caller may read, and a way to keep what Bond wrote.
 
 Bond is an engine: it checks writes, searches, traces and verifies. It isn't the system of record. A host (a
-document platform, a case system, an object store, a folder: bond.folder) holds the documents and decides who may
-read them, and hands Bond two things:
+document platform, a case system, an object store, a folder: bond.folder) holds the versions and decides who may
+read them, and gives Bond a Corpus over one workspace:
 
-- a Resolver: batched point lookups over one workspace, as the caller may read it: its documents by name (each
-  with the sha256 and format of its content), what an id names, bytes by their sha256, the manifest of a version
-  Bond wrote, and the names of every document, for listing and searching the whole workspace;
-- keep: how it keeps a WritePlan Bond accepted (its bytes, and its manifest, beside them in the host's store).
+- catalog: what the caller may list and search, each a Document (a name, the version's ref and its format);
+- read: bytes by ref, for refs the caller may read;
+- records: the manifest kept beside each version Bond wrote;
+- put: keep a version Bond checked (its bytes and manifest), and say its ref.
 
-A host never computes a Bond id. Content people put there (a source) is known by its sha256; content Bond wrote
-carries the version id keep was handed for it. Bond(resolver, workspace, keep=...) opens the engine on them, and
-Bond works out everything else: versions, records, history, and what cites what.
+A ref is the host's own name for a version (an artifact ref, an object key, a content hash), and never changes what
+it names: that is all Bond asks of it. Bond keeps no filing. It never says what a name holds now or held before, and
+a write moves no name: what a host lists under which name is the host's alone. Bond(corpus, workspace) opens the
+engine on a corpus, and Bond works out everything else: records, citations, and what cites what.
 """
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
-from .manifest import Record, from_manifest, source_record
+from .ids import hash_bytes
+from .manifest import Output, Record, from_manifest, source_record
 from .models import (
     CitationCounts,
     CitationEdge,
     CitationKind,
-    Content,
-    DocumentRef,
-    Issue,
-    IssueCode,
+    Document,
+    Format,
     StoredCitation,
     Version,
     VersionId,
 )
-from .plans import WritePlan
-
-Keep = Callable[[WritePlan], Awaitable[bool]]
-"""How a host keeps a plan Bond accepted: store plan.new (its bytes, and its manifest) if there is one, file
-plan.filing (plan.filing.version as the document's head, from plan.filing.base, with plan.filing.title if given),
-and return whether the document advanced.
-
-Filing is a compare-and-set on the document's head as the host knows it, including writes it has accepted but not
-yet applied: if filing_problem finds a conflict, keep raises WriteError with it. Once keep returns, the same
-caller's Resolver shows what was kept (read your writes). Keeping a plan again is harmless. A host that applies
-writes later (an event log) meets this with an overlay of its unapplied writes; docs/hosts.md says how."""
 
 
 @dataclass(frozen=True)
-class Document:
-    """A document as its host reports it: its name (unique in the workspace), its content now, its title if it has
-    one, and the content it held before, oldest first, if the host keeps a record of that (None if not: then Bond
-    can't say that content no document holds now was superseded)."""
+class Blob:
+    """A version's bytes, as its host gives them, and the format they are in."""
 
-    name: str
-    head: Content
-    title: str | None = None
-    earlier: tuple[Content, ...] | None = None
+    data: bytes
+    format: Format
 
 
-class Resolver(Protocol):
-    """One workspace, as the caller may read it: all Bond requires of a host to read. Every lookup but names takes a
-    batch and answers for the ones it has, leaving the rest out, so a host answers each with one query. What the
-    host leaves out can't be found or cited: that is its access control."""
+class Corpus(Protocol):
+    """One workspace, as the caller may read it, and where what Bond writes in it is kept. Every lookup but catalog
+    takes a batch and answers for the refs it has, leaving the rest out, so a host answers each with one query. What
+    the host leaves out can't be found or cited: that is its access control."""
 
-    async def names(self) -> list[str]:
-        """Every document's name. Bond lists the workspace to list or search it, and to find which documents hold
-        a version (where a search hit is filed, whether a cited version was superseded); it then asks for those
-        documents by name, and reads the bytes of only the versions it needs."""
+    async def catalog(self) -> Sequence[Document]:
+        """What the caller may list and search: each a name, the ref of the version it names, and its format. Bond
+        reads it to list or search the workspace, and to name where a version is listed; it reads bytes only of the
+        versions it needs."""
         ...
 
-    async def documents(self, names: Sequence[str]) -> Mapping[str, Document]:
-        """The named documents there are, each with its head (and the content it held before, if the host keeps
-        a record of it)."""
+    async def read(self, refs: Sequence[VersionId]) -> Mapping[VersionId, Blob]:
+        """The bytes each ref names, and their format, for the refs the caller may read. A ref the catalog no longer
+        lists may still be read, if the host still has it: what cites it can then still be checked."""
         ...
 
-    async def contents(self, ids: Sequence[str]) -> Mapping[str, Content]:
-        """What each id names (a source's sha256, or a version id keep was handed), for the ids a document holds
-        now or held before: its sha256, format and version id. Bond asks it of a source, which has no manifest."""
+    async def records(self, refs: Sequence[VersionId]) -> Mapping[VersionId, bytes]:
+        """The manifest put kept beside each version Bond wrote (a source has none)."""
         ...
 
-    async def read(self, sha256s: Sequence[str]) -> Mapping[str, bytes]:
-        """Bytes by their sha256, for those the host still has. Bond checks them against it."""
-        ...
-
-    async def manifests(self, versions: Sequence[VersionId]) -> Mapping[VersionId, bytes]:
-        """The manifest keep stored for each version Bond wrote (a source has none)."""
+    async def put(self, output: Output) -> VersionId:
+        """Keep a version Bond checked: its bytes (output.data), and its manifest (output.manifest), which records
+        gives back. Returns the ref it is kept under; from then on read and records answer for that ref. Putting the
+        same output again is harmless, and may return the same ref. A host that lists what is written under writers'
+        names may refuse with WriteError (bond.models: invalid_name, document_exists, stale_base)."""
         ...
 
 
-@dataclass(frozen=True)
-class Conflict:
-    """Why a version can't be filed where asked: the document isn't where the writer thought it was."""
+@runtime_checkable
+class AddsSources(Protocol):
+    """A corpus people add sources to through Bond's tools (bond add, the app view). Optional: most hosts get their
+    sources some other way, and an agent never adds one."""
 
-    code: IssueCode
-    message: str
-    hint: str
-
-    def issue(self) -> Issue:
-        """The conflict as a write's issue: what WriteError carries."""
-        return Issue(self.code, self.message, hint=self.hint)
-
-
-def filing_problem(head: VersionId | None, document: str, base: VersionId | None, v: VersionId) -> Conflict | None:
-    """Why v can't be filed in document (whose head is head, None if there is no such document) from base; None if
-    it can.
-
-    Filing v where it already is the head is a no-op, whatever the base, so a retried write succeeds. Otherwise a
-    new document needs no base, and an existing one needs its current head as base: a writer who started from an
-    older head would overwrite someone else's version."""
-    if head is None:
-        if base is None:
-            return None
-        return Conflict(IssueCode.UNKNOWN_DOCUMENT, f"no document is named {document!r}, but a base was given",
-                        "leave base out to create the document")
-    if head == v:
-        return None
-    if base is None:
-        return Conflict(IssueCode.DOCUMENT_EXISTS, f"document {document!r} already exists (head {head[:12]}…)",
-                        "pass its head as base to write its next version, or choose a new name")
-    if base != head:
-        return Conflict(IssueCode.STALE_BASE, f"document {document!r} has moved past base {base[:12]}… to "
-                        f"{head[:12]}…", "read its head, reconcile your changes with it, and write again with "
-                        "it as base")
-    return None
-
-
-_WHOLE_VERSION = {"type": "version"}
+    async def add(self, name: str, data: bytes, format: Format, *, replace: bool = False) -> VersionId:
+        """Keep data as a source named name, and return its ref. Raises BondError if name is taken, unless replace."""
+        ...
 
 
 class Reads:
-    """What Bond's engine reads: a host's Resolver, and everything Bond works out from it.
+    """What Bond's engine reads: a host's Corpus, and everything Bond works out from it.
 
-    Bond's own; hosts don't implement it. A document's id for its content is the version id keep was handed for it,
-    or a source's sha256; a version's record is its manifest, or for a source, follows from its sha256 and format.
-    Inside view(), each thing is read from the host once (per task), and prefetch reads many in one batch; outside
-    one, every lookup asks the host."""
+    Bond's own; hosts don't implement it. A version's record is its manifest, or for a source, follows from its
+    bytes and format. Inside view(), each thing is read from the host once (per task), and prefetch reads many in one
+    batch; outside one, every lookup asks the host."""
 
-    def __init__(self, resolver: Resolver):
-        self.resolver = resolver
+    def __init__(self, corpus: Corpus):
+        self.corpus = corpus
 
     @contextmanager
     def view(self) -> Generator[None]:
@@ -158,103 +110,89 @@ class Reads:
         return (_VIEWS.get() or {}).get(self) or _Memo()
 
     def changed(self) -> None:
-        """The host filed a write: what it says of documents may have changed since this view read it."""
+        """The host kept a write: its catalog may have changed since this view read it."""
         if (memo := (_VIEWS.get() or {}).get(self)) is not None:
-            memo.names, memo.records = None, None
-            memo.docs.clear()
+            memo.catalog, memo.records = None, None
 
-    # --- documents ---
+    # --- the catalog ---
 
-    async def _documents(self, memo: _Memo, names: Sequence[str]) -> dict[str, Document]:
-        missing = [n for n in dict.fromkeys(names) if n not in memo.docs]
-        if missing:
-            found = await self.resolver.documents(missing)
-            for n in missing:
-                memo.docs[n] = found.get(n)
-        return {n: d for n in names if (d := memo.docs[n]) is not None}
+    async def documents(self) -> list[Document]:
+        memo = self._memo()
+        if memo.catalog is None:
+            memo.catalog = list(await self.corpus.catalog())
+        return memo.catalog
 
-    async def _all(self, memo: _Memo) -> list[Document]:
-        if memo.names is None:
-            memo.names = list(dict.fromkeys(await self.resolver.names()))
-        found = await self._documents(memo, memo.names)
-        return [found[n] for n in memo.names if n in found]
+    async def document(self, name: str) -> Document | None:
+        return next((d for d in await self.documents() if d.name == name), None)
 
-    async def documents(self) -> list[DocumentRef]:
-        return [_ref(d) for d in await self._all(self._memo())]
-
-    async def document(self, name: str) -> DocumentRef | None:
-        found = (await self._documents(self._memo(), [name])).get(name)
-        return None if found is None else _ref(found)
+    async def names(self, version: VersionId) -> list[str]:
+        """The names the host lists a version under."""
+        return [d.name for d in await self.documents() if d.ref == version]
 
     # --- versions ---
 
     async def prefetch(self, versions: Sequence[VersionId], *, blobs: bool = False) -> None:
-        """Read the records of versions (and with blobs, their bytes) in one batch each, for what follows in this
-        view."""
+        """Read the records of versions in one batch, and the bytes of those that are sources (their record follows
+        from them), or with blobs, of all of them, for what follows in this view."""
         await self._prefetch(self._memo(), versions, blobs)
 
     async def _prefetch(self, memo: _Memo, versions: Sequence[VersionId], blobs: bool) -> None:
         wanted = list(dict.fromkeys(versions))
         if missing := [v for v in wanted if v not in memo.manifests]:
-            found = await self.resolver.manifests(missing)
+            found = await self.corpus.records(missing)
             for v in missing:
                 memo.manifests[v] = found.get(v)
-        if unwritten := [v for v in wanted if memo.manifests[v] is None and v not in memo.contents]:
-            found_contents = await self.resolver.contents(unwritten)
-            for v in unwritten:
-                memo.contents[v] = found_contents.get(v)
-        if blobs:
-            records = [await self._record(memo, v) for v in wanted]
-            await self._blobs(memo, [r.version.content_hash for r in records if r is not None])
+        await self._blobs(memo, [v for v in wanted if blobs or memo.manifests[v] is None])
+
+    async def _blobs(self, memo: _Memo, versions: Sequence[VersionId]) -> None:
+        if missing := [v for v in dict.fromkeys(versions) if v not in memo.blobs]:
+            found = await self.corpus.read(missing)
+            for v in missing:
+                memo.blobs[v] = found.get(v)
 
     async def _record(self, memo: _Memo, version: VersionId) -> Record | None:
         if version in memo.parsed:
             return memo.parsed[version]
         await self._prefetch(memo, [version], False)
         data = memo.manifests[version]
-        content = None if data is not None else memo.contents.get(version)
-        record = (from_manifest(data, version) if data is not None
-                  else source_record(content) if content is not None and content.version is None else None)
+        if data is not None:
+            record: Record | None = from_manifest(data, version)
+        else:
+            blob = memo.blobs.get(version)
+            record = None if blob is None else source_record(version, hash_bytes(blob.data), blob.format)
         memo.parsed[version] = record
         return record
 
     async def record(self, version: VersionId) -> Record | None:
+        """A version's record; None if the host has neither its manifest nor (for a source) its bytes."""
         return await self._record(self._memo(), version)
 
-    async def _blobs(self, memo: _Memo, hashes: Sequence[str]) -> None:
-        if missing := [h for h in dict.fromkeys(hashes) if h not in memo.blobs]:
-            found = await self.resolver.read(missing)
-            for h in missing:
-                memo.blobs[h] = found.get(h)
-
-    async def blob(self, content_hash: str) -> bytes | None:
+    async def blob(self, version: VersionId) -> bytes | None:
+        """A version's bytes, as the host gives them now; None if it no longer has them."""
         memo = self._memo()
-        await self._blobs(memo, [content_hash])
-        return memo.blobs[content_hash]
+        await self._blobs(memo, [version])
+        found = memo.blobs[version]
+        return None if found is None else found.data
 
     # --- across the workspace: every document listed ---
 
     async def versions(self) -> list[Version]:
         return [r.version for r in await self._records(self._memo())]
 
-    async def holding(self, version: VersionId) -> list[DocumentRef]:
-        """The documents that hold version now or held it before, each with its head now."""
-        return [d for d in await self.documents() if version == d.head or version in (d.versions or ())]
-
     async def _records(self, memo: _Memo) -> list[Record]:
         if memo.records is None:
-            held = list(dict.fromkeys(c.id for d in await self._all(memo) for c in (*(d.earlier or ()), d.head)))
-            await self._prefetch(memo, held, False)
-            memo.records = [r for v in held if (r := await self._record(memo, v)) is not None]
+            listed = list(dict.fromkeys(d.ref for d in await self.documents()))
+            await self._prefetch(memo, listed, False)
+            memo.records = [r for v in listed if (r := await self._record(memo, v)) is not None]
         return memo.records
 
     async def supported_by(self, version: VersionId) -> list[StoredCitation]:
-        """Citations, from any version held here, with at least one support in version."""
+        """Citations, from any version listed here, with at least one support in version."""
         return [c for r in await self._records(self._memo()) for c in r.citations
                 if any(s.version == version for s in c.supports)]
 
     async def outside(self) -> list[VersionId]:
-        """Versions supports here point at that aren't held here."""
+        """Versions supports here point at that aren't listed here."""
         records = await self._records(self._memo())
         here = {r.version.id for r in records}
         found: dict[VersionId, None] = {}
@@ -287,6 +225,8 @@ class Reads:
         return [CitationEdge(a, b, kind, len(ids)) for (a, b, kind), ids in found.items()]
 
 
+_WHOLE_VERSION = {"type": "version"}
+
 # Each Reads' memo in the views open in this task: a task (and those it starts) reads in its own views.
 _VIEWS: ContextVar[dict[Reads, _Memo] | None] = ContextVar("bond_views", default=None)
 
@@ -295,14 +235,8 @@ _VIEWS: ContextVar[dict[Reads, _Memo] | None] = ContextVar("bond_views", default
 class _Memo:
     """What one view has read from the host, and the records it parsed: None for what the host doesn't have."""
 
-    names: list[str] | None = None
-    docs: dict[str, Document | None] = field(default_factory=dict)
+    catalog: list[Document] | None = None
     manifests: dict[VersionId, bytes | None] = field(default_factory=dict)
-    contents: dict[str, Content | None] = field(default_factory=dict)
-    blobs: dict[str, bytes | None] = field(default_factory=dict)
+    blobs: dict[VersionId, Blob | None] = field(default_factory=dict)
     parsed: dict[VersionId, Record | None] = field(default_factory=dict)
-    records: list[Record] | None = None  # every version held here, for reverse lookups
-
-
-def _ref(d: Document) -> DocumentRef:
-    return DocumentRef(d.name, d.head.id, d.title, None if d.earlier is None else tuple(c.id for c in d.earlier))
+    records: list[Record] | None = None  # every version listed here, for reverse lookups

@@ -7,7 +7,7 @@ import pytest
 from bond import Format
 from bond.cli import _is_loopback, main, mcp_served, parse, view_workspaces
 from bond.local import Home
-from conftest import local
+from conftest import ingest, local
 
 
 async def test_view_opens_a_workspace_in_the_home_without_creating_one(tmp_path, capsys):
@@ -17,7 +17,7 @@ async def test_view_opens_a_workspace_in_the_home_without_creating_one(tmp_path,
     assert home.names() == []
     home.create("store")
     bond = home.open("store")
-    await bond.ingest("fax", b"Fax.", format=Format.MARKDOWN)
+    await ingest(bond, "fax", b"Fax.", format=Format.MARKDOWN)
     offered = view_workspaces(parse(["view", "--workspace", "store", "--home", str(home.root)]))
     assert offered.names() == ["store"] and [d.name for d in await offered.open("store").documents()] == ["fax"]
 
@@ -48,7 +48,7 @@ async def test_mcp_serves_a_workspace_linked_to_what_it_may_cite(tmp_path):
     for name in ("policies", "case-001"):
         home.create(name)
     policies = home.open("policies")
-    await policies.ingest("policy", b"Six weeks.", format=Format.MARKDOWN)
+    await ingest(policies, "policy", b"Six weeks.", format=Format.MARKDOWN)
     at_home = ["--home", str(home.root)]
     served = mcp_served(parse(["mcp", "--workspace", "case-001", "--link", "policies", *at_home]))
     [name] = served.workspaces.names()

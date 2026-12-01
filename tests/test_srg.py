@@ -6,7 +6,7 @@ from bond import Bond, Format, Ref, VersionLocator, WriteError
 from bond.authoring import Edit, Tools
 from bond.formats import from_suffix, parse
 from bond.parsers import Malformed, SrgDoc
-from conftest import FIXTURES, refused, written
+from conftest import FIXTURES, ingest, refused, written
 
 POLICY = '''# Repair and deduct intake
 policy_context: """
@@ -79,11 +79,11 @@ async def test_srg_is_named_by_its_suffix(bond: Bond, tmp_path):
     assert from_suffix(".srg") is Format.SRG
     source = tmp_path / "loan.srg"
     source.write_text(POLICY)
-    result = await bond.ingest("loan.srg", source)
+    result = await ingest(bond, "loan.srg", source)
     assert (await bond._version(result.version)).format is Format.SRG
     source.write_text("predicate broken")
     with pytest.raises(WriteError, match="invalid SRG"):
-        await bond.ingest("broken.srg", source)
+        await ingest(bond, "broken.srg", source)
 
 
 # --- an agent writing a policy ---------------------------------------------------------------
@@ -91,7 +91,7 @@ async def test_srg_is_named_by_its_suffix(bond: Bond, tmp_path):
 
 @pytest.fixture
 async def tools(bond: Bond) -> Tools:
-    await bond.ingest("policy_ip112.md", FIXTURES / "policy_ip112.md")
+    await ingest(bond, "policy_ip112.md", FIXTURES / "policy_ip112.md")
     return Tools(bond)
 
 
@@ -120,7 +120,7 @@ async def draft(tools: Tools) -> str:
 
 async def test_an_agent_writes_a_policy_citing_where_each_rule_came_from(bond: Bond, tools: Tools):
     out = written(await tools.write("intake.srg", await draft(tools)))  # the suffix names the format
-    version = (await bond.document("intake.srg")).head
+    version = (await bond.document("intake.srg")).ref
     assert (await bond._version(version)).format is Format.SRG
     stored = await bond.text(Ref(version, VersionLocator()))
     assert stored is not None and "<bond:" not in stored
@@ -142,12 +142,12 @@ async def test_a_draft_that_is_not_valid_srg_is_refused_with_the_parsers_error(t
 
 async def test_an_agent_edits_a_policy_and_untouched_rules_keep_their_citations(bond: Bond, tools: Tools):
     written(await tools.write("intake.srg", await draft(tools)))
-    first = (await bond.document("intake.srg")).head
+    first = (await bond.document("intake.srg")).ref
     reading = await tools.read("intake.srg", citations=True)
     assert reading.format is Format.SRG
     written(await tools.edit("intake.srg", [Edit('label: "Six weeks of notice"', 'label: "Notice ignored for 6 weeks"')],
                        reading.base))
-    edited = (await bond.document("intake.srg")).head
+    edited = (await bond.document("intake.srg")).ref
     assert edited != first and await bond.verify(edited) == []
     before, after = await bond.citations(first), await bond.citations(edited)
     assert [c.supports for c in after] == [c.supports for c in before]

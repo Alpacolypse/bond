@@ -25,7 +25,7 @@ from bond import (
 from bond.authoring import ToolError, Tools
 from bond.locators import CsvLocator
 from bond.models import SupportReason as R
-from conftest import FIXTURES, local, rewrite_record, store_unchecked
+from conftest import FIXTURES, ingest, local, rewrite_record, store_unchecked
 
 
 async def write(bond, name, text, citations):
@@ -33,7 +33,7 @@ async def write(bond, name, text, citations):
 
 
 async def source(bond, text="source"):
-    return Ref((await bond.ingest(text, text.encode())).version, TextLocator(0, len(text)))
+    return Ref((await ingest(bond, text, text.encode())).version, TextLocator(0, len(text)))
 
 
 async def declared_source(bond, text: str) -> Ref:
@@ -231,7 +231,7 @@ async def test_pdf_coverage_is_geometric_and_never_vacuously_supported(bond):
         format=Format.PDF,
     )).version
     assert (await bond.check_support(Ref(both, whole.locator))).status is S.SUPPORTED
-    ingested = (await bond.ingest("source-pdf", data, format=Format.PDF)).version
+    ingested = (await ingest(bond, "source-pdf", data, format=Format.PDF)).version
     assert (await bond.check_support(Ref(ingested, VersionLocator()))).status is S.SUPPORTED
 
 
@@ -306,8 +306,7 @@ async def test_support_is_recomputed_from_workspace_evidence_without_persisting_
     async def snapshot():
         versions = await details.versions(bond)
         documents = await bond.documents()
-        return (versions, documents, [await bond.citations(v.id) for v in versions],
-                [await bond.history(d.name) for d in documents])
+        return (versions, documents, [await bond.citations(v.id) for v in versions])
 
     external = local(tmp_path / "external")
     library = local(tmp_path / "library")

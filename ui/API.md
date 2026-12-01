@@ -41,21 +41,21 @@ a 404), and where it appears it is marked `"unreachable": true` and only its id,
 ```json
 {
   "version": "5e29…",            // the version id (a sha256 over its content and citations), the id everywhere
-  "workspace": "case-001",       // the workspace it is filed in: this one, or one this one links to
+  "workspace": "case-001",       // the workspace it is in: this one, or one this one links to
   "content_hash": "ee87…",       // sha256 of its bytes: versions with the same bytes share it
-  "name": "fax_case_001.reducto", // the version's home: the first document it was filed in
+  "name": "fax_case_001.reducto", // the version's home: the first name its host lists it under
   "title": "Fax OCR, case 001",  // the home document's title for people, or null: show `name` then
-  "documents": ["fax_case_001.reducto"],  // every document whose history holds the version
+  "documents": ["fax_case_001.reducto"],  // every name its host lists the version under
   "format": "json",
   "created_at": "2026-10-12T21:41:40.034903+00:00",
-  "version_index": 1,            // 1-based position in the home document's history, oldest first
-  "version_count": 2,            // how many distinct versions the home document has held
-  "latest": false                // version_index == version_count: the home document's head
+  "version_index": 1,            // always 1: Bond keeps no filing, so a version has no history (to be removed)
+  "version_count": 1,            // always 1
+  "latest": true                 // always true
 }
 ```
 
-Versions have no names of their own; documents do. In the home document's history each version counts
-once, at its latest entry, so after a revert the reverted-to version is last and `latest`.
+Versions have no names of their own; the host lists them under names. Bond keeps no filing, so it knows no
+history of a document: the history fields are fixed, and await removal from the viewer.
 
 **Citation**:
 
@@ -109,11 +109,10 @@ A page of documents, ordered by name, whose names or titles contain `q` (ignorin
 
 ```json
 {"total": 5001, "offset": 0, "documents": [{"name": "cases/00042/summary", "title": "Summary, case 42" | null,
-  "head": "<version>", "format": "markdown", "version_count": 1}]}
+  "head": "<version>", "format": "markdown", "version_count": 1}]}       // head: the version the name lists
 ```
 
-`total` counts every match, and `version_count` how many distinct versions the document has held, as far as its
-host keeps them (1 if it keeps none).
+`total` counts every match. `version_count` is always 1: Bond keeps no filing (to be removed).
 
 ### `GET /api/neighborhood?version=V&depth=2&limit=200`
 
@@ -169,7 +168,7 @@ Supports inside the same version are not edges (see `self_citation_count`).
 ```json
 VersionSummary + {
   "content": "…" | null,          // the whole text for markdown/json; null for pdf
-  "siblings": [VersionSummary]    // every version of the home document, oldest first (includes this one)
+  "siblings": [VersionSummary]    // this version alone: Bond keeps no filing (to be removed)
 }
 ```
 

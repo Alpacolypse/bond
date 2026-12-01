@@ -5,20 +5,25 @@ like (an editor, a synced drive, git). Bond adds a .bond directory and nothing e
 
     <root>/<path>                     the documents, named by their paths ("policies/ip112.md")
     <root>/.bond/workspace.json       the workspace's id, made once
-    <root>/.bond/documents/<h>.json   per document Bond filed or saw cited: its name, title and the content it held
-    <root>/.bond/manifests/<v>.json   per version Bond wrote: its manifest (docs/hosts.md)
+    <root>/.bond/written/<h>.json     per file Bond wrote: its path, and the ref of the version Bond wrote there
+    <root>/.bond/manifests/<ref>.json per version Bond wrote: its manifest (docs/hosts.md)
+    <root>/.bond/names.json           by path: a title for people (retitle), and the format of a source added
+                                      under a name whose suffix doesn't say it (add)
+
+Refs are content addresses: a source's is the sha256 of its bytes, and a version Bond wrote is the sha256 of its
+manifest (Output.digest), which commits to its bytes and everything it cites. So a ref never changes what it names.
 
 Bond keeps no copy of any document: the folder's files are the only bytes there are. Removing a file takes it out of
-what agents can read. A file people put there is a source if Bond reads its suffix (.md, .json, .csv, .tsv, .srg, .pdf):
-it is known by the sha256 of its bytes, and Bond keeps nothing for it until a write cites it. A folder keeps no old
-versions, so content whose file was changed or removed can no longer be read: what cites it is reported
-unverifiable, never quietly trusted. A source a person edits gets new content, and its record in .bond says which
-content it held, so Bond can say that cited evidence was superseded.
+what agents can read. A file people put there is a source if Bond reads its suffix (.md, .json, .csv, .tsv, .srg,
+.pdf). A folder keeps no old versions, so content whose file was changed or removed can no longer be read: what
+cites it is reported unverifiable, never quietly trusted.
 
-A document Bond wrote (an output, a transcription) is never taken for a source: if a person edits its file, the
-version Bond wrote can't be read any more, and drift() names it, until the next write to it.
+The folder does its own filing: a write names the file it goes in, and the folder refuses one that would overwrite
+a file the writer didn't start from (document_exists, stale_base). A document Bond wrote (an output, a
+transcription) is never taken for a source: if a person edits its file, the version Bond wrote can't be read any
+more, and drift() names it, until the next write to it.
 
-Writers coordinate through a lock file in .bond, which makes keep's compare-and-set on a document's head safe across
+Writers coordinate through a lock file in .bond, which makes put's check of what a path holds safe across
 processes on one machine.
 """
 
@@ -28,34 +33,23 @@ import json
 import os
 import time
 import uuid
-from collections.abc import Generator, Iterable, Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from .api import Bond, Links
 from .formats import from_suffix
-from .host import Document, filing_problem
+from .host import Blob
 from .ids import hash_bytes
-from .manifest import now
-from .models import BondError, Content, Format, Issue, IssueCode, Ref, VersionId, Workspace, WriteError
-from .plans import WritePlan
+from .manifest import Output, from_manifest, now
+from .models import BondError, Document, Format, Issue, IssueCode, VersionId, Workspace, WriteError
 
 META = ".bond"
-LOCK_TIMEOUT = 10.0  # seconds keep waits for another writer's lock before giving up
-
-
-@dataclass(frozen=True)
-class _Entry:
-    """What .bond keeps for a document: its title, and the content it held as Bond last saw it, oldest first."""
-
-    name: str
-    title: str | None
-    held: list[Content]
+LOCK_TIMEOUT = 10.0  # seconds put waits for another writer's lock before giving up
 
 
 class Folder:
-    """A folder of files as one workspace, read and written in place: a Resolver, and keep."""
+    """A folder of files as one workspace, read and written in place: a Corpus, to which people add sources."""
 
     def __init__(self, root: str | os.PathLike[str], name: str | None = None):
         """The folder at root (it must exist), as the workspace called name (by default, the folder's name)."""
@@ -63,14 +57,15 @@ class Folder:
         if not self.root.is_dir():
             raise BondError(f"{self.root} is not a folder")
         self.meta = self.root / META
-        for part in ("documents", "manifests"):
+        for part in ("written", "manifests"):
             (self.meta / part).mkdir(parents=True, exist_ok=True)
         self.workspace = self._workspace(name or self.root.name)
         self._hashes: dict[Path, tuple[tuple[int, int], str]] = {}  # file -> (mtime and size, its bytes' sha256)
+        self._records: dict[str, tuple[str, Format]] = {}  # ref -> (content hash, format): manifests never change
 
     def bond(self, links: Links = ()) -> Bond:
         """The engine on this folder: it reads the folder's files and keeps its writes here."""
-        return Bond(self, self.workspace, keep=self.keep, links=links)
+        return Bond(self, self.workspace, links=links)
 
     def _workspace(self, name: str) -> Workspace:
         path = self.meta / "workspace.json"
@@ -82,133 +77,158 @@ class Folder:
         obj = json.loads(path.read_text(encoding="utf-8"))
         return Workspace(obj["id"], name, obj["created_at"])
 
-    # --- the Resolver ---
+    # --- the Corpus ---
 
-    async def names(self) -> list[str]:
-        return [d.name for d in self._documents()]
-
-    async def documents(self, names: Sequence[str]) -> Mapping[str, Document]:
-        wanted = set(names)
-        return {d.name: d for d in self._documents() if d.name in wanted}
-
-    async def contents(self, ids: Sequence[str]) -> Mapping[str, Content]:
-        wanted = set(ids)
-        found: dict[str, Content] = {}
-        for d in self._documents():
-            for c in (*(d.earlier or ()), d.head):
-                if c.id in wanted:
-                    found.setdefault(c.id, c)  # the same bytes held in two formats: the first document's
-        return found
+    async def catalog(self) -> Sequence[Document]:
+        return self._documents()
 
     def _documents(self) -> list[Document]:
-        """Every file that is a document: one Bond wrote, its head the content Bond last filed (whatever the file
-        holds now); any other, a source, its head the file's bytes now."""
-        entries = self._entries()
+        """Every file that is a document: one Bond wrote, as the version Bond wrote there (whatever the file holds
+        now); any other, a source, as its bytes now."""
+        written, names = self._written(), self._names()
         docs = []
         for path in self._files():
             name = self._name(path)
-            entry = entries.get(name)
-            last = entry.held[-1] if entry else None
-            if entry is not None and last is not None and last.version is not None:  # Bond wrote it: never a source
-                docs.append(Document(name, last, entry.title, tuple(entry.held[:-1])))
+            title = names.get(name, {}).get("title")
+            if (ref := written.get(name)) is not None:  # Bond wrote it: never a source
+                if (fmt := self._format(ref)) is not None:
+                    docs.append(Document(name, ref, fmt, title))
                 continue
-            fmt = last.format if last is not None else from_suffix(path.suffix)
-            sha = self._hash(path)
-            if fmt is None or sha is None:
-                continue
-            head = Content(sha, fmt)
-            earlier = None if entry is None else tuple(c for c in entry.held if c != head)
-            docs.append(Document(name, head, entry.title if entry else None, earlier))
+            fmt, sha = self._source_format(name, path, names), self._hash(path)
+            if fmt is not None and sha is not None:
+                docs.append(Document(name, VersionId(sha), fmt, title))
         return docs
 
-    async def read(self, sha256s: Sequence[str]) -> Mapping[str, bytes]:
-        wanted = {h for h in sha256s if _is_hash(h)}
-        found: dict[str, bytes] = {}
+    def _source_format(self, name: str, path: Path, names: dict[str, dict[str, str]]) -> Format | None:
+        """The format a source file is read in: the one it was added in, else the one its suffix says."""
+        added = names.get(name, {}).get("format")
+        return Format(added) if added is not None else from_suffix(path.suffix)
+
+    def retitle(self, name: str, title: str | None) -> None:
+        """Give the file name a title for people to read it by (None: no title). Changes no version or provenance."""
+        if title is not None and not title.strip():
+            raise ValueError("a title must be a non-empty string, or None")
+        with self._lock():
+            self._name_meta(name, "title", title)
+
+    def _names(self) -> dict[str, dict[str, str]]:
+        path = self.meta / "names.json"
+        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+    def _name_meta(self, name: str, key: str, value: str | None) -> None:
+        """Set (or with None, clear) one thing the folder notes of a path. The caller holds the lock."""
+        names = self._names()
+        entry = names.setdefault(name, {})
+        if value is None:
+            entry.pop(key, None)
+        else:
+            entry[key] = value
+        if not entry:
+            names.pop(name)
+        _write(self.meta / "names.json", json.dumps(names, sort_keys=True).encode())
+
+    async def read(self, refs: Sequence[VersionId]) -> Mapping[VersionId, Blob]:
+        listed: dict[VersionId, Format] | None = None
+        wanted: dict[str, list[tuple[VersionId, Format]]] = {}  # content hash -> the refs that name it
+        for ref in refs:
+            if (written := self._record(ref)) is not None:
+                wanted.setdefault(written[0], []).append((ref, written[1]))
+                continue
+            if listed is None:  # a source is read in the format it is listed in
+                listed = {d.ref: d.format for d in self._documents()}
+            if ref in listed:  # a source no file holds now is gone: a folder keeps no old bytes
+                wanted.setdefault(ref, []).append((ref, listed[ref]))
+        found: dict[VersionId, Blob] = {}
         for path in self._files():
-            if wanted and (sha := self._hash(path)) in wanted and (data := _read(path)) is not None \
-                    and hash_bytes(data) == sha:
-                found[sha] = data
-                wanted.discard(sha)
+            if not wanted:
+                break
+            if (sha := self._hash(path)) not in wanted or (data := _read(path)) is None or hash_bytes(data) != sha:
+                continue
+            for ref, fmt in wanted.pop(sha):
+                found[ref] = Blob(data, fmt)
         return found
 
-    async def manifests(self, versions: Sequence[VersionId]) -> Mapping[VersionId, bytes]:
-        paths = {v: self.meta / "manifests" / f"{v}.json" for v in versions if _is_hash(v)}
-        return {v: path.read_bytes() for v, path in paths.items() if path.is_file()}
+    async def records(self, refs: Sequence[VersionId]) -> Mapping[VersionId, bytes]:
+        return {v: body for v in refs if (body := self._manifest(v)) is not None}
 
-    # --- keep ---
-
-    async def keep(self, plan: WritePlan) -> bool:
-        """Keep a plan in the folder: note the sources it cites, then its manifest, then file it (its record in
-        .bond), then write its file. Raises WriteError for a name that isn't a path in the folder, or with
-        filing_problem's conflict if the document moved since the plan was made."""
-        f = plan.filing
-        path = self._path(f.document)
+    async def put(self, output: Output) -> VersionId:
+        """Keep a version in the folder: its manifest, then which file it is in, then the file. The file is
+        output.name; the folder refuses (WriteError) a name that isn't a path in it, and a write that would replace
+        a file other than the version it says it replaces (stale_base), or replace one without saying so
+        (document_exists)."""
+        if output.name is None:
+            raise WriteError([Issue(IssueCode.INVALID_NAME, "a folder keeps each document in a file: name it")])
+        name, ref = output.name, VersionId(output.digest)
+        path = self._path(name)
         with self._lock():
-            docs = {d.name: d for d in self._documents()}
-            doc = docs.get(f.document)
-            if conflict := filing_problem(doc.head.id if doc else None, f.document, f.base, f.version):
-                raise WriteError([conflict.issue()])
-            if plan.new is not None:
-                data = plan.new.data
-                self._note_cited({s.version for c in plan.new.citations for s in c.supports if isinstance(s, Ref)},
-                                 docs.values())
-                if (body := plan.new.manifest) is not None:
-                    _create(self.meta / "manifests" / f"{f.version}.json", body)
-            else:
-                found = (await self.read([f.content.sha256])).get(f.content.sha256)
-                if found is None:
-                    raise BondError(f"the folder holds no content {f.content.sha256[:12]}… to file")
-                data = found
-            advanced = doc is None or doc.head.id != f.version
-            entry = self._entries().get(f.document)
-            held = [] if doc is None else [*(doc.earlier or ()), doc.head]
-            if advanced:
-                held.append(f.content)
-            title = entry.title if entry else None
-            if f.title is not None and (advanced or f.base == f.version or title is None):
-                title = f.title  # a plan kept again doesn't undo a title given since; one made to retitle does
-            self._save(_Entry(f.document, title, held))
+            current = next((d.ref for d in self._documents() if d.name == name), None)
+            if current == ref and _read(path) == output.data:  # kept already: a retry
+                return ref
+            if current is not None and output.replaces is None:
+                raise WriteError([Issue(IssueCode.DOCUMENT_EXISTS, f"{name!r} already exists",
+                                        hint="pass the version it holds as the one this replaces, or choose a new name")])
+            if output.replaces is not None and current != output.replaces:
+                now_holds = "no longer exists" if current is None else f"holds {current[:12]}… now"
+                raise WriteError([Issue(IssueCode.STALE_BASE, f"{name!r} {now_holds}, not {output.replaces[:12]}…",
+                                        hint="read it again, reconcile your changes with it, and write again")])
+            _create(self.meta / "manifests" / f"{ref}.json", output.manifest)
+            _write(self._entry(name), json.dumps({"name": name, "ref": ref}).encode())
+            if _read(path) != output.data:
+                _write(path, output.data)
+            return ref
+
+    async def add(self, name: str, data: bytes, format: Format, *, replace: bool = False) -> VersionId:
+        """Put a file in the folder as a source, under name; raises BondError if a file has that name, unless
+        replace, and WriteError for a name that isn't a path in the folder."""
+        path = self._path(name)
+        with self._lock():
+            if path.exists() and not replace:
+                raise BondError(f"{name!r} already exists")
+            self._entry(name).unlink(missing_ok=True)  # a file a person puts there is a source, whoever wrote it
+            self._name_meta(name, "format", None if from_suffix(path.suffix) is format else format.value)
             if _read(path) != data:
                 _write(path, data)
-            return advanced
+        return VersionId(hash_bytes(data))
 
     def drift(self) -> list[str]:
         """Documents Bond wrote whose file a person changed since, by name. The version Bond wrote can't be read any
         more, so what rests on it is unverifiable until the next write to the document."""
         changed = []
-        for name, entry in self._entries().items():
-            last = entry.held[-1]
-            sha = self._hash(self._file(name))
-            if last.version is not None and sha is not None and sha != last.sha256:
+        for name, ref in self._written().items():
+            written, sha = self._record(ref), self._hash(self._file(name))
+            if written is not None and sha is not None and sha != written[0]:
                 changed.append(name)
         return sorted(changed)
 
     # --- the folder ---
 
-    def _note_cited(self, versions: set[VersionId], docs: Iterable[Document]) -> None:
-        """Note cited sources in the record of the document holding each, so an edit to it later shows the cited
-        content superseded. Content Bond wrote is in its document's record already."""
-        for doc in docs:
-            if doc.head.version is not None or doc.head.id not in versions:
-                continue
-            entry = self._entries().get(doc.name)
-            if entry is None or entry.held[-1] != doc.head:
-                self._save(_Entry(doc.name, entry.title if entry else None, [*(doc.earlier or ()), doc.head]))
-
-    def _entries(self) -> dict[str, _Entry]:
-        entries = {}
-        for path in (self.meta / "documents").glob("*.json"):
+    def _written(self) -> dict[str, VersionId]:
+        """Each file Bond wrote, by path: the ref of the version it wrote there."""
+        found = {}
+        for path in (self.meta / "written").glob("*.json"):
             obj = json.loads(path.read_text(encoding="utf-8"))
-            held = [Content(c["sha256"], Format(c["format"]), c["version"] and VersionId(c["version"]))
-                    for c in obj["held"]]
-            entries[obj["name"]] = _Entry(obj["name"], obj["title"], held)
-        return entries
+            found[obj["name"]] = VersionId(obj["ref"])
+        return found
 
-    def _save(self, entry: _Entry) -> None:
-        _write(self.meta / "documents" / f"{hash_bytes(entry.name.encode())}.json", json.dumps({
-            "name": entry.name, "title": entry.title,
-            "held": [{"sha256": c.sha256, "format": c.format.value, "version": c.version} for c in entry.held],
-        }).encode())
+    def _entry(self, name: str) -> Path:
+        return self.meta / "written" / f"{hash_bytes(name.encode())}.json"
+
+    def _manifest(self, ref: str) -> bytes | None:
+        path = self.meta / "manifests" / f"{ref}.json"
+        return path.read_bytes() if _is_hash(ref) and path.is_file() else None
+
+    def _record(self, ref: str) -> tuple[str, Format] | None:
+        """The content hash and format of a version Bond wrote here; None for any other ref."""
+        if ref not in self._records:
+            if (body := self._manifest(ref)) is None:
+                return None
+            version = from_manifest(body, VersionId(ref)).version
+            self._records[ref] = (version.content_hash, version.format)
+        return self._records[ref]
+
+    def _format(self, ref: VersionId) -> Format | None:
+        written = self._record(ref)
+        return None if written is None else written[1]
 
     def _files(self) -> list[Path]:
         """Every file in the folder outside dot-directories, whatever its suffix."""

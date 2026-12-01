@@ -23,12 +23,12 @@ from bond import (
 )
 from bond.ids import citation_id
 from case_001 import SUMMARY, build_citations, claim_locator
-from conftest import local, planned_issues
+from conftest import ingest, local, planned_issues
 
 
 async def write_summary(bond, case, content=SUMMARY, citations=None, base=None):
     citations = citations if citations is not None else await build_citations(bond, case)
-    return await bond.write_document("summary_case_001", content.encode(), citations, format=Format.MARKDOWN, base=base)
+    return await bond.write_document("summary_case_001", content.encode(), citations, format=Format.MARKDOWN, replaces=base)
 
 
 async def supported(bond, phrase, **kwargs):
@@ -72,8 +72,7 @@ async def test_identical_rewrite_returns_existing_version(bond, case):
     first = await write_summary(bond, case)
     again = await write_summary(bond, case)
     assert again.version == first.version
-    assert (first.advanced, again.advanced) == (True, False)
-    assert len(await bond.history("summary_case_001")) == 1
+    assert [d.name for d in await bond.documents()].count("summary_case_001") == 1
 
 
 # --- broken copies fail with every error at once ------------------------------
@@ -161,7 +160,7 @@ async def test_quote_is_case_sensitive_but_forgives_ocr_noise(bond, case):
             shouty.encode(),
             [await quote(bond, TextLocator(0, len(shouty)), case["fax"], shouty)],
             format=Format.MARKDOWN,
-            base=w.version,
+            replaces=w.version,
         )
     assert exc.value.codes == [E.QUOTE_MISMATCH]
 
@@ -197,7 +196,7 @@ async def test_markup_is_no_escape_from_coverage(bond, case):
         "| Decision | Reason |", "| approved | criteria met |", "[policy]: https://example.org/mp-112",
     ]
     # Syntax is not: the fence's info string, heading markers, rules and delimiter rows need no citation.
-    assert (await bond.write_document("syntax", b"---\n\n# \n\n```text\n```\n", [], format=Format.MARKDOWN)).advanced
+    assert (await bond.write_document("syntax", b"---\n\n# \n\n```text\n```\n", [], format=Format.MARKDOWN)).version
 
 
 async def test_every_word_of_a_claim_must_be_covered(bond, case):
@@ -273,7 +272,7 @@ async def test_unsourced_validator(bond, case):
         return [e.message for e in exc.value.errors]
 
     assert (await bond.write_document("u", content.encode(), [Citation(CitationKind.UNSOURCED, claim, [])],
-                               format=Format.MARKDOWN)).advanced
+                               format=Format.MARKDOWN)).version
     assert any("takes no supports" in m for m in await problems(Citation(CitationKind.UNSOURCED, claim, [support])))
     assert any("cannot be the whole version" in m for m in await problems(
         Citation(CitationKind.UNSOURCED, VersionLocator(), [])))
@@ -321,11 +320,10 @@ async def test_same_bytes_with_different_citations_is_another_version(bond, case
         return [c.kind for c in await bond.citations(v) if c.claim == citations[1].claim]
 
     assert await kinds(first.version) == [CitationKind.QUOTE] and await kinds(second.version) == [CitationKind.PARAPHRASE]
-    assert await bond.history("summary_case_001") == [first.version, second.version]
-    # Writing the first version again is a revert: the same version, with the same citations, filed as the head.
+    assert (await bond.document("summary_case_001")).ref == second.version
+    # Writing the first version again is a revert: the same version, with the same citations, back in the file.
     again = await write_summary(bond, case, base=second.version)
-    assert again.version == first.version
-    assert await bond.history("summary_case_001") == [second.version, first.version]
+    assert again.version == first.version and (await bond.document("summary_case_001")).ref == first.version
 
 
 async def test_a_versions_citations_are_a_set(bond, case):
@@ -334,23 +332,23 @@ async def test_a_versions_citations_are_a_set(bond, case):
     # Another order, supports reordered, and a citation listed twice: the same citations, so the same version.
     shuffled = [Citation(c.kind, c.claim, list(reversed(c.supports))) for c in reversed(citations)]
     again = await write_summary(bond, case, citations=shuffled + [citations[0]], base=first.version)
-    assert again.version == first.version and not again.advanced
+    assert again.version == first.version
     assert len(await bond.citations(first.version)) == len(citations)
 
 
 async def test_ids_are_reproducible_and_names_are_not_part_of_them(bond, case, tmp_path):
 
     other = local(tmp_path / "other")
-    assert (await other.ingest("renamed", await bond.blob(case["policy"]), format=Format.MARKDOWN)).version == \
+    assert (await ingest(other, "renamed", await bond.blob(case["policy"]), format=Format.MARKDOWN)).version == \
         case["policy"]
-    also = await bond.ingest("also filed", await bond.blob(case["policy"]), format=Format.MARKDOWN)
+    also = await ingest(bond, "also filed", await bond.blob(case["policy"]), format=Format.MARKDOWN)
     assert also.version == case["policy"]
-    assert [d.name for d in await details.filed_in(bond, case["policy"])] == ["also filed", "policy_ip112"]
+    assert await details.names(bond, case["policy"]) == ["also filed", "policy_ip112"]
 
 
 async def test_written_bytes_can_also_be_ingested_as_a_source(bond, case):
     result = await write_summary(bond, case)
-    ref = await bond.ingest("summary as received", SUMMARY.encode(), format=Format.MARKDOWN)
+    ref = await ingest(bond, "summary as received", SUMMARY.encode(), format=Format.MARKDOWN)
     assert ref.version != result.version and await bond.blob(ref.version) == await bond.blob(result.version)
     [source] = await bond.citations(ref.version)
     assert source.kind is CitationKind.SOURCE and isinstance(source.claim, VersionLocator)
@@ -386,7 +384,9 @@ async def test_a_document_cannot_cite_itself_by_id(bond, case):
 
 
 async def test_self_supports_are_hashed_relative_and_stored_absolute(bond, case):
-    from bond.ids import hash_bytes, version_id
+    import json
+
+    from conftest import manifest_path
 
     content, p1, p2 = _two_paragraphs()
     result = await bond.write_document(
@@ -402,7 +402,10 @@ async def test_self_supports_are_hashed_relative_and_stored_absolute(bond, case)
     assert stored[1].supports == [Ref(result.version, p1)]
     hashed = [c.as_written() for c in stored]
     assert hashed[1].supports == [SelfRef(p1)] and hashed[0].supports[0].version == case["fax"]
-    assert version_id(hash_bytes(content.encode()), Format.MARKDOWN, hashed) == result.version
+    # The manifest names the version's own spans as "self": its ref is its host's, given only once it was kept.
+    stored_supports = [s[0] for c in json.loads(manifest_path(bond, result.version).read_bytes())["citations"]
+                       for s in c["supports"]]
+    assert sorted(stored_supports) == sorted([case["fax"], "self"])
 
 
 def _units(markdown):
@@ -495,7 +498,7 @@ async def test_whoever_wrote_a_citation_isnt_part_of_it(bond, case):
     content = json.dumps({"text": "FAX COVER SHEET"})
     read = [Citation(CitationKind.TRANSCRIPTION, JsonLocator((0,)), [Ref(case["pdf"], PdfLocator(0, (0.1, 0.1, 0.4, 0.2)))])]
     written = await bond.write_document("ocr", content, read, format=Format.JSON)  # an importer of any vendor's output
-    assert written.advanced and await bond.verify(written.version) == []
+    assert await bond.verify(written.version) == []
     again = await bond.write_document("ocr-elsewhere", content, read, format=Format.JSON)
     assert again.version == written.version  # the same claims are the same version, whoever wrote them
 
@@ -554,11 +557,15 @@ async def test_source_validator(bond, case):
         return [e.message for e in exc.value.errors]
 
     assert (await bond.write_document("s", content.encode(), [Citation(CitationKind.SOURCE, claim, [])],
-                               format=Format.MARKDOWN)).advanced
+                               format=Format.MARKDOWN)).version
     assert any("takes no supports" in m for m in await problems(Citation(CitationKind.SOURCE, claim, [support])))
-    # A whole-version source is exactly what ingest writes.
+    # A whole-version source written through Bond declares what a source a host has is: Bond's record of it is the same,
+    # though the two are different versions (one Bond wrote, with a manifest; one its host had).
     whole = await bond.write_document("n", b"A note.", [Citation(CitationKind.SOURCE, VersionLocator(), [])], format=Format.MARKDOWN)
-    assert (await bond.ingest("n", b"A note.")).version == whole.version
+    added = await ingest(bond, "m", b"A note.")
+    assert added.version != whole.version
+    assert [(c.kind, c.claim) for c in await bond.citations(added.version)] == [
+        (c.kind, c.claim) for c in await bond.citations(whole.version)]
 
 
 async def test_a_source_can_cite_the_parts_it_got_from_elsewhere(bond, case):
@@ -591,23 +598,24 @@ async def test_a_checked_write_stores_nothing(bond, case):
     assert await planned_issues(bond, "summary_case_001", SUMMARY, citations) == []  # nothing would stop it
     assert await bond.documents() == [d for d in await bond.documents() if d.name != "summary_case_001"]
     assert await details.versions(bond) == before
-    assert (await write_summary(bond, case, citations=citations)).advanced
+    assert (await write_summary(bond, case, citations=citations)).version
 
 
-async def test_a_checked_write_reports_filing_problems_too(bond, case):
+async def test_a_checked_write_knows_nothing_of_names_and_the_folder_refuses_on_put(bond, case):
     first = await write_summary(bond, case)
     edited = SUMMARY.replace("No significant damage to other rooms.", "No damage to other rooms.")
-    codes = [i.code for i in await planned_issues(bond, "summary_case_001", edited, [])]  # no base, but the document exists
-    assert E.DOCUMENT_EXISTS in codes and E.UNCOVERED_CLAIM in codes
+    # Bond's checks are of the content: the name is taken, but only the host's put says so.
+    assert [i.code for i in await planned_issues(bond, "summary_case_001", edited, [])] == [E.UNCOVERED_CLAIM] * len(
+        await planned_issues(bond, "summary_case_001", edited, []))
     note = await bond.write_document("note", "A note.", [Citation(CitationKind.SOURCE, VersionLocator(), [])])
     newer = await bond.write_document("note", "A newer note.", [Citation(CitationKind.SOURCE, VersionLocator(), [])],
-                                base=note.version)
-    # A base the document has moved past.
-    [stale] = await planned_issues(bond, "note", "Another.", [Citation(CitationKind.SOURCE, VersionLocator(), [])],
-                               base=note.version)
-    assert stale.code is E.STALE_BASE
-    assert (await bond.document("note")).head == newer.version
-    assert (await bond.document("summary_case_001")).head == first.version
+                                      replaces=note.version)
+    with pytest.raises(WriteError) as exc:  # a base the file has moved past
+        await bond.write_document("note", "Another.", [Citation(CitationKind.SOURCE, VersionLocator(), [])],
+                                  replaces=note.version)
+    assert exc.value.codes == [E.STALE_BASE]
+    assert (await bond.document("note")).ref == newer.version
+    assert (await bond.document("summary_case_001")).ref == first.version
 
 
 async def test_the_format_is_sniffed_and_text_may_be_a_str(bond, case):
@@ -618,16 +626,3 @@ async def test_the_format_is_sniffed_and_text_may_be_a_str(bond, case):
     assert (await details.version(bond, js.version)).format is Format.JSON
     # A str is stored as its UTF-8 bytes: the same version as the bytes.
     assert (await bond.write_document("md2", b"Plain text, not JSON.", source)).version == md.version
-
-
-async def test_a_write_can_title_its_document(bond, case):
-    source = [Citation(CitationKind.SOURCE, VersionLocator(), [])]
-    written = await bond.write_document("note", "A note.", source, title="A note for people")
-    assert (await bond.document("note")).title == "A note for people"
-    # Without a title, the next write leaves it as it is; a title is a label, so ids don't change.
-    again = await bond.write_document("note", "A note, revised.", source, base=written.version)
-    assert (await bond.document("note")).title == "A note for people"
-    assert again.version == (await bond.write_document("other", "A note, revised.", source)).version
-    with pytest.raises(WriteError) as exc:
-        await bond.write_document("note", "A note, revised.", source, base=again.version, title="  ")
-    assert exc.value.codes == [E.INVALID_NAME] and (await bond.document("note")).title == "A note for people"

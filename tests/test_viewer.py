@@ -15,6 +15,7 @@ from bond import (
 )
 from bond.http import viewer
 from case_001 import SUMMARY, build_citations, claim_locator
+from conftest import ingest
 
 
 @pytest.fixture
@@ -127,24 +128,20 @@ async def test_graph_counts_a_citation_once_per_cited_version(bond, case):
     assert edges[(v, case["fax"])]["count"] == 1 and edges[(v, case["policy"])]["count"] == 1
 
 
-async def test_summaries_follow_the_home_documents_history(versioned):
-    bond = versioned
-    v1 = (await bond.ingest("note", b"One.")).version
-    v2 = (await bond.ingest("note", b"Two.", base=v1)).version
-    assert (await bond.ingest("note", b"One.", base=v2)).version == v1  # a revert: the same bytes are the same version
-    await bond.ingest("elsewhere", b"Two.")  # the same version, filed in a second document
+async def test_a_summary_names_where_its_version_is_listed(bond):
+    v = (await ingest(bond, "note", b"Two.")).version
+    await ingest(bond, "elsewhere", b"Two.")  # the same version, under a second name
     s = viewer.Summaries(bond)
-    one, two = await s.summary(await details.version(bond, v1)), await s.summary(await details.version(bond, v2))
-    # Each version counts once, at its latest entry: after the revert, v1 is last and latest.
-    assert (one["version_index"], one["version_count"], one["latest"]) == (2, 2, True)
-    assert (two["version_index"], two["latest"]) == (1, False)
-    assert (two["name"], two["documents"]) == ("note", ["note", "elsewhere"])
-    assert [x["version"] for x in await s.siblings(v1)] == [v2, v1]
+    summary = await s.summary(await details.version(bond, v))
+    assert (summary["name"], summary["documents"]) == ("elsewhere", ["elsewhere", "note"])
+    # Bond keeps no filing, so a version is the only one of its home.
+    assert (summary["version_index"], summary["version_count"], summary["latest"]) == (1, 1, True)
+    assert [x["version"] for x in await s.siblings(v)] == [v]
 
 
 async def test_a_hub_doesnt_fill_a_neighborhood_with_its_other_citers(bond):
     text = "Six weeks of written notice."
-    policy = (await bond.ingest("policy", text.encode(), format=Format.MARKDOWN)).version
+    policy = (await ingest(bond, "policy", text.encode(), format=Format.MARKDOWN)).version
     summaries = []
     for i in range(40):
         content = f"{text} Case {i}."

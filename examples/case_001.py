@@ -38,6 +38,7 @@ from bond.folder import Folder
 from bond.importers.reducto import import_reducto
 from bond.locators import CsvLocator, Span
 from bond.models import Support, Trace
+from bond.sources import add
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 
@@ -60,14 +61,13 @@ TITLES = {
 
 
 async def retitle(bond: Bond) -> None:
-    """Give every document in the workspace that has a title in TITLES that title.
-
-    A write can title the document it writes (title=); these were written by helpers and importers that
-    don't take one, so they are titled afterwards, through Bond's filing.
-    """
+    """Give every document in the workspace's folder that has a title in TITLES that title: titles are the host's,
+    so the folder keeps them."""
+    folder = bond.corpus
+    assert isinstance(folder, Folder)
     for doc in await bond.documents():
         if doc.name in TITLES:
-            await bond.retitle(doc.name, TITLES[doc.name])
+            folder.retitle(doc.name, TITLES[doc.name])
 
 
 # --- citations, as the examples write them ----------------------------------------------
@@ -261,17 +261,17 @@ async def summary_citations(bond: Bond, docs: Mapping[str, VersionId], expenses:
 
 
 async def ingest(bond: Bond) -> dict[str, VersionId]:
-    """Ingest case 001's sources and import the fax's OCR output. Returns document -> version."""
-    pdf = (FIXTURES / "fax_case_001.pdf").read_bytes()
+    """Add case 001's sources and import the fax's OCR output. Returns document -> version."""
+    pdf = await add(bond, "fax_case_001", FIXTURES / "fax_case_001.pdf", format=Format.PDF)
     ocr = (FIXTURES / "fax_case_001.reducto.json").read_bytes()
-    imported = await import_reducto(bond, pdf, ocr, "fax_case_001")
-    policy = await bond.ingest("policy_ip112", FIXTURES / "policy_ip112.md")
-    return {"pdf": imported.pdf.version, "fax": imported.parse.version, "policy": policy.version}
+    fax = await import_reducto(bond, pdf, ocr, "fax_case_001.reducto")
+    policy = await add(bond, "policy_ip112", FIXTURES / "policy_ip112.md")
+    return {"pdf": pdf, "fax": fax.version, "policy": policy}
 
 
 async def ingest_expenses(bond: Bond) -> VersionId:
-    """Ingest the client's expense log, a CSV named by its suffix."""
-    return (await bond.ingest("expenses_case_001", FIXTURES / "expenses_case_001.csv")).version
+    """Add the client's expense log, a CSV named by its suffix."""
+    return await add(bond, "expenses_case_001", FIXTURES / "expenses_case_001.csv")
 
 
 def claim_locator(content: str, phrase: str) -> TextLocator:
@@ -319,7 +319,7 @@ def leaves(trace: Trace) -> list[Ref]:
 async def print_trace(bond: Bond, trace: Trace, node: Ref | None = None, indent: int = 0) -> None:
     node = node or trace.root
     pad = "  " * indent
-    name = (await details.filed_in(bond, node.version))[0].name
+    name = (await details.names(bond, node.version) or [node.version[:12]])[0]
     loc = node.locator
     if isinstance(loc, PdfLocator):
         where = f"page {loc.page + 1}, bbox {[round(v, 3) for v in loc.bbox]}"

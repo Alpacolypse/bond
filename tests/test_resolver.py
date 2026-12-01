@@ -1,5 +1,5 @@
-"""The resolver: batched point lookups, awaited. Bond reads what an operation needs, in one batch per kind of lookup
-(and per level of a support walk), and lists the workspace only to list, search or look across it."""
+"""The corpus: batched point lookups, awaited. Bond reads what an operation needs, in one batch per kind of lookup
+(and per level of a support walk), and reads the catalog only to list, search or look across the workspace."""
 
 from __future__ import annotations
 
@@ -9,13 +9,14 @@ from collections.abc import Mapping, Sequence
 
 from bond import Bond, Citation, CitationKind, Format, Ref, TextLocator, VersionLocator
 from bond.authoring import Tools, Written
-from bond.host import Document
-from bond.models import Content, VersionId
-from conftest import Versioned
+from bond.host import Blob
+from bond.manifest import Output
+from bond.models import Document, VersionId
+from conftest import Log, ingest
 
 
-class Counting(Versioned):
-    """A host that counts each lookup Bond makes of it, and how many ids each asked for."""
+class Counting(Log):
+    """A host that counts each lookup Bond makes of it, and how many refs each asked for."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -26,29 +27,25 @@ class Counting(Versioned):
         self.calls[method] += 1
         self.asked[method] += n
 
-    async def names(self) -> list[str]:
-        self._count("names")
-        return await super().names()
+    async def catalog(self) -> Sequence[Document]:
+        self._count("catalog")
+        return await super().catalog()
 
-    async def documents(self, names: Sequence[str]) -> Mapping[str, Document]:
-        self._count("documents", len(names))
-        return await super().documents(names)
+    async def read(self, refs: Sequence[VersionId]) -> Mapping[VersionId, Blob]:
+        self._count("read", len(refs))
+        return await super().read(refs)
 
-    async def contents(self, ids: Sequence[str]) -> Mapping[str, Content]:
-        self._count("contents", len(ids))
-        return await super().contents(ids)
+    async def records(self, refs: Sequence[VersionId]) -> Mapping[VersionId, bytes]:
+        self._count("records", len(refs))
+        return await super().records(refs)
 
-    async def read(self, sha256s: Sequence[str]) -> Mapping[str, bytes]:
-        self._count("read", len(sha256s))
-        return await super().read(sha256s)
-
-    async def manifests(self, versions: Sequence[VersionId]) -> Mapping[VersionId, bytes]:
-        self._count("manifests", len(versions))
-        return await super().manifests(versions)
+    async def put(self, output: Output) -> VersionId:
+        self._count("put")
+        return await super().put(output)
 
 
 async def sources(bond: Bond, n: int) -> list[VersionId]:
-    return [(await bond.ingest(f"source {i}", f"Fact number {i}.\n".encode(), format=Format.MARKDOWN)).version
+    return [(await ingest(bond, f"source {i}", f"Fact number {i}.\n".encode(), format=Format.MARKDOWN)).version
             for i in range(n)]
 
 
@@ -70,11 +67,9 @@ async def test_a_write_reads_what_it_cites_in_one_batch():
     host.calls.clear()
     host.asked.clear()
     await bond.write_document("note", text, citations, format=Format.MARKDOWN)
-    assert host.calls["manifests"] <= 2 and host.calls["contents"] <= 2 and host.calls["read"] == 1, host.calls
+    assert host.calls["records"] == 1 and host.calls["read"] == 1 and host.calls["put"] == 1, host.calls
     assert host.asked["read"] == 20  # the twenty sources' bytes, together, and no others
-    # Which documents hold a cited version (to warn if it was superseded) is the one question that lists them: by
-    # name, never by their bytes.
-    assert host.calls["names"] <= 1
+    assert host.calls["catalog"] == 0  # a write never lists the workspace: Bond files nothing
 
 
 async def test_a_support_walk_reads_one_batch_per_level():
@@ -87,28 +82,28 @@ async def test_a_support_walk_reads_one_batch_per_level():
     host.calls.clear()
     report = await bond.check_support(Ref(level[0], VersionLocator()))
     assert report.status.value == "supported", report
-    assert host.calls["names"] == 0
+    assert host.calls["catalog"] == 0
     assert host.calls["read"] <= 5, host.calls  # one per level, not one per version
 
 
-async def test_reading_one_document_asks_for_it_by_name():
+async def test_finding_a_document_reads_the_catalog_once_and_no_bytes():
     host = Counting()
     bond = host.bond()
-    await sources(bond, 5)
+    cited = await sources(bond, 5)
     host.calls.clear()
-    assert (await bond.document("source 3")).head is not None
-    assert host.calls == Counter({"documents": 1})
+    assert (await bond.document(cited[3][-12:])).ref == cited[3]
+    assert host.calls == Counter({"catalog": 1})
 
 
 async def test_concurrent_operations_each_read_in_their_own_view():
-    host = Versioned()
-    await sources(host.bond(), 3)
+    host = Log()
+    cited = await sources(host.bond(), 3)
     bond = host.bond()
     hits = await bond.search("Fact number 2")
-    assert [h.documents for h in hits] == [["source 2"]]
+    assert [h.documents for h in hits] == [[cited[2][-12:]]]
     tools = Tools(bond)
     [hit] = await tools.search("Fact number 1")
     out = await tools.write("note", f'<bond:cite kind="quote" from="{hit.handle}">Fact number 1</bond:cite>')
     assert isinstance(out, Written), out
-    one, two = await asyncio.gather(bond.document("note"), bond.search("Fact number 0"))
-    assert one and one.head and [h.documents for h in two] == [["source 0"]]
+    one, two = await asyncio.gather(bond.documents(), bond.search("Fact number 0"))
+    assert len(one) == 4 and [h.documents for h in two] == [[cited[0][-12:]]]

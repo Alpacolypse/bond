@@ -221,33 +221,30 @@ async def test_confidence_traces_through_the_transcribed_text_to_the_page(bond, 
 async def test_ocr_output_is_stored_byte_for_byte(bond, case):
     assert await bond.text(Ref(case["fax"], VersionLocator())) == (FIXTURES / "fax_case_001.reducto.json").read_text(encoding="utf-8")
     # Re-importing is idempotent.
-    pdf = (FIXTURES / "fax_case_001.pdf").read_bytes()
-    again = await import_reducto(bond, pdf, (FIXTURES / "fax_case_001.reducto.json").read_bytes(), "fax_case_001")
-    assert again.parse.version == case["fax"]
+    again = await import_reducto(bond, case["pdf"], (FIXTURES / "fax_case_001.reducto.json").read_bytes(),
+                                 "fax_case_001.reducto")
+    assert again.version == case["fax"]
 
 
-async def test_reimporting_new_ocr_output_advances_it_and_keeps_the_old_one(versioned):
-    bond, case = versioned, await ingest(versioned)
+async def test_reimporting_new_ocr_output_on_a_log_keeps_the_old_one(log):
+    bond, case = log, await ingest(log)
     ocr = json.loads((FIXTURES / "fax_case_001.reducto.json").read_text(encoding="utf-8"))
     ocr["job_id"] = "synthetic-0002"
-    pdf = (FIXTURES / "fax_case_001.pdf").read_bytes()
-    other = await import_reducto(bond, pdf, json.dumps(ocr, indent=2, ensure_ascii=False).encode(), "fax_case_001")
-    assert other.pdf.version == case["pdf"] and not other.pdf.advanced
-    assert other.parse.version != case["fax"] and other.parse.advanced
-    assert await bond.history("fax_case_001.reducto") == [case["fax"], other.parse.version]
-    # Search reads current versions; the old OCR output is still there, searchable within it, and traceable.
-    assert len(await supported(bond, "Active drip")) == 1
+    other = await import_reducto(bond, case["pdf"], json.dumps(ocr, indent=2, ensure_ascii=False).encode(),
+                                 "fax_case_001.reducto")
+    assert other.version != case["fax"]
+    # A host with no filing lists both: each is its own version, and both are searched and traceable.
+    assert len(await supported(bond, "Active drip")) == 2
     assert len(await supported(bond, "Active drip", within=Ref(case["fax"], VersionLocator()))) == 1
-    assert isinstance((await bond.citations(other.parse.version))[0].claim, JsonLocator)
+    assert isinstance((await bond.citations(other.version))[0].claim, JsonLocator)
 
 
 async def test_transcriptions_of_one_pdf_under_different_names_coexist(bond, case):
     ocr = json.loads((FIXTURES / "fax_case_001.reducto.json").read_text(encoding="utf-8"))
     ocr["job_id"] = "synthetic-0002"
-    pdf = (FIXTURES / "fax_case_001.pdf").read_bytes()
-    second = await import_reducto(bond, pdf, json.dumps(ocr, indent=2, ensure_ascii=False).encode(), "fax_case_001_rerun")
-    assert second.pdf.version == case["pdf"]  # one PDF version, filed under both names
-    assert [d.name for d in await details.filed_in(bond, case["pdf"])] == ["fax_case_001", "fax_case_001_rerun"]
+    await import_reducto(bond, case["pdf"], json.dumps(ocr, indent=2, ensure_ascii=False).encode(),
+                         "fax_case_001_rerun.reducto")
+    assert len(await bond.transcriptions_of(case["pdf"])) == 2  # found by what they cite, never by name
     assert len(await supported(bond, "Active drip")) == 2
 
 

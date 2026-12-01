@@ -63,16 +63,14 @@ searched or cited until a transcription of it exists; reading one names its tran
 naming that span, the handle of the passage it sits in, and support: "supported" when everything in it rests, \
 hop by hop, on declared sources; otherwise partially_supported, unsupported, unknown (missing dependencies or \
 budget) or not_applicable (nothing that needs support). Prefer supported evidence. To cite part of a passage, \
-search(workspace, phrase, within=<passage handle>). Copy handles from search results; never make one up. \
-A span whose document has moved on to a newer version names it in "newer"; search that for the same text and \
-cite it instead, unless the older version is what you mean.
+search(workspace, phrase, within=<passage handle>). Copy handles from search results; never make one up.
    trace(workspace, handle) gives the same support status with the reasons it falls short, and what the span \
 rests on, hop by hop, down to its sources, each with its own handle. Neither evaluates whether a claim is true.
 3. write(workspace, document, draft) creates a document. To change one, read(workspace, document, \
 citations=true) gives it with its citations written in as tags, and its base; then edit(workspace, document, \
 edits, base) changes that text, or write(workspace, document, draft, base) replaces it. Each successful write \
-returns the next base, and the support status of what you wrote, with warnings for anything it cites that has a \
-newer version. If someone else changed the document since your base, read it again with citations=true.
+returns the next base, and the support status of what you wrote. If someone else changed the document since your \
+base, read it again with citations=true.
 
 Markdown drafts cite with inline tags around the text they cover:
   <bond:cite kind="quote" from="HANDLE">text exactly as the handle's span has it</bond:cite>
@@ -179,7 +177,7 @@ def create_server(
         found = await bond.find(document)
         if found is None:
             raise authoring.ToolError(f"there's no document named {document!r} in {workspace!r}")
-        return Shown(document, (await bond.check_support(Ref(found.head, VersionLocator()), limit=SUPPORT_LIMIT)).status)
+        return Shown(document, (await bond.check_support(Ref(found.ref, VersionLocator()), limit=SUPPORT_LIMIT)).status)
 
     viewed = [t for t in authoring_ if t.name in VIEWED] + [ServedTool(reported(show), "show", READING), *tools]
     apps, guard = attach_view(view, viewed, served=served, extend=extend)

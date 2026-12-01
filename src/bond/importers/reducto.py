@@ -1,7 +1,7 @@
 """Reducto's parse of a PDF, cited as its transcription (bond.importers).
 
 Bond doesn't call Reducto: whoever runs it (a deployment, an ingestion pipeline) records its parse with
-bond.write_document(name, parse, citations(parse, pdf), format=Format.JSON, base=...), or import_reducto(...)
+bond.write_document(name, parse, citations(parse, pdf), format=Format.JSON), or import_reducto(...)
 for a PDF not added yet. The
 parse is stored unchanged and cited without converting any vendor value:
 
@@ -23,7 +23,6 @@ Reducto bboxes are normalized 0-1 with a top-left origin, and pages are
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 
 from ..api import Bond
 from ..jsonvalue import JsonValue
@@ -35,12 +34,6 @@ from . import OutputError
 NAME = "reducto"  # import_reducto writes a parse as "<document>.reducto"
 
 Path = tuple[int, ...]  # a value's position in the parse, as its JsonLocator holds it
-
-
-@dataclass(frozen=True)
-class ImportResult:
-    pdf: WriteResult
-    parse: WriteResult
 
 
 def citations(parse: bytes, pdf: VersionId) -> list[Citation]:
@@ -55,27 +48,16 @@ def citations(parse: bytes, pdf: VersionId) -> list[Citation]:
         raise OutputError(str(e)) from None
 
 
-async def import_reducto(bond: Bond, pdf: bytes, parse: bytes, name: str) -> ImportResult:
-    """Ingest a PDF into document `name` and write its Reducto parse as `name.reducto`.
+async def import_reducto(bond: Bond, pdf: VersionId, parse: bytes, name: str) -> WriteResult:
+    """Write the Reducto parse of the PDF at version pdf (a source the host has) as `name`.
 
-    Each block's fields are cited to the page. `parse` is the vendor's JSON output, written byte-for-byte.
-    Importing again writes the next version of either document whose content changed. Raises OutputError if parse
-    isn't a Reducto parse, before anything is written.
+    Each block's fields are cited to the page. `parse` is the vendor's JSON output, written byte-for-byte. Importing
+    again replaces what is listed under name, if anything is. Raises OutputError if parse isn't a Reducto parse,
+    before anything is written.
     """
-    cited_before = JsonDoc.from_bytes(parse)
-    if isinstance(cited_before, Malformed):
-        raise OutputError(f"not a Reducto parse: {cited_before.reason}")
-    pdf_result = await bond.ingest(name, pdf, format=Format.PDF, base=await _head(bond, name))
-    parse_name = f"{name}.{NAME}"
-    parse_result = await bond.write_document(parse_name, parse, citations(parse, pdf_result.version), format=Format.JSON,
-                                       base=await _head(bond, parse_name))
-    return ImportResult(pdf_result, parse_result)
-
-
-async def _head(bond: Bond, name: str) -> VersionId | None:
-    """The head of the document with this name, or None if there is none yet."""
-    doc = await bond.find(name)
-    return None if doc is None else doc.head
+    existing = await bond.find(name)  # the importer is the only writer of its parses
+    return await bond.write_document(name, parse, citations(parse, pdf), format=Format.JSON,
+                                     replaces=None if existing is None else existing.ref)
 
 
 def parse_citations(parsed: JsonDoc, pdf: VersionId) -> list[Citation]:

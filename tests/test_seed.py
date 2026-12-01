@@ -27,14 +27,14 @@ def seeded(root):
 
 async def case_data(seeded, case="001"):
     bond = seeded[f"case-{case}"]
-    docs = {"policy_112": (await seeded["policies"].document("policy_ip112")).head}
+    docs = {"policy_112": (await seeded["policies"].document("policy_ip112")).ref}
     for doc in await bond.documents():
         if doc.name.endswith(".reducto"):
-            docs[f"fax_{case}"] = doc.head
+            docs[f"fax_{case}"] = doc.ref
         elif doc.name == f"fax_case_{case}":
-            docs[f"pdf_{case}"] = doc.head
+            docs[f"pdf_{case}"] = doc.ref
         elif "_case_" in doc.name:
-            docs[doc.name.replace("_case_", "_")] = doc.head
+            docs[doc.name.replace("_case_", "_")] = doc.ref
     return bond, docs
 
 
@@ -45,9 +45,8 @@ async def test_store_shape(seeded, case, count):
     assert len(versions) == count
     kinds = Counter([c.kind for version in versions for c in await bond.citations(version.id)])
     assert set(kinds) == set(CitationKind) - {CitationKind.DESCRIPTION}  # the demo's faxes have no figures
-    # One version per document, and one document per version, for a legible demo.
-    assert all([len(await bond.history(d.name)) == 1 for d in await bond.documents()])
-    assert all([len(await details.filed_in(bond, version.id)) == 1 for version in versions])
+    # One document per version, for a legible demo.
+    assert all([len(await details.names(bond, version.id)) == 1 for version in versions])
 
 
 async def gaps(bond, version):
@@ -81,7 +80,7 @@ async def test_the_reconsideration_traces_through_the_review_to_the_page(seeded)
     bond, docs = await case_data(seeded, "003")
     [hit] = await bond.search("is worsening", within=Ref(docs["reconsideration_003"], VersionLocator()))
     pages = [n for n in (await bond.trace(hit.ref)).nodes if isinstance(n.locator, PdfLocator)]
-    assert pages and {d.name for p in pages for d in await details.filed_in(bond, p.version)} == {"fax_case_003"}
+    assert pages and {n for p in pages for n in await details.names(bond, p.version)} == {"fax_case_003"}
 
 
 @pytest.mark.parametrize("case", ["001", "003"])
@@ -155,9 +154,9 @@ async def test_clients_are_isolated_and_only_the_policy_is_shared(seeded, root):
     assert await b.search("Samuel Okafor") and not await b.search("Jordan Avery")
     assert [Home(root).links(c) for c in ("case-001", "case-003")] == [["policies"], ["policies"]]
     assert not {v.id for v in await details.versions(a)} & {v.id for v in await details.versions(b)}  # nothing copied
-    policy = (await policies.document("policy_ip112")).head
+    policy = (await policies.document("policy_ip112")).ref
     assert len(await policies.documents()) == 1
     for bond in (a, b):
         assert await bond.find("policy_ip112") is None and await details.owner(bond, policy) is policies
-        assert any([policy in {s.version for c in await bond.citations(d.head) for s in c.supports} for d in await bond.documents()])
-        assert all([not await bond.verify(doc.head, policy=ALLOW_GAPS) for doc in await bond.documents()])
+        assert any([policy in {s.version for c in await bond.citations(d.ref) for s in c.supports} for d in await bond.documents()])
+        assert all([not await bond.verify(doc.ref, policy=ALLOW_GAPS) for doc in await bond.documents()])

@@ -23,7 +23,7 @@ from bond.authoring import ToolError, Tools
 from bond.authoring.handles import BadHandle, format_handle, parse_handle
 from bond.formats import sniff
 from bond.locators import CsvLocator, LocatorError, contains, locator_from_dict, overlaps
-from conftest import refused, written
+from conftest import ingest, refused, written
 
 FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "expenses_case_001.csv"
 NOTE = 'Leak traced to the unit above; "no response" from landlord'
@@ -31,7 +31,7 @@ NOTE = 'Leak traced to the unit above; "no response" from landlord'
 
 @pytest.fixture
 async def claims(bond: Bond):
-    return (await bond.ingest("expenses_case_001", FIXTURE)).version
+    return (await ingest(bond, "expenses_case_001", FIXTURE)).version
 
 
 def cell(row: int, column: int, start: int | None = None, end: int | None = None) -> CsvLocator:
@@ -77,13 +77,13 @@ async def test_a_locator_must_fit_the_table(bond, claims, locator, problem):
 
 async def test_malformed_csv_is_refused(bond):
     with pytest.raises(WriteError, match="invalid CSV"):
-        await bond.ingest("broken", b'a,"b\n', format=Format.CSV)
+        await ingest(bond, "broken", b'a,"b\n', format=Format.CSV)
     with pytest.raises(WriteError, match="not valid UTF-8"):
-        await bond.ingest("latin", "café,1\n".encode("cp1252"), format=Format.CSV)
+        await ingest(bond, "latin", "café,1\n".encode("cp1252"), format=Format.CSV)
 
 
 async def test_tsv_is_tab_separated(bond):
-    v = (await bond.ingest("codes", b"code\tdescription\nR300\tCeiling repair, bathroom\n", format=Format.TSV)).version
+    v = (await ingest(bond, "codes", b"code\tdescription\nR300\tCeiling repair, bathroom\n", format=Format.TSV)).version
     assert await bond.text(Ref(v, cell(1, 1))) == "Ceiling repair, bathroom"
 
 
@@ -139,7 +139,7 @@ async def test_a_summary_quotes_a_cell_and_paraphrases_a_row_and_a_column(bond, 
              f'<bond:cite kind="paraphrase" from="{p}:r4">is pending review</bond:cite>.\n\n'
              f'<bond:cite kind="paraphrase" from="{p}:c8">Four expenses were logged.</bond:cite>\n')
     written(await tools.write("summary", draft))
-    trace = await bond.trace(Ref((await bond.document("summary")).head, VersionLocator()))
+    trace = await bond.trace(Ref((await bond.document("summary")).ref, VersionLocator()))
     reached = {(n.version, n.locator) for n in trace.nodes}
     assert (claims, cell(2, 9)) in reached and (claims, CsvLocator(row=3)) in reached
     assert (claims, CsvLocator(column=7)) in reached

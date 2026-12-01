@@ -13,7 +13,7 @@ from conftest import json_doc, local, refused, written
 
 async def head(bond: Bond, document: str) -> VersionId:
     """The version a document now points at: what the last write of it stored."""
-    return (await bond.document(document)).head
+    return (await bond.document(document)).ref
 
 
 async def content(bond: Bond, version: VersionId) -> str:
@@ -150,8 +150,8 @@ async def test_an_agent_writes_a_cited_json_document(bond, case):
     assert weeks.supports == [await details.locate_pointer(bond, version, "/complaint", (0, len(FIRST)))]
     # Read back, the draft writes the same version.
     reading = await tools.read("intake", citations=True)
-    again = written(await tools.write("intake", reading.text, reading.base))
-    assert (await head(bond, "intake"), again.advanced) == (version, False)
+    written(await tools.write("intake", reading.text, reading.base))
+    assert await head(bond, "intake") == version
 
 
 async def test_an_uncited_value_is_named_by_its_path(bond, case):
@@ -190,9 +190,9 @@ async def test_a_json_document_laid_out_otherwise_is_reformatted_by_its_first_wr
     first = (await bond.write_document("compact", b'{"a":"x","b":[1,2]}', citations, format=Format.JSON)).version
     tools = Tools(bond)
     reading = await tools.read("compact", citations=True)
-    out = written(await tools.write("compact", reading.text, reading.base))
+    written(await tools.write("compact", reading.text, reading.base))
     version = await head(bond, "compact")
-    assert out.advanced and version != first
+    assert version != first
     assert await content(bond, version) == canonical({"a": "x", "b": [1, 2]})
     assert [c.id for c in await bond.citations(version)] == [c.id for c in await bond.citations(first)]
 
@@ -206,9 +206,10 @@ async def test_every_seeded_json_document_round_trips(tmp_path, case_id):
     bond = local(tmp_path / "store")
     await seed.seed(bond, case_id)
     tools = Tools(bond, ALLOW_GAPS)  # the round trip is under test, not the agent policy
-    documents = [d for d in await bond.documents() if (await details.version(bond, d.head)).format is Format.JSON]
+    documents = [d for d in await bond.documents() if (await details.version(bond, d.ref)).format is Format.JSON
+                and await bond.corpus.records([d.ref])]  # what Bond wrote: a source is its host's, not Bond's
     assert len(documents) >= 1
     for doc in documents:
         reading = await tools.read(doc.name, citations=True)
-        out = written(await tools.write(doc.name, reading.text, reading.base))
-        assert (await head(bond, doc.name), out.advanced) == (doc.head, False), doc.name
+        written(await tools.write(doc.name, reading.text, reading.base))
+        assert await head(bond, doc.name) == doc.ref, doc.name

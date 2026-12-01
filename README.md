@@ -50,11 +50,12 @@ import asyncio
 
 from bond import Citation, CitationKind, Ref, TextLocator, VersionLocator
 from bond.folder import Folder
+from bond.sources import add
 
 
 async def main() -> None:                                    # Bond is async: a script enters a loop once
     bond = Folder("./cases/case-001").bond()                 # a folder of files, as a workspace
-    await bond.ingest("policy.md", "fixtures/policy_ip112.md")  # a source, filed as "policy.md"
+    await add(bond, "policy.md", "fixtures/policy_ip112.md")  # a source, put in the folder as "policy.md"
     [hit] = await bond.search("at least 6 weeks of written notice")
 
     note = "Policy requires at least 6 weeks of written notice."
@@ -87,14 +88,14 @@ Bond checks structure, not meaning. It validates that every reference points at 
 | `quote` | The text matches its support under Bond's normalization. The support may itself be unsourced. |
 | `paraphrase` | The writer declares that the cited material supports the claim. Semantic support is not evaluated. |
 | `STRICT` (default policy) | Every required word has a declaration, including explicit `unsourced` ones. |
-| `verify(version)` | Recomputes ids and re-runs the write checks down the chain, and reports missing dependencies explicitly. |
+| `verify(version)` | Recomputes hashes and pins and re-runs the write checks down the chain, and reports missing dependencies explicitly. |
 
 [tests/test_provenance.py](tests/test_provenance.py) exercises these boundaries, including structurally valid contradictory paraphrases and entirely unsourced drafts.
 
 ## Concepts
 
-- **Version**: one exact file plus its citations, immutable and named by a hash of both. The only thing a citation can point at.
-- **Document**: a host's name, like a file path, for a version (its head), with the versions it held before if the host keeps them. Documents are filing, never provenance.
+- **Version**: one exact file plus its citations, immutable, named by the ref its host keeps it under. The only thing a citation can point at.
+- **Document**: a name the host lists a version under, like a file path. What a name holds is the host's: Bond keeps no filing.
 - **Citation**: this span of a version rests on these spans of other versions, in this way (`quote`, `paraphrase`, `transcription`, …); or it declares a `source`; or it declares itself `unsourced`.
 - **Locator**: the address of a span in its version's format: a character range, a JSON value, a table cell, or a region of a PDF page.
 - **Workspace**: a world of documents, such as one case. Writes cite what is in it, or in the workspaces it links to (a shared policy library, say), where they are.
@@ -109,7 +110,7 @@ Bond is a **core**, two **APIs** over it, and **deployments** that decide where 
 - **`bond.mcp`** is the API for agents: authoring tools over MCP, plus an in-chat view of the document. **`bond.http`** is the read-only JSON API behind the viewer.
 - **`bond.local`** is one deployment: one person's computer, with workspaces in a Bond home and the person granting access. Another deployment implements the `Workspaces` protocol over its own stores and access control and leaves `bond.local` out.
 
-Bond isn't the system of record. A **host** keeps the documents and decides who may read them, and gives Bond a resolver (three lookups: a workspace's documents, bytes by their sha256, and manifests) and `keep` (where accepted writes go). Sources need nothing from Bond: they are known by the sha256 of their bytes. For what Bond writes, the host keeps the bytes and a small [manifest](docs/hosts.md#the-manifest) beside them, from which anyone can recompute every id. `bond.folder` is the host Bond ships: a plain folder of files, with Bond's manifests beside them in `.bond/`.
+Bond isn't the system of record. A **host** keeps the versions and decides who may read them, and gives Bond a **corpus**: its catalog (what may be listed and searched), bytes by ref, the manifests of what Bond wrote, and `put` (keep a checked version, return its ref). Refs are the host's own, and must never change what they name; sources need nothing from Bond. For what Bond writes, the host keeps the bytes and a small [manifest](docs/hosts.md#the-manifest) beside them, which pins everything it cites. Bond keeps no filing: a write is a new version, and what the host lists under which name is the host's. `bond.folder` is the host Bond ships: a plain folder of files, with Bond's manifests beside them in `.bond/`.
 
 ## Documentation
 
@@ -119,7 +120,7 @@ Bond isn't the system of record. A **host** keeps the documents and decides who 
 | [Python API](docs/python-api.md) | `Bond`'s methods, workspaces and links, formats, transcriptions of PDFs |
 | [Agents](docs/agents.md) | The authoring tools, inline citation markup, handles, the MCP server and its app view |
 | [Running Bond locally](docs/local.md) | The Bond home, the `bond` CLI, grants, the viewer, the Claude Desktop extension |
-| [Hosts](docs/hosts.md) | Running Bond on a system of record it doesn't own: the resolver, keep, the manifest, the folder host, and where document content can end up |
+| [Hosts](docs/hosts.md) | Running Bond on a system of record it doesn't own: the corpus, refs, no filing, the manifest and pins, the folder host, and where document content can end up |
 | [Architecture](docs/architecture.md) | Layering rules and the source layout, for contributors |
 | [Viewer API](ui/API.md), [UI development](ui/README.md) | The viewer's JSON API and its React front end |
 

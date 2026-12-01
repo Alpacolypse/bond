@@ -23,11 +23,11 @@ from bond.authoring import Shortfall, Tools
 from bond.locators import CsvLocator, Locator
 from bond.models import SupportReason
 from bond.parsers import CsvDoc, Malformed, MarkdownDoc, ParsedDoc
-from conftest import json_doc, local, refused, written
+from conftest import ingest, json_doc, local, refused, written
 
 
 async def head(bond, document):
-    return (await bond.document(document)).head
+    return (await bond.document(document)).ref
 
 
 def table(text: str) -> CsvDoc:
@@ -37,7 +37,7 @@ def table(text: str) -> CsvDoc:
 
 
 async def test_search_reports_support_for_the_entire_match_and_the_passage(bond):
-    await bond.ingest("source", b"Known fact.")
+    await ingest(bond, "source", b"Known fact.")
     tools = Tools(bond)
     [source] = await tools.search("Known fact.")
     written(await tools.write("mixed", f'<bond:cite kind="quote" from="{source.handle}">Known fact.</bond:cite> '
@@ -68,7 +68,7 @@ async def test_search_reports_support_for_the_entire_match_and_the_passage(bond)
 
 
 async def test_several_citations_jointly_cover_a_match(bond):
-    source = (await bond.ingest("source", b"alpha beta")).version
+    source = (await ingest(bond, "source", b"alpha beta")).version
     result = await bond.write_document(
         "joined",
         b"alpha beta",
@@ -165,7 +165,7 @@ async def test_table_row_column_and_partial_cell_coverage_combine(bond):
 
 
 async def test_structural_validation_does_not_establish_semantic_support(bond):
-    await bond.ingest("contract", b"The contract expires on 30 June.")
+    await ingest(bond, "contract", b"The contract expires on 30 June.")
     tools = Tools(bond)
     [source] = await tools.search("The contract expires on 30 June.")
     claim = "The contract never expires."
@@ -186,7 +186,7 @@ async def test_strict_requires_declarations_not_external_evidence(bond):
 
 
 async def test_citation_changes_change_identity_even_when_bytes_match(bond):
-    source = (await bond.ingest("source", b"alpha")).version
+    source = (await ingest(bond, "source", b"alpha")).version
     support = Ref(source, TextLocator(0, 5))
     a = await bond.write_document("a", b"alpha", [Citation(K.QUOTE, TextLocator(0, 5), [support])], format=Format.MARKDOWN)
     b = await bond.write_document("b", b"alpha", [Citation(K.PARAPHRASE, TextLocator(0, 5), [support])], format=Format.MARKDOWN)
@@ -232,7 +232,7 @@ async def test_linked_unsourced_material_stays_unsourced(bond, tmp_path):
 async def test_trace_distinguishes_unreachable_from_truncated(bond, tmp_path):
     source = local(tmp_path / "external")
     library = local(tmp_path / "library")
-    root = (await source.ingest("root", b"Root fact.")).version
+    root = (await ingest(source, "root", b"Root fact.")).version
     library.set_links([source])
     await library.write_document("derived", b"Root fact.", [Citation(K.QUOTE, TextLocator(0, 10), [Ref(root, TextLocator(0, 10))])],
                            format=Format.MARKDOWN)
@@ -273,7 +273,7 @@ async def test_trace_detects_unsourced_self_support(bond):
 async def test_search_annotates_every_match_rather_than_filtering(bond):
     tools = Tools(bond)
     written(await tools.write("first", '<bond:cite kind="unsourced">Repeated phrase.</bond:cite>'))
-    await bond.ingest("second", b"Repeated phrase.")
+    await ingest(bond, "second", b"Repeated phrase.")
     hits = await tools.search("Repeated phrase.")
     assert [(h.documents, h.support) for h in hits] == [
         (["first"], SupportStatus.UNSUPPORTED), (["second"], SupportStatus.SUPPORTED)]
@@ -283,7 +283,7 @@ async def test_search_annotates_every_match_rather_than_filtering(bond):
 async def test_invalid_agent_query_limits_are_repairable_errors(bond):
     from bond.authoring import ToolError
 
-    await bond.ingest("source", b"Source.")
+    await ingest(bond, "source", b"Source.")
     tools = Tools(bond)
     [hit] = await tools.search("Source.")
     with pytest.raises(ToolError, match="limit must be at least 1"):

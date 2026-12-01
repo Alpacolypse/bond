@@ -25,7 +25,7 @@ from bond import (
     details,
 )
 from bond.authoring import Grounds, ToolError, Tools
-from conftest import FIXTURES, local, rewrite_record, written
+from conftest import FIXTURES, ingest, local, rewrite_record, written
 
 CRITERION = "A needed repair still not made after at least 6 weeks of written notice to the landlord."
 
@@ -40,7 +40,7 @@ def spaces(tmp_path: Path) -> tuple[Bond, Bond, Bond]:
 async def policies(spaces: tuple[Bond, Bond, Bond]) -> Bond:
     """The policy, and a criteria summary that quotes it."""
     policies = spaces[0]
-    await policies.ingest("policy/IP-112", FIXTURES / "policy_ip112.md")
+    await ingest(policies, "policy/IP-112", FIXTURES / "policy_ip112.md")
     [hit] = await policies.search(CRITERION, documents=["policy/IP-112"])
     summary = f"Criterion 2: {CRITERION}"
     await policies.write_document(
@@ -56,7 +56,7 @@ async def policies(spaces: tuple[Bond, Bond, Bond]) -> Bond:
 
 
 async def criteria_summary(bond: Bond):
-    return (await bond.document("criteria/IP-112")).head
+    return (await bond.document("criteria/IP-112")).ref
 
 
 async def test_each_workspace_sees_only_its_own_documents(spaces, policies):
@@ -77,14 +77,14 @@ async def quote_the_criterion(case: Bond, summary: VersionId, name: str = "deter
 async def test_a_case_cites_a_linked_workspace_where_it_is(spaces, policies):
     _, case, _ = spaces
     case.set_links([policies])
-    summary, policy = await criteria_summary(policies), (await policies.document("policy/IP-112")).head
+    summary, policy = await criteria_summary(policies), (await policies.document("policy/IP-112")).ref
     determination = await quote_the_criterion(case, summary)
     assert [v.id for v in await details.versions(case)] == [determination]  # nothing was copied
     trace = await case.trace(Ref(determination, VersionLocator()))
     assert [n.version for n in trace.nodes] == [determination, summary, policy] and trace.unreachable == frozenset()
     assert (await case.check_support(Ref(determination, VersionLocator()))).status is SupportStatus.SUPPORTED
     assert await case.verify(determination) == []
-    assert await details.owner(case, summary) is policies and (await details.filed_in(case, summary))[0].name == "criteria/IP-112"
+    assert await details.owner(case, summary) is policies and (await details.names(case, summary))[0] == "criteria/IP-112"
     assert (await case.text(Ref(summary, VersionLocator()))).startswith("Criterion 2")
 
 
@@ -134,16 +134,18 @@ async def test_verify_checks_versions_in_linked_workspaces_too(spaces, policies)
     assert (IssueCode.ID_MISMATCH, summary) in {(i.code, i.version) for i in await case.verify(determination)}
 
 
-async def test_a_newer_version_in_a_linked_workspace_is_seen_from_the_case(spaces, policies):
+async def test_a_case_cites_the_version_it_read_though_the_linked_workspace_moves_on(spaces, policies):
     _, case, _ = spaces
     case.set_links([policies])
     summary = await criteria_summary(policies)
     determination = await quote_the_criterion(case, summary)
     revised = await policies.blob(summary) + b" Revised."
-    newer = (await policies.write_document("criteria/IP-112", revised, [Citation(CitationKind.SOURCE, VersionLocator(), [])],
-                                    format=Format.MARKDOWN, base=summary)).version
-    trace = await case.trace(Ref(determination, VersionLocator()))
-    assert trace.newer == {summary: {"criteria/IP-112": newer}}
+    await policies.write_document("criteria/IP-112", revised, [Citation(CitationKind.SOURCE, VersionLocator(), [])],
+                                  format=Format.MARKDOWN, replaces=summary)
+    # The policies folder keeps no old bytes: what the case cited can't be read, said so, never re-pointed.
+    assert not await details.readable(case, summary)
+    report = await case.check_support(Ref(determination, VersionLocator()))
+    assert report.status is SupportStatus.UNKNOWN
 
 
 # --- an agent in a workspace -------------------------------------------------------------
