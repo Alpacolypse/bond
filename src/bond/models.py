@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from dataclasses import KW_ONLY, dataclass
+import hashlib
+from collections.abc import Mapping
+from dataclasses import KW_ONLY, dataclass, field
 from enum import Enum, StrEnum
 from typing import NamedTuple, NewType
 
 from .jsonvalue import JsonObject
 from .locators import Locator
-from .parsers import Context
+from .search_types import Context
 
 
 class Format(Enum):
@@ -374,3 +376,36 @@ class CitationEdge(NamedTuple):
     cited: VersionId
     kind: CitationKind
     citations: int
+
+
+@dataclass(frozen=True)
+class PreparedVersion:
+    """A version Bond checked, for its host to keep: its bytes and format, its manifest, and what its writer said of
+    where it goes.
+
+    name and replaces are the writer's, passed on as given: Bond keeps no filing. A host that lists what is written
+    under writers' names (bond.folder) uses them, and may refuse to put a version where it was asked; one that keeps
+    every version as its own (an event log of artifacts) may ignore them."""
+
+    data: bytes
+    format: Format
+    manifest: bytes  # what the host keeps beside the bytes, and gives back from WorkspaceBackend.read_manifests
+    document_name: str | None = None  # what the writer would call it
+    base_version_id: VersionId | None = None  # the version the writer started from, if it changes one
+
+    @property
+    def manifest_hash(self) -> str:
+        """The sha256 of the manifest: a content address for the whole version, which commits to its bytes, its
+        citations and everything they rest on. A host whose refs are content addresses may use it as the ref."""
+        return hashlib.sha256(self.manifest).hexdigest()
+
+
+@dataclass(frozen=True)
+class VersionRecord:
+    """One version as Bond reads it: its row, its citations (supports inside it under its own ref), the pins of
+    what it cites, and its own pin."""
+
+    version_info: Version
+    citations: list[StoredCitation]
+    dependency_hashes: Mapping[VersionId, str] = field(default_factory=dict)
+    integrity_hash: str = ""  # what a citation of this version pins: its content hash (a source), or its manifest's sha256

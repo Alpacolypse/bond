@@ -5,7 +5,8 @@ from pathlib import Path
 
 from bond import Citation, CitationKind, ContentRef, DraftRef, Format, TextLocator, VersionId
 from bond.ids import citation_id, hash_bytes, ref_digest
-from bond.manifest import PreparedVersion, from_manifest, manifest
+from bond.manifest import from_manifest, manifest
+from bond.models import PreparedVersion
 
 BASELINE = json.loads((Path(__file__).parent / "fixtures" / "manifest_v3.json").read_text())
 

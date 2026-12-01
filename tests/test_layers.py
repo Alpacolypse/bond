@@ -57,3 +57,20 @@ def test_the_check_sees_relative_imports_of_each_layer():
     assert {"bond.local", "bond.sources", "bond.http.viewer"} <= imports(PACKAGE / "cli.py")
     assert {"bond.mcp.server", "bond.mcp.view"} <= imports(PACKAGE / "local" / "grants.py")
     assert "bond.http.server" in imports(PACKAGE / "mcp" / "view.py")
+
+
+def test_domain_models_and_backend_contracts_do_not_depend_on_execution():
+    """Data and provider contracts can evolve without importing parsers, persistence, or the engine."""
+    forbidden = {"engine", "api", "parsers", "formats", "workspace_reader", "manifest", "parse_cache"}
+    for filename in ("models.py", "search_types.py", "backend.py"):
+        assert reaching([PACKAGE / filename], *forbidden) == {}, filename
+
+
+def test_shared_parser_contracts_do_not_depend_on_format_implementations():
+    forbidden = {f"bond.parsers.{name}" for name in ("markdown", "json", "table", "pdf", "srg", "text")}
+    assert not imports(PACKAGE / "parsers" / "base.py") & forbidden
+
+
+def test_authoring_data_does_not_depend_on_tool_execution():
+    dependencies = imports(PACKAGE / "authoring" / "models.py")
+    assert not dependencies & {"bond.authoring.operations", "bond.authoring.tools", "bond.engine", "bond.api"}

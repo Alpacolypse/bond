@@ -138,4 +138,4 @@ For another JSON producer, `build_json_citations(output, [JsonValueCitation(kind
 
 Only trusted writers should have policies allowing page-region transcription, classification, or description: Bond cannot check these declarations against the page's meaning. Agents receive none of these kinds by default.
 
-Advanced inspection functions remain in `bond.details`: `get_version`, `versions`, `list_document_names`, `describe_location`, `excerpt`, `claim_units`, and pointer conversion.
+Advanced inspection functions remain in `bond.inspection`: `get_version`, `versions`, `list_document_names`, `describe_location`, `excerpt`, `claim_units`, and pointer conversion.

@@ -22,7 +22,7 @@ from bond import (
     VersionId,
     WholeVersionLocator,
     WriteError,
-    details,
+    workspace_queries,
 )
 from bond.authoring import AuthoringTools, Edit, ToolError
 from bond.folder import FolderBackend
@@ -70,8 +70,8 @@ async def scenario(bond: Bond, policy_name: str = "policy", fax_name: str = "fax
         "verify": await bond.verify_provenance(await bond.resolve_version_id("summary.md")),
         "transcriptions": await bond.list_transcription_versions(fax),
         "cited_by": sorted(c.id for c in await bond.find_citations_to(ContentRef(policy, WholeVersionLocator()))),
-        "counts": await details.citation_counts(bond),
-        "edges": sorted(map(repr, await details.citation_edges(bond))),
+        "counts": await workspace_queries.citation_counts(bond),
+        "edges": sorted(map(repr, await workspace_queries.citation_edges(bond))),
     }
 
 

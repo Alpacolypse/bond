@@ -14,7 +14,7 @@ from bond import (
     TextLocator,
     VersionId,
     WholeVersionLocator,
-    details,
+    inspection,
 )
 from bond import (
     CitationKind as K,
@@ -287,7 +287,7 @@ async def test_unknown_propagates_through_a_cycle_without_hiding_other_regions(b
 
 async def test_support_is_recomputed_from_workspace_evidence_without_persisting_assessments(bond, tmp_path):
     async def snapshot():
-        versions = await details.versions(bond)
+        versions = await inspection.versions(bond)
         documents = await bond.list_documents()
         return (versions, documents, [await bond.list_citations(v.id) for v in versions])
 

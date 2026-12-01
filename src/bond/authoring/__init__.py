@@ -7,10 +7,7 @@ to hand to an agent; every write goes through the core under that policy, so the
 See docs/agents.md.
 """
 
-from .tools import (
-    AGENT_KINDS,
-    AGENT_POLICY,
-    AuthoringTools,
+from .models import (
     CitationLink,
     DocumentReadResult,
     DocumentSummary,
@@ -26,6 +23,8 @@ from .tools import (
     WriteSuccess,
     WriteValidationSuccess,
 )
+from .operations import AGENT_KINDS, AGENT_POLICY
+from .tools import AuthoringTools
 
 __all__ = [
     "AGENT_KINDS",

@@ -3,7 +3,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from bond import Bond, Citation, CitationKind, ContentRef, Format, TextLocator, details
+from bond import Bond, Citation, CitationKind, ContentRef, Format, TextLocator, inspection
 from bond.http.server import create_app
 from bond.workspaces import FixedWorkspaces
 from case_001 import SUMMARY, build_citations, claim_locator
@@ -40,7 +40,7 @@ def loc(d: dict) -> str:
 async def test_versions(bond, client, docs):
     vs = client.get("/api/versions").json()
     assert [v["version"] for v in vs] == [docs[k] for k in ("pdf", "fax", "policy", "summary")]
-    pdf = await details.get_version(bond, docs["pdf"])
+    pdf = await inspection.get_version(bond, docs["pdf"])
     assert vs[0] == {
         "version": docs["pdf"], "workspace": "case", "content_hash": pdf.content_hash, "name": "fax_case_001",
         "title": None,
@@ -109,7 +109,7 @@ async def test_json_values_are_named_by_pointer_here_though_stored_by_position(b
     assert set(t["claim"]) == {"type", "pointer"} and t["claim"]["pointer"].startswith("/result/chunks/")
     assert client.get(f"/api/text?version={fax}&locator=" + loc(t["claim"])).json() == {"text": t["claim_text"]}
     # The stored form is the library's: here a value is named only by pointer, which fails in the wrong version.
-    stored = (await details.locate_pointer(bond, fax, t["claim"]["pointer"])).locator.to_dict()
+    stored = (await inspection.locate_pointer(bond, fax, t["claim"]["pointer"])).locator.to_dict()
     path = stored["path"]
     assert stored["type"] == "json" and "pointer" not in stored
     assert isinstance(path, list) and all(isinstance(n, int) for n in path)

@@ -15,7 +15,7 @@ from bond import Bond
 bond = Bond(backend, workspace)          # the engine on a host's workspace
 ```
 
-Everything else, from `search_text` and `trace_provenance` to the agent tools and the viewer, works the same on every host. The protocol is `bond.host.WorkspaceBackend`, and the [folder host](#the-folder-host) is the one Bond ships.
+Everything else, from `search_text` and `trace_provenance` to the agent tools and the viewer, works the same on every host. The protocol is `bond.backend.WorkspaceBackend`, and the [folder host](#the-folder-host) is the one Bond ships.
 
 ## Version IDs
 
@@ -43,7 +43,7 @@ Every lookup but `list_documents` takes a batch and answers for what the host ha
 
 **Durability is the host's.** Citations point at version IDs, so content that disappears leaves what rests on it unverifiable. Bond never keeps a copy to prevent that; it reports it (`verify_provenance` says `unreachable` or `blob_missing`, a support check says `unknown`). A host that keeps every version (an event log, S3 versioning, git) stays verifiable; a plain folder keeps current files verifiable, and what cites an edited or deleted one becomes unverifiable.
 
-**What Bond keeps in memory.** A version's parse, and the normalized text search derives from it, depend on its bytes alone, so Bond keeps them for every engine in the process, by the bytes' sha256 (`bond.derived`). Bond still asks the host for a version's bytes each time an engine first needs them, so content the host no longer has is missing, whatever was derived from it. `bond.derived.clear()` drops everything at once; `bond.derived.set_budget(n)` bounds it (64 MiB by default).
+**What Bond keeps in memory.** A version's parse, and the normalized text search derives from it, depend on its bytes alone, so Bond keeps them for every engine in the process, by the bytes' sha256 (`bond.parse_cache`). Bond still asks the host for a version's bytes each time an engine first needs them, so content the host no longer has is missing, whatever was derived from it. `bond.parse_cache.clear()` drops everything at once; `bond.parse_cache.set_budget(n)` bounds it (64 MiB by default).
 
 ## Writers
 
@@ -54,9 +54,9 @@ Everything a host writes through Bond takes the same path: an agent's draft thro
 
 Running a producer (Reducto, an OCR service) is the host's too. `bond.importers` has functions that cite the outputs Bond knows ([python-api.md](python-api.md#transcriptions)), and a host writes its own for its own formats. For a JSON output, that is a list of what each value rests on, by JSON Pointer: `cite_json(output, [JsonCitation(kind, pointer, supports), ...])` cites those and everything else `unsourced`.
 
-A host that checks what it keeps (an artifact schema, a name it can list a write under) implements `bond.host.WriteValidator`: `validate_write(prepared_version) -> Sequence[Issue]`. `Bond.prepare_version` asks it, and returns its issues with Bond's own, so a dry run sees everything `save_version` would refuse for; `save_version` still refuses whatever changed in between. The folder checks names there (`invalid_name`, `name_taken`, `stale_base`).
+A host that checks what it keeps (an artifact schema, a name it can list a write under) implements `bond.backend.WriteValidator`: `validate_write(prepared_version) -> Sequence[Issue]`. `Bond.prepare_version` asks it, and returns its issues with Bond's own, so a dry run sees everything `save_version` would refuse for; `save_version` still refuses whatever changed in between. The folder checks names there (`invalid_name`, `name_taken`, `stale_base`).
 
-A host that adds sources through Bond's own tools (`bond add-sources`, the app view) implements `bond.host.SourceWriter` (`add_source(name, data, format, replace=False)`); the folder does. Most hosts get sources their own way, and an agent never adds one.
+A host that adds sources through Bond's own tools (`bond add-sources`, the app view) implements `bond.backend.SourceWriter` (`add_source(name, data, format, replace=False)`); the folder does. Most hosts get sources their own way, and an agent never adds one.
 
 ## The manifest
 

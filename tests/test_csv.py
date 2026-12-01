@@ -16,7 +16,7 @@ from bond import (
     TextLocator,
     WholeVersionLocator,
     WriteError,
-    details,
+    inspection,
 )
 from bond import IssueCode as E
 from bond.authoring import AuthoringTools, ToolError
@@ -42,7 +42,7 @@ def cell(row: int, column: int, start: int | None = None, end: int | None = None
 
 
 async def test_a_csv_is_named_by_its_suffix_never_sniffed(bond, claims):
-    assert (await details.get_version(bond, claims)).format is Format.CSV
+    assert (await inspection.get_version(bond, claims)).format is Format.CSV
     assert sniff(FIXTURE.read_bytes()) is Format.MARKDOWN  # any text would pass for a table
 
 
@@ -57,7 +57,7 @@ async def test_cells_hold_decoded_values_and_every_row_is_data(bond, claims):
 
 
 async def test_claim_units_are_the_non_empty_cells_in_reading_order(bond, claims):
-    units = [u.locator for u in await details.claim_units(bond, claims)]
+    units = [u.locator for u in await inspection.claim_units(bond, claims)]
     assert units[:3] == [cell(0, 0), cell(0, 1), cell(0, 2)]
     assert cell(1, 9) not in units and cell(4, 4) not in units  # empty
     assert len(units) == 10 + 9 + 10 + 10 + 8  # the last row is short and has an empty code

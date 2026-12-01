@@ -34,12 +34,23 @@ from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 
-from .api import Bond, ReadableWorkspaces
+from .backend import VersionContent
+from .engine import Bond, ReadableWorkspaces
 from .formats import from_suffix
-from .host import VersionContent
 from .ids import hash_bytes
-from .manifest import PreparedVersion, from_manifest, now
-from .models import BondError, DocumentEntry, Format, Issue, IssueCode, VersionId, WorkspaceInfo, WriteError
+from .manifest import from_manifest
+from .models import (
+    BondError,
+    DocumentEntry,
+    Format,
+    Issue,
+    IssueCode,
+    PreparedVersion,
+    VersionId,
+    WorkspaceInfo,
+    WriteError,
+)
+from .timestamps import now
 
 META = ".bond"
 LOCK_TIMEOUT = 10.0  # seconds a write waits for another writer's lock before giving up
@@ -123,7 +134,7 @@ class FolderBackend:
         return {v: body for v in version_ids if (body := self._manifest(v)) is not None}
 
     async def validate_write(self, prepared_version: PreparedVersion) -> Sequence[Issue]:
-        """Why the folder wouldn't put output where it asks to go (bond.host.WriteValidator): a name that isn't a path in the
+        """Why the folder wouldn't put output where it asks to go (bond.backend.WriteValidator): a name that isn't a path in the
         folder, or one that would replace a file other than the version it says it replaces (stale_base), or replace
         one without saying so (name_taken)."""
         return self._placement(prepared_version)

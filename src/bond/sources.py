@@ -1,7 +1,7 @@
 """Adding files to a workspace as sources: what `bond add-sources`, the app view and `bond view` share.
 
 Adding is a person's act, never an agent's: no authoring tool calls this. Each file is copied into the
-workspace's host, which must take sources (bond.host.SourceWriter: a folder does), so the original can change or go
+workspace's host, which must take sources (bond.backend.SourceWriter: a folder does), so the original can change or go
 without changing Bond; where it was on disk isn't kept (a path can name a person). Every file is checked before any
 is added (Bond reads its format, names don't collide, a taken name is only reused when asked), so a refusal adds none
 of them.
@@ -14,9 +14,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePath
 
-from .api import Bond
+from .backend import SourceWriter
+from .engine import Bond
 from .formats import FORMATS, Format, from_suffix, parse, sniff
-from .host import SourceWriter
 from .models import BondError, Issue, IssueCode, VersionId, WriteError
 from .parsers import Malformed
 

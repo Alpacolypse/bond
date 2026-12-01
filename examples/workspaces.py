@@ -22,7 +22,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from bond import Bond, ContentRef, Format, SourceChainStatus, VersionId, WholeVersionLocator, details
+from bond import Bond, ContentRef, Format, SourceChainStatus, VersionId, WholeVersionLocator, inspection
 from bond.authoring import AuthoringTools, WriteSuccess
 from bond.folder import FolderBackend
 from bond.importers.reducto import import_parse
@@ -74,7 +74,7 @@ async def build_case(root: Path, name: str, policies: Bond) -> tuple[Bond, Versi
     version = await case.resolve_version_id("determination")
     issues = await case.verify_provenance(version)
     reached = sorted({b.workspace.name for n in (await case.trace_provenance(ContentRef(version, WholeVersionLocator()))).nodes
-                      if (b := await details.owner(case, n.version_id)) is not None})
+                      if (b := await inspection.owner(case, n.version_id)) is not None})
     print(f"  the agent wrote a determination, every word accounted for ({written.source_chain_status}); "
           f"verify: {issues or 'intact'}; its trace runs through {', '.join(reached)}")
     return case, version
@@ -85,7 +85,7 @@ async def ask_every_case(policies: Bond, cases: dict[str, Bond]) -> dict[str, li
     [span] = await policies.search_text(CRITERION, document_names=["policy/IP-112"])
     found = {}
     for name, case in cases.items():
-        found[name] = sorted({n for c in await case.find_citations_to(span.content_ref) for n in await details.list_document_names(case, c.version_id)})
+        found[name] = sorted({n for c in await case.find_citations_to(span.content_ref) for n in await inspection.list_document_names(case, c.version_id)})
     return found
 
 

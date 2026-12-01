@@ -221,7 +221,7 @@ def locator_from_dict(d: Mapping[str, JsonValue]) -> Locator:
         raise LocatorError(f"unknown locator type {kind!r}")
     if kind == "json" and "pointer" in d:
         raise LocatorError("a json locator is a positional path, {\"type\": \"json\", \"path\": [...]}, not a pointer; "
-                           "translate a pointer in its version with JsonDoc.locate or details.locate_pointer")
+                           "translate a pointer in its version with JsonDoc.locate or inspection.locate_pointer")
     if extra := set(d) - _KEYS[kind]:
         raise LocatorError(f"unexpected locator keys: {sorted(extra)}")
     match kind:

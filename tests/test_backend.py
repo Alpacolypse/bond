@@ -14,9 +14,8 @@ from bond import (
     WholeVersionLocator,
 )
 from bond.authoring import AuthoringTools
-from bond.host import VersionContent
-from bond.manifest import PreparedVersion
-from bond.models import VersionId
+from bond.backend import VersionContent
+from bond.models import PreparedVersion, VersionId
 from conftest import Log, ingest, written
 
 POLICY = b"Repairs are due within 6 weeks of written notice.\n"

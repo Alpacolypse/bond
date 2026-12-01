@@ -13,7 +13,7 @@ from bond import (
     PdfLocator,
     TextLocator,
     WholeVersionLocator,
-    details,
+    inspection,
 )
 from bond.importers.reducto import import_parse
 from bond.models import SourceChainStatus, StoredCitation
@@ -173,7 +173,7 @@ async def test_every_text_block_of_the_ocr_output_cites_a_region(bond, case):
         for bi, block in enumerate(chunk["blocks"])
     }
     citations = await bond.list_citations(case["fax"])
-    cited = {await details.pointer(bond, ContentRef(case["fax"], c.subject)): c for c in citations if c.kind is CitationKind.TRANSCRIPTION}
+    cited = {await inspection.pointer(bond, ContentRef(case["fax"], c.subject)): c for c in citations if c.kind is CitationKind.TRANSCRIPTION}
     assert set(cited) == set(blocks)
     for pointer, c in cited.items():
         [support] = c.evidence_refs
@@ -186,7 +186,7 @@ async def test_every_text_block_of_the_ocr_output_cites_a_region(bond, case):
 async def test_each_vendor_field_of_the_ocr_output_is_cited_as_what_it_is(bond, case):
     by_kind: dict[CitationKind, dict[str, StoredCitation]] = {}
     for c in await bond.list_citations(case["fax"]):
-        by_kind.setdefault(c.kind, {})[await details.pointer(bond, ContentRef(case["fax"], c.subject))] = c
+        by_kind.setdefault(c.kind, {})[await inspection.pointer(bond, ContentRef(case["fax"], c.subject))] = c
     block = "/result/chunks/0/blocks/0"
     # type labels the same region the content was read from.
     label = by_kind[CitationKind.CLASSIFICATION][f"{block}/type"]
@@ -197,22 +197,22 @@ async def test_each_vendor_field_of_the_ocr_output_is_cited_as_what_it_is(bond, 
     assert all(c.evidence_refs == [] for c in unsourced.values())
     assert (await bond.get_citation_coverage(ContentRef(case["fax"], WholeVersionLocator()))).uncovered == ()
     # An unsourced leaf traces to an edge with no supports: it rests on nothing.
-    [edge] = (await bond.trace_provenance(await details.locate_pointer(bond, case["fax"], "/result/chunks/0/blocks/0/bbox/top"))).edges
+    [edge] = (await bond.trace_provenance(await inspection.locate_pointer(bond, case["fax"], "/result/chunks/0/blocks/0/bbox/top"))).edges
     assert edge.citation.kind is CitationKind.UNSOURCED and edge.citation.evidence_refs == []
 
 
 async def test_confidence_traces_through_the_transcribed_text_to_the_page(bond, case):
     block = "/result/chunks/0/blocks/0"
-    trace = await bond.trace_provenance(await details.locate_pointer(bond, case["fax"], f"{block}/confidence"))
+    trace = await bond.trace_provenance(await inspection.locate_pointer(bond, case["fax"], f"{block}/confidence"))
     [edge] = trace.edges_at(trace.root)
     assert edge.citation.kind is CitationKind.ASSESSMENT
     # The assessment rests on the text the transcriber read, which the transcription cites on the page.
     [judged] = edge.citation.evidence_refs
-    assert judged == await details.locate_pointer(bond, case["fax"], f"{block}/content")
+    assert judged == await inspection.locate_pointer(bond, case["fax"], f"{block}/content")
     assert await bond.read_text(judged) == "FAX COVER SHEET"  # the fax's first block, as OCR read it
     [transcription] = trace.edges_at(judged)
     assert transcription.citation.kind is CitationKind.TRANSCRIPTION
-    assert ContentRef(case["fax"], transcription.citation.subject) == await details.locate_pointer(bond, case["fax"], f"{block}/content")
+    assert ContentRef(case["fax"], transcription.citation.subject) == await inspection.locate_pointer(bond, case["fax"], f"{block}/content")
     [page] = transcription.citation.evidence_refs
     assert page.version_id == case["pdf"] and kinds_at(trace, page) == ["source"]
 

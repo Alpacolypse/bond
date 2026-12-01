@@ -15,10 +15,7 @@ A source needs no manifest: its record follows from its bytes and format alone (
 
 from __future__ import annotations
 
-import threading
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
 
 from .ids import canonical, dumps, evidence_refs, hash_bytes
 from .jsonvalue import JsonObject, JsonValue
@@ -34,42 +31,12 @@ from .models import (
     Version,
     VersionId,
 )
+from .models import PreparedVersion as PreparedVersion
+from .models import VersionRecord as VersionRecord
 from .parsers import Malformed, load_json
+from .timestamps import now as now
 
 FORMAT = 3  # the manifest format this Bond writes and reads
-
-
-@dataclass(frozen=True)
-class PreparedVersion:
-    """A version Bond checked, for its host to keep: its bytes and format, its manifest, and what its writer said of
-    where it goes.
-
-    name and replaces are the writer's, passed on as given: Bond keeps no filing. A host that lists what is written
-    under writers' names (bond.folder) uses them, and may refuse to put a version where it was asked; one that keeps
-    every version as its own (an event log of artifacts) may ignore them."""
-
-    data: bytes
-    format: Format
-    manifest: bytes  # what the host keeps beside the bytes, and gives back from WorkspaceBackend.read_manifests
-    document_name: str | None = None  # what the writer would call it
-    base_version_id: VersionId | None = None  # the version the writer started from, if it changes one
-
-    @property
-    def manifest_hash(self) -> str:
-        """The sha256 of the manifest: a content address for the whole version, which commits to its bytes, its
-        citations and everything they rest on. A host whose refs are content addresses may use it as the ref."""
-        return hash_bytes(self.manifest)
-
-
-@dataclass(frozen=True)
-class VersionRecord:
-    """One version as Bond reads it: its row, its citations (supports inside it under its own ref), the pins of
-    what it cites, and its own pin."""
-
-    version_info: Version
-    citations: list[StoredCitation]
-    dependency_hashes: Mapping[VersionId, str] = field(default_factory=dict)
-    integrity_hash: str = ""  # what a citation of this version pins: its content hash (a source), or its manifest's sha256
 
 
 def manifest(content_hash: str, format: Format, citations: Sequence[Citation], pins: Mapping[VersionId, str]) -> bytes:
@@ -122,20 +89,6 @@ def _pin(value: JsonValue) -> str:
     if not isinstance(value, str):
         raise BondError(f"a manifest holds {value!r} where a pin belongs; it is corrupt")
     return value
-
-
-_last_time = datetime.min.replace(tzinfo=UTC)
-_clock_lock = threading.Lock()
-
-
-def now() -> str:
-    """The time, as Bond records it (ISO 8601, UTC, microseconds), strictly later than the last call in this
-    process, so things made in order by one process sort in that order."""
-    global _last_time
-    with _clock_lock:
-        t = max(datetime.now(UTC), _last_time + timedelta(microseconds=1))
-        _last_time = t
-    return t.isoformat(timespec="microseconds")
 
 
 def _load(data: bytes) -> JsonValue:

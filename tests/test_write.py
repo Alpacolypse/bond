@@ -16,7 +16,7 @@ from bond import (
     VersionId,
     WholeVersionLocator,
     WriteError,
-    details,
+    inspection,
 )
 from bond import (
     IssueCode as E,
@@ -347,7 +347,7 @@ async def test_ids_are_reproducible_and_names_are_not_part_of_them(bond, case, t
         case["policy"]
     also = await ingest(bond, "also filed", await bond.read_bytes(case["policy"]), format=Format.MARKDOWN)
     assert also == case["policy"]
-    assert await details.list_document_names(bond, case["policy"]) == ["also filed", "policy_ip112"]
+    assert await inspection.list_document_names(bond, case["policy"]) == ["also filed", "policy_ip112"]
 
 
 async def test_written_bytes_can_also_be_ingested_as_a_source(bond, case):
@@ -567,10 +567,10 @@ async def test_a_source_can_cite_the_parts_it_got_from_elsewhere(bond, case):
 
 async def test_a_checked_write_stores_nothing(bond, case):
     citations = await build_citations(bond, case)
-    before = await details.versions(bond)
+    before = await inspection.versions(bond)
     assert await planned_issues(bond, "summary_case_001", SUMMARY, citations) == []  # nothing would stop it
     assert await bond.list_documents() == [d for d in await bond.list_documents() if d.name != "summary_case_001"]
-    assert await details.versions(bond) == before
+    assert await inspection.versions(bond) == before
     assert await write_summary(bond, case, citations=citations)
 
 
@@ -597,7 +597,7 @@ async def test_the_format_is_sniffed_and_text_may_be_a_str(bond, case):
     source = [Citation(CitationKind.SOURCE, WholeVersionLocator(), [])]
     md = await bond.write_version("Plain text, not JSON.", source, document_name="md")
     js = await bond.write_version('{"a": "b"}', source, document_name="js")
-    assert (await details.get_version(bond, md)).format is Format.MARKDOWN
-    assert (await details.get_version(bond, js)).format is Format.JSON
+    assert (await inspection.get_version(bond, md)).format is Format.MARKDOWN
+    assert (await inspection.get_version(bond, js)).format is Format.JSON
     # A str is stored as its UTF-8 bytes: the same version as the bytes.
     assert (await bond.write_version(b"Plain text, not JSON.", source, document_name="md2")) == md

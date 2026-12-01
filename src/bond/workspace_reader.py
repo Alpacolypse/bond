@@ -1,0 +1,136 @@
+"""Read a backend in batches with memoization scoped to one engine operation."""
+
+from __future__ import annotations
+
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field
+
+from .backend import VersionContent, WorkspaceBackend
+from .ids import hash_bytes
+from .manifest import from_manifest, source_record
+from .models import DocumentEntry, Version, VersionId, VersionRecord
+
+
+class WorkspaceReader:
+    """What Bond's engine reads: a host's WorkspaceBackend, and everything Bond works out from it.
+
+    Bond's own; hosts don't implement it. A version's record is its manifest, or for a source, follows from its
+    bytes and format. Inside view(), each thing is read from the host once (per task), and prefetch reads many in one
+    batch; outside one, every lookup asks the host."""
+
+    def __init__(self, backend: WorkspaceBackend):
+        self.backend = backend
+
+    @contextmanager
+    def view(self) -> Generator[None]:
+        """A scope (in this task, and those it starts) in which what the host gives is read from it once."""
+        views = _VIEWS.get() or {}
+        if self in views:  # nested: the outer view's memo stands
+            yield
+            return
+        token = _VIEWS.set({**views, self: _Memo()})
+        try:
+            yield
+        finally:
+            _VIEWS.reset(token)
+
+    def _memo(self) -> _Memo:
+        return (_VIEWS.get() or {}).get(self) or _Memo()
+
+    def changed(self) -> None:
+        """The host kept a write: its catalog may have changed since this view read it."""
+        if (memo := (_VIEWS.get() or {}).get(self)) is not None:
+            memo.catalog, memo.records = None, None
+
+    # --- the catalog ---
+
+    async def list_documents(self) -> list[DocumentEntry]:
+        memo = self._memo()
+        if memo.catalog is None:
+            memo.catalog = list(await self.backend.list_documents())
+        return memo.catalog
+
+    async def find_document(self, name: str) -> DocumentEntry | None:
+        return next((d for d in await self.list_documents() if d.name == name), None)
+
+    async def list_document_names(self, version: VersionId) -> list[str]:
+        """The names the host lists a version under."""
+        return [d.name for d in await self.list_documents() if d.version_id == version]
+
+    # --- versions ---
+
+    async def prefetch(self, versions: Sequence[VersionId], *, blobs: bool = False) -> None:
+        """Read the records of versions in one batch, and the bytes of those that are sources (their record follows
+        from them), or with blobs, of all of them, for what follows in this view."""
+        await self._prefetch(self._memo(), versions, blobs)
+
+    async def _prefetch(self, memo: _Memo, versions: Sequence[VersionId], blobs: bool) -> None:
+        wanted = list(dict.fromkeys(versions))
+        if missing := [v for v in wanted if v not in memo.manifests]:
+            found = await self.backend.read_manifests(missing)
+            for v in missing:
+                memo.manifests[v] = found.get(v)
+        await self._blobs(memo, [v for v in wanted if blobs or memo.manifests[v] is None])
+
+    async def _blobs(self, memo: _Memo, versions: Sequence[VersionId]) -> None:
+        if missing := [v for v in dict.fromkeys(versions) if v not in memo.blobs]:
+            found = await self.backend.read_contents(missing)
+            for v in missing:
+                memo.blobs[v] = found.get(v)
+
+    async def _record(self, memo: _Memo, version: VersionId) -> VersionRecord | None:
+        if version in memo.parsed:
+            return memo.parsed[version]
+        await self._prefetch(memo, [version], False)
+        data = memo.manifests[version]
+        if data is not None:
+            record: VersionRecord | None = from_manifest(data, version)
+        else:
+            blob = memo.blobs.get(version)
+            record = None if blob is None else source_record(version, hash_bytes(blob.data), blob.format)
+        memo.parsed[version] = record
+        return record
+
+    async def record(self, version: VersionId) -> VersionRecord | None:
+        """A version's record; None if the host has neither its manifest nor (for a source) its bytes."""
+        return await self._record(self._memo(), version)
+
+    async def read_bytes(self, version: VersionId) -> bytes | None:
+        """A version's bytes, as the host gives them now; None if it no longer has them."""
+        memo = self._memo()
+        await self._blobs(memo, [version])
+        found = memo.blobs[version]
+        return None if found is None else found.data
+
+    # --- across the workspace: everything listed ---
+
+    async def versions(self) -> list[Version]:
+        return [r.version_info for r in await self._records(self._memo())]
+
+    async def _records(self, memo: _Memo) -> list[VersionRecord]:
+        if memo.records is None:
+            listed = list(dict.fromkeys(d.version_id for d in await self.list_documents()))
+            await self._prefetch(memo, listed, False)
+            memo.records = [r for v in listed if (r := await self._record(memo, v)) is not None]
+        return memo.records
+
+    async def list_records(self) -> list[VersionRecord]:
+        """Listed version records, read in one batch and reused within the current read scope."""
+        return await self._records(self._memo())
+
+
+# Each reader's memo in the views open in this task: a task (and those it starts) reads in its own views.
+_VIEWS: ContextVar[dict[WorkspaceReader, _Memo] | None] = ContextVar("bond_views", default=None)
+
+
+@dataclass
+class _Memo:
+    """What one view has read from the host, and the records it parsed: None for what the host doesn't have."""
+
+    catalog: list[DocumentEntry] | None = None
+    manifests: dict[VersionId, bytes | None] = field(default_factory=dict)
+    blobs: dict[VersionId, VersionContent | None] = field(default_factory=dict)
+    parsed: dict[VersionId, VersionRecord | None] = field(default_factory=dict)
+    records: list[VersionRecord] | None = None  # every version listed here, for reverse lookups

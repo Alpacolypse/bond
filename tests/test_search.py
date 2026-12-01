@@ -10,7 +10,7 @@ from bond import (
     SourceChainStatus,
     TextLocator,
     WholeVersionLocator,
-    details,
+    inspection,
 )
 from bond.normalize import normalize
 from bond.parsers import KeysContext, LineContext
@@ -34,7 +34,7 @@ async def test_fixture_phrases_are_found_with_raw_locators(bond, case):
 async def test_hit_details(bond, case):
     [hit] = [h for h in await bond.search_text("Habitability defect, water intrusion") if h.kinds == {CitationKind.TRANSCRIPTION}]
     assert hit.content_ref.version_id == case["fax"]
-    assert hit.content_ref == await details.locate_pointer(bond, case["fax"], "/result/chunks/1/blocks/6/content", (12, 48))
+    assert hit.content_ref == await inspection.locate_pointer(bond, case["fax"], "/result/chunks/1/blocks/6/content", (12, 48))
     assert hit.document_names == ["fax_case_001.reducto"]
     assert hit.context == KeysContext(("result", "chunks", "1", "blocks", "6"))
     assert hit.kinds == {CitationKind.TRANSCRIPTION}
@@ -57,13 +57,13 @@ async def test_hits_carry_the_kinds_covering_them(bond, case):
     hits = await bond.search_text("Water leaking through")
     by_kinds = {h.kinds: h for h in hits}
     assert set(by_kinds) == {frozenset({CitationKind.TRANSCRIPTION}), frozenset({CitationKind.UNSOURCED})}
-    assert "/blocks/" in await details.pointer(bond, by_kinds[frozenset({CitationKind.TRANSCRIPTION})].content_ref)
-    assert all(["/blocks/" not in await details.pointer(bond, h.content_ref) for h in hits if h.kinds == {CitationKind.UNSOURCED}])
+    assert "/blocks/" in await inspection.pointer(bond, by_kinds[frozenset({CitationKind.TRANSCRIPTION})].content_ref)
+    assert all(["/blocks/" not in await inspection.pointer(bond, h.content_ref) for h in hits if h.kinds == {CitationKind.UNSOURCED}])
     [job] = await bond.search_text("synthetic-0001")
     assert job.kinds == {CitationKind.UNSOURCED}
     # Vendor scores are cited by an assessment resting on the transcribed text.
     hits = await bond.search_text("high", within=ContentRef(case["fax"], WholeVersionLocator()))
-    assert hits and all([(await details.pointer(bond, h.content_ref)).endswith("/confidence") and h.kinds == {CitationKind.ASSESSMENT}
+    assert hits and all([(await inspection.pointer(bond, h.content_ref)).endswith("/confidence") and h.kinds == {CitationKind.ASSESSMENT}
                         for h in hits])
 
 
@@ -92,11 +92,11 @@ async def test_uncited_text_is_found_and_marked(bond, case):
 
 
 async def test_within_pins_a_phrase_inside_a_value(bond, case):
-    block = await details.locate_pointer(bond, case["fax"], "/result/chunks/1/blocks/3/content")
+    block = await inspection.locate_pointer(bond, case["fax"], "/result/chunks/1/blocks/3/content")
     [hit] = await bond.search_text("written notice", within=block)
     assert isinstance(hit.content_ref.locator, JsonLocator)
-    assert await details.pointer(bond, hit.content_ref) == "/result/chunks/1/blocks/3/content"
-    assert await bond.search_text("written notice", within=await details.locate_pointer(bond, case["fax"], "/result/chunks/1/blocks/1/content")) == []
+    assert await inspection.pointer(bond, hit.content_ref) == "/result/chunks/1/blocks/3/content"
+    assert await bond.search_text("written notice", within=await inspection.locate_pointer(bond, case["fax"], "/result/chunks/1/blocks/1/content")) == []
 
     whole = await bond.search_text("written notice", within=ContentRef(case["policy"], WholeVersionLocator()))
     first = whole[0].content_ref.locator

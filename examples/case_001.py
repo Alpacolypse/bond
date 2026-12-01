@@ -31,7 +31,7 @@ from bond import (
     TextLocator,
     VersionId,
     WholeVersionLocator,
-    details,
+    inspection,
 )
 from bond.authoring import AuthoringTools
 from bond.folder import FolderBackend
@@ -319,7 +319,7 @@ def leaves(trace: ProvenanceTrace) -> list[ContentRef]:
 async def print_trace(bond: Bond, trace: ProvenanceTrace, node: ContentRef | None = None, indent: int = 0) -> None:
     node = node or trace.root
     pad = "  " * indent
-    name = (await details.list_document_names(bond, node.version_id) or [node.version_id[:12]])[0]
+    name = (await inspection.list_document_names(bond, node.version_id) or [node.version_id[:12]])[0]
     loc = node.locator
     if isinstance(loc, PdfLocator):
         where = f"page {loc.page + 1}, bbox {[round(v, 3) for v in loc.bbox]}"
@@ -327,7 +327,7 @@ async def print_trace(bond: Bond, trace: ProvenanceTrace, node: ContentRef | Non
         text = " ".join((await bond.read_text(node) or "").split())
         quoted = repr(text[:70] + ("…" if len(text) > 70 else "")) if text else ""
         # A table's cell says where it is too; a row or column has no single text, only a place.
-        where = (", ".join(p for p in (await details.describe_location(bond, node), quoted) if p) if isinstance(loc, TableLocator)
+        where = (", ".join(p for p in (await inspection.describe_location(bond, node), quoted) if p) if isinstance(loc, TableLocator)
                  else quoted or str(loc.to_dict()))
     print(f"{pad}{name}: {where}")
     for e in trace.edges_at(node):

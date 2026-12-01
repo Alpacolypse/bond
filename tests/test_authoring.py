@@ -17,7 +17,7 @@ from bond import (
     TextLocator,
     VersionId,
     WholeVersionLocator,
-    details,
+    inspection,
 )
 from bond.authoring import AGENT_POLICY, AuthoringTools, Edit, SourceChainIssue, ToolError, WriteValidationSuccess
 from bond.authoring.markup import Unrenderable, parse, render
@@ -83,13 +83,13 @@ async def test_an_agent_writes_a_cited_document(bond, case):
 async def test_issues_are_in_the_writers_terms_and_a_dry_run_stores_nothing(bond, case):
     tools = AuthoringTools(bond)
     draft = await summary(tools) + "\nLandlord ignored every notice.\n"
-    before = len(await details.versions(bond))
+    before = len(await inspection.versions(bond))
     [issue] = refused(await tools.write_document("findings", draft, dry_run=True))
     assert "Landlord ignored every notice." in issue and not re.search(r"\d+, \d+|start|end", issue)
-    assert len(await details.versions(bond)) == before
+    assert len(await inspection.versions(bond)) == before
     # A dry run that finds nothing to stop the write says so, and still stores nothing.
     assert await tools.write_document("findings", await summary(tools), dry_run=True) == WriteValidationSuccess()
-    assert len(await details.versions(bond)) == before and await bond.find_document("findings") is None
+    assert len(await inspection.versions(bond)) == before and await bond.find_document("findings") is None
 
 
 async def test_a_token_that_isnt_a_handle_is_refused(bond, case):
@@ -249,7 +249,7 @@ async def test_an_edit_carries_untouched_citations_forward(bond, case):
     before, after = await bond.list_citations(first), await bond.list_citations(edited)
     assert [(c.kind, c.subject, c.evidence_refs) for c in after[:2]] == [(c.kind, c.subject, c.evidence_refs) for c in before[:2]]
     assert await bond.read_text(ContentRef(edited, after[2].subject)) == new
-    assert await details.readable(bond, edited) and not await details.readable(bond, first)  # a folder keeps no old bytes
+    assert await inspection.readable(bond, edited) and not await inspection.readable(bond, first)  # a folder keeps no old bytes
 
 
 async def test_an_edit_matching_more_than_once_is_refused_with_every_match(bond, case):
@@ -373,7 +373,7 @@ async def test_every_seeded_markdown_document_round_trips(tmp_path, case_id):
     bond = local(tmp_path / "store")
     await seed.seed(bond, case_id)
     tools = AuthoringTools(bond, ALLOW_UNCOVERED_CONTENT)  # the round trip is under test, not the agent policy
-    markdown = [d for d in await bond.list_documents() if (await details.get_version(bond, d.version_id)).format is Format.MARKDOWN
+    markdown = [d for d in await bond.list_documents() if (await inspection.get_version(bond, d.version_id)).format is Format.MARKDOWN
                 and await bond.backend.read_manifests([d.version_id])]  # what Bond wrote: a source is its host's, not Bond's
     assert len(markdown) >= 2
     for doc in markdown:
@@ -421,7 +421,7 @@ def test_every_locator_type_round_trips_through_a_handle():
     from bond import JsonLocator, PdfLocator, WholeVersionLocator
     from bond.authoring.handles import BadHandle, Pointer, format_handle, parse_handle
 
-    # A handle names a JSON value by its pointer; the tools position it in its version (details.locate_pointer).
+    # A handle names a JSON value by its pointer; the tools position it in its version (inspection.locate_pointer).
     locators = [
         WholeVersionLocator(), TextLocator(305, 393), Pointer("/result/chunks/1/blocks/4/content"),
         Pointer("/result/chunks/1/blocks/4/content", (6, 33)), Pointer(""), Pointer('/a b/c@d/"q"'),
