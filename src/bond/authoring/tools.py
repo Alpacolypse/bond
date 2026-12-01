@@ -171,6 +171,7 @@ class Written:
     support: SupportStatus  # whether all of it rests on declared sources
     warnings: list[str] = field(default_factory=list)  # what didn't stop the write but is worth acting on
     status: Literal["written"] = "written"
+    pending: bool = False  # the host accepted this locally and must still publish it
 
 
 @dataclass(frozen=True)
@@ -479,7 +480,7 @@ async def write(
         return Refused(_explain(e.errors, compiled, codec, document))
     whole = Ref(result.version, VersionLocator())
     return Written(await _handle(bond, whole), result.advanced, (await bond.check_support(whole, limit=SUPPORT_LIMIT)).status,
-                   warnings)
+                   warnings, pending=result.pending)
 
 
 async def _superseded_note(bond: Bond, citations: Sequence[Citation], issue: Issue) -> str:
