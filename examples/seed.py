@@ -42,7 +42,8 @@ from bond.jsonvalue import JsonObject
 from bond.local import DECISIONS, LocalWorkspaceRegistry
 from bond.local.workspace_registry import WORKSPACES
 from bond.locators import format_pointer
-from bond.parsers import JsonDoc, Malformed
+from bond.parsers.base import Malformed
+from bond.parsers.json import JsonDoc
 from bond.sources import add_source
 from case_001 import (
     EXPENSE_CITATIONS,

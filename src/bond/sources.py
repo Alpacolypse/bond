@@ -18,7 +18,7 @@ from .backend import SourceWriter
 from .engine import Bond
 from .formats import FORMATS, Format, from_suffix, parse, sniff
 from .models import BondError, Issue, IssueCode, VersionId, WriteError
-from .parsers import Malformed
+from .parsers.base import Malformed
 
 
 def no_text_note(formats: Sequence[Format]) -> str | None:

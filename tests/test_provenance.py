@@ -22,7 +22,9 @@ from bond import (
 from bond.authoring import AuthoringTools, SourceChainIssue
 from bond.locators import Locator, TableLocator
 from bond.models import SourceChainReason
-from bond.parsers import CsvDoc, Malformed, MarkdownDoc, ParsedDoc
+from bond.parsers.base import Malformed, ParsedDoc
+from bond.parsers.markdown import MarkdownDoc
+from bond.parsers.table import CsvDoc
 from conftest import ingest, json_doc, local, refused, written
 
 

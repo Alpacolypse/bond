@@ -55,7 +55,7 @@ async def test_a_folder_refuses_to_replace_what_the_writer_didnt_start_from(bond
 
 
 async def test_a_check_reports_the_hosts_issues_with_bonds_own(bond):
-    # A folder checks where a write goes (bond.host.Checks), so a check, and a dry run, sees what put would refuse.
+    # A folder checks where a write goes (bond.backend.WriteValidator), so a check, and a dry run, sees what put would refuse.
     await bond.write_version(b"One.", source(), format=Format.MARKDOWN, document_name="note")
     with pytest.raises(WriteError) as e:
         await bond.prepare_version(b"Uncited claim.", [], format=Format.MARKDOWN, document_name="note")

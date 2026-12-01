@@ -18,7 +18,8 @@ from .models import (
     Version,
     VersionId,
 )
-from .parsers import JsonDoc, Malformed
+from .parsers.base import Malformed
+from .parsers.json import JsonDoc
 
 
 async def get_version(bond: Bond, version: VersionId) -> Version:

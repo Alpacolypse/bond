@@ -18,8 +18,8 @@ from bond import Format, parse_cache
 from bond.authoring import AuthoringTools
 from bond.folder import FolderBackend
 from bond.ids import hash_bytes
-from bond.parsers import Malformed
 from bond.parsers import base as parser_base
+from bond.parsers.base import Malformed
 
 TEXT = b"# Policy\n\nA needed repair still not made after at least 6 weeks of written notice.\n"
 

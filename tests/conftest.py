@@ -15,7 +15,8 @@ from bond.folder import FolderBackend
 from bond.ids import dumps, hash_bytes
 from bond.manifest import manifest
 from bond.models import DocumentEntry, Issue, PreparedVersion, WorkspaceInfo
-from bond.parsers import JsonDoc, Malformed
+from bond.parsers.base import Malformed
+from bond.parsers.json import JsonDoc
 from bond.sources import add_source
 from bond.timestamps import now
 from bond.workspaces import FixedWorkspaces

@@ -1,4 +1,4 @@
-"""Naming changes must preserve evidence written before the public API rename."""
+"""Canonical manifest serialization, citation IDs, and content hashes."""
 
 import json
 from pathlib import Path
@@ -11,8 +11,8 @@ from bond.models import PreparedVersion
 BASELINE = json.loads((Path(__file__).parent / "fixtures" / "manifest_v3.json").read_text())
 
 
-def test_pre_rename_manifest_citations_and_handles_are_unchanged():
-    """A fixed vector from main exercises external references and same-version evidence."""
+def test_canonical_manifest_and_hashes_match_known_values():
+    """A fixed vector exercises external references and same-version evidence."""
     source = VersionId("source-123")
     citations = [
         Citation(CitationKind.QUOTE, TextLocator(0, 5), [ContentRef(source, TextLocator(0, 5))]),

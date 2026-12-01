@@ -20,7 +20,8 @@ from dataclasses import dataclass, field
 
 from ..locators import Locator, LocatorError, contains
 from ..models import Citation, CitationKind, DraftRef, EvidenceRef
-from ..parsers import JsonDoc, Malformed
+from ..parsers.base import Malformed
+from ..parsers.json import JsonDoc
 from . import InvalidImportOutput
 
 

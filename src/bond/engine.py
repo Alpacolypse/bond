@@ -54,7 +54,7 @@ from .models import (
     WorkspaceInfo,
     WriteError,
 )
-from .parsers import Malformed, ParsedDoc
+from .parsers.base import Malformed, ParsedDoc
 from .policies import REQUIRE_CITATION_COVERAGE, CitationPolicy
 from .source_chains import check_source_chains, partition, walk
 from .workspace_reader import WorkspaceReader

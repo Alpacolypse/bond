@@ -30,11 +30,10 @@ from .models import (
     StoredCitation,
     Version,
     VersionId,
+    VersionRecord,
 )
-from .models import PreparedVersion as PreparedVersion
-from .models import VersionRecord as VersionRecord
-from .parsers import Malformed, load_json
-from .timestamps import now as now
+from .parsers.base import Malformed
+from .parsers.json import load_json
 
 FORMAT = 3  # the manifest format this Bond writes and reads
 

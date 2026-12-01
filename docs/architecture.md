@@ -34,7 +34,7 @@ src/bond/
   locators.py     locator types (and what each addresses), validation, containment and overlap
   citation_validation.py  validators for each citation kind
   policies.py     policies: what a version must meet beyond integrity (REQUIRE_CITATION_COVERAGE, ALLOW_UNCOVERED_CONTENT, ...)
-  parsers/        stable parser imports in __init__.py; format implementations below
+  parsers/        shared contracts and format implementations
     base.py       ParsedDoc, malformed-content results, shared coverage and search helpers
     text.py       character-addressed text behavior shared by Markdown and SRG
     markdown.py   Markdown block parsing
@@ -71,4 +71,4 @@ examples/         case_001.py: the end-to-end example; workspaces.py: a policies
 tests/
 ```
 
-Public imports keep referring to the same definitions. `api.py`, `host.py`, `details.py`, `derived.py`, `support.py`, `kinds.py`, and `local/home.py` remain small compatibility modules; new implementation code imports the canonical modules above. `bond.parsers`, `bond.authoring`, and the package-level `Bond` export retain their existing import surfaces. `manifest.py` also forwards its former version-type and timestamp imports.
+Import implementation types and helpers from the modules that define them. The package-level `bond` and `bond.authoring` exports provide the public entry points for constructing and using the engine and authoring tools. Bond is in early development: module moves and API changes do not retain compatibility aliases or forwarding modules.

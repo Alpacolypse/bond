@@ -3,7 +3,10 @@ import pytest
 from bond import Format, JsonLocator, Locator, PdfLocator, TextLocator, WholeVersionLocator
 from bond.formats import FORMATS, from_suffix, parse, sniff, spec
 from bond.locators import LocatorError
-from bond.parsers import MAX_JSON_DEPTH, JsonDoc, KeysContext, LineContext, Malformed, MarkdownDoc, ParsedDoc, load_json
+from bond.parsers.base import Malformed, ParsedDoc
+from bond.parsers.json import MAX_JSON_DEPTH, JsonDoc, load_json
+from bond.parsers.markdown import MarkdownDoc
+from bond.search_types import KeysContext, LineContext
 from conftest import FIXTURES, json_doc
 
 

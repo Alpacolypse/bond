@@ -21,7 +21,8 @@ from ..engine import Bond
 from ..formats import spec
 from ..locators import LocatorError, WholeVersionLocator
 from ..models import ContentRef, UnknownDocumentName, UnknownVersionId, VersionId
-from ..parsers import Malformed, load_json
+from ..parsers.base import Malformed
+from ..parsers.json import load_json
 from ..workspaces import WorkspaceProvider
 from . import viewer
 from .viewer import GRAPH_LIMIT

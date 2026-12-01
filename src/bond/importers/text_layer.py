@@ -25,7 +25,8 @@ from collections.abc import Mapping
 from ..jsonvalue import JsonValue
 from ..locators import JsonLocator, PdfLocator
 from ..models import Citation, CitationKind, ContentRef, VersionId
-from ..parsers import JsonDoc, Malformed
+from ..parsers.base import Malformed
+from ..parsers.json import JsonDoc
 from . import InvalidImportOutput
 
 PRODUCER = "pypdf"  # the transcriber its output names

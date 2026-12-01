@@ -13,7 +13,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from .models import Format
-from .parsers import CsvDoc, JsonDoc, Malformed, MarkdownDoc, ParsedDoc, PdfDoc, SrgDoc, decode, load_json
+from .parsers.base import Malformed, ParsedDoc, decode
+from .parsers.json import JsonDoc, load_json
+from .parsers.markdown import MarkdownDoc
+from .parsers.pdf import PdfDoc
+from .parsers.srg import SrgDoc
+from .parsers.table import CsvDoc
 
 
 @dataclass(frozen=True)

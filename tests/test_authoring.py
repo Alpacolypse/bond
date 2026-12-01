@@ -21,7 +21,7 @@ from bond import (
 )
 from bond.authoring import AGENT_POLICY, AuthoringTools, Edit, SourceChainIssue, ToolError, WriteValidationSuccess
 from bond.authoring.markup import Unrenderable, parse, render
-from bond.authoring.tools import TRACE_TEXT
+from bond.authoring.operations import TRACE_TEXT
 from bond.ids import ref_digest
 from bond.models import Citation, SourceChainReason
 from conftest import local, refused, written

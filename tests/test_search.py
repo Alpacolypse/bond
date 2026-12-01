@@ -13,7 +13,7 @@ from bond import (
     inspection,
 )
 from bond.normalize import normalize
-from bond.parsers import KeysContext, LineContext
+from bond.search_types import KeysContext, LineContext
 
 
 async def test_fixture_phrases_are_found_with_raw_locators(bond, case):

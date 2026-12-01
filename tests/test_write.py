@@ -398,7 +398,7 @@ async def test_self_supports_are_hashed_relative_and_stored_absolute(bond, case)
 
 
 def _units(markdown):
-    from bond.parsers import MarkdownDoc
+    from bond.parsers.markdown import MarkdownDoc
 
     return MarkdownDoc(markdown).claims()
 
