@@ -17,6 +17,84 @@ Everything else, from `search` and `trace` to the agent tools and the viewer, wo
 
 A host never computes a Bond id. Content people put in the system of record (a **source**) is known by the sha256 of its bytes, which a host already has or computes on upload. Content Bond wrote (agents' outputs, transcriptions) has a Bond id, which `keep` hands the host along with the bytes and a manifest to store. That manifest is the one piece of data no system of record had before, and it lives in the host's store, beside the output.
 
+## A host over native artifacts
+
+`bond.artifacts.ArtifactHost` implements the resolver and write bookkeeping for an immutable artifact store.
+The application selects sources, supplies native reads and writes, validates its output schemas, and publishes
+Bond's records. Bond reconstructs heads, history, manifests and native-reference/hash mappings from those records.
+The existing `Resolver` and `keep` remain available for hosts with their own indexed implementations.
+
+```python
+from bond import Format
+from bond.artifacts import ArtifactHost, ArtifactRecord, Source
+from bond.authoring import Tools
+
+host = ArtifactHost(
+    workspace,
+    artifacts,  # async read(refs) -> {ref: bytes}; async put(data, format) -> native ref
+    sources=[Source("record", "native-id@revision-7", Format.JSON)],
+    records=records,  # ArtifactRecords in authoritative journal order
+    validate_output=validate_output,  # optional async callback taking a checked WritePlan
+)
+tools = Tools(host.bond())
+outcome = await tools.write("summary.json", draft)
+for change in host.changes:
+    await store_record(change.record.encode())
+```
+
+Native references must identify immutable bytes, including a revision for a mutable document system. `read` is
+batched, omits unavailable references, enforces the caller's access and propagates service failures. `put` is
+idempotent for the same bytes and format; it stores a blob without publishing a document head. A source may
+provide `sha256` to avoid reading it just to discover its identity. Source names are read-only to this host.
+
+`ArtifactRecord` contains a document name, base, native content reference, `Content`, manifest, optional title,
+and `source_hashes`: native references and hashes of directly cited sources. `encode`/`decode` provide a
+versioned envelope. An application can wrap the public fields in its own record instead;
+`ArtifactRecord.from_manifest(document, content_ref, manifest, base=..., title=..., source_hashes=...)` reads
+the Bond-specific fields of an existing manifest. A record is durable data, never a serialized checked plan.
+Names and native references may be sensitive: store the envelope inside the application's data boundary.
+The manifest's content-free contract remains unchanged.
+
+The records make cold reads of cited evidence possible without hashing every other source. They grant no
+access: a source binding is usable only if its native reference is also in the caller's selected sources.
+Recorded outputs are removed from source candidates, including outputs whose filing lost a conflict, so a
+derived artifact never silently becomes a source. Sharing an output with another context must also share its
+record; the application chooses which of its dependencies that context may access.
+
+### Deferred publication and immediate commits
+
+Without `publish`, this is a **deferred session**: content bytes are stored, the local overlay sees each accepted
+filing, and `host.changes` contains the records the application must publish. `WriteResult.pending` and the
+authoring outcome's `pending` are true. An event-backed harness packages these changes into native events and
+lets its orchestrator publish them. A later session reconstructs state from the published journal. Replay
+uses the same base rule as `keep`: the first record from a head wins; `host.lost` counts rejected filings.
+Both concurrent sessions may therefore return pending acceptance; only replay determines which becomes head.
+
+For an immediate commit, pass `publish=publish`, an async callback taking an `ArtifactChange`. It must compare
+the record's base against the authoritative head and durably publish it atomically, or raise `WriteError` on
+a conflict. It must be idempotent. Only after it succeeds does the host update its overlay, and the result
+has `pending=False`. A callback failure may leave an unreferenced immutable blob, but no local filing or change.
+An in-process base check alone is insufficient to coordinate separate writers.
+
+`change.record` describes the filing, `change.advanced` says whether the head moved, and `change.new_content`
+says whether its native reference was already represented in this session. The application translates these
+into its own events. An unchanged version retried in the same session produces no duplicate change. Retitling
+produces a record without adding a history entry. Identical bytes with different citations share native content
+while retaining distinct provenance versions. `host.artifact(version)` returns an authorized native reference
+and its bytes for application renderers. `host.hold(data, ref)` registers an artifact a producer already stored
+before asking Bond to file it.
+
+For warm calls, a deployment may pass the same `ArtifactIdentities` instance as `identities=` to successive
+sessions over one native store namespace. This is a bounded, thread-safe memo of native reference/hash pairs
+(200,000 entries by default), with no content bytes. Native references must be globally unique within that
+memo's namespace. It is consulted only for selected sources, so it grants no access; `clear()` drops its entries.
+Separate stores with overlapping native references use separate memos. Published source bindings also work
+without a process memo, including after a restart.
+
+This implementation replays a bounded journal into memory. It is a convenience host for cases and sessions;
+listing, prefix resolution and broad phrase search still enumerate the workspace. An indexed large-corpus
+host can continue to implement `Resolver` directly.
+
 ## The Resolver
 
 `bond.host.Resolver` is five lookups, each a coroutine. Every one but `names` takes a batch and answers for what the host has, leaving the rest out, so a host answers each with one query (one `SELECT … WHERE id IN`, one `BatchGetItem`, one gather of object reads):
@@ -55,6 +133,9 @@ A `Document` is the host's name for its content:
 **What Bond keeps in memory.** A version's parse, and the normalized text search derives from it, depend on its bytes alone, so Bond keeps them for every engine in the process, by the bytes' sha256 (`bond.derived`). A host that opens an engine per request starts warm: on the first search the process pays for each document once, and every later engine reuses it. Only what is derived is kept. Bond still asks the host for a version's bytes each time an engine first needs them, so content the host no longer has is missing, whatever was derived from it: once a host deletes content, Bond no longer serves it. What was derived from it stays in the process's memory until the cache evicts it; `bond.derived.clear()` drops everything at once. Bytes that don't hash to their sha256 are reported malformed, and nothing derived from them is kept. The cache is bounded by the size of the content it came from, 64 MiB by default; `bond.derived.set_budget(n)` changes it, and `0` keeps nothing.
 
 ## keep
+
+Existing hosts may return a boolean. A host accepting a filing locally before publication returns
+`KeepResult(advanced, pending=True)` instead; Bond carries `pending` through `WriteResult` and agent outcomes.
 
 `keep(plan)` stores `plan.new`, if there is one: its `data` (by `plan.new.content_hash`) and its `manifest` (by `plan.new.id`; `None` for a source, which needs none). It files `plan.filing`: `plan.filing.content` becomes the document's head, from `plan.filing.base`, with `plan.filing.title` if given. It returns whether the document advanced. It is the one seam between Bond and a host's storage, and its rule is short:
 

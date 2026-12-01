@@ -22,6 +22,7 @@ src/bond/
   host.py         what a host gives Bond: Resolver and keep; the filing rule keep applies
   manifest.py     the manifest a host keeps beside each version Bond wrote, and a source's record from its bytes
   folder.py       the host Bond ships: a folder of files, with Bond's manifests beside them in .bond
+  artifacts.py    reusable host on native immutable artifacts and filing records; reconstruction and write overlays
   models.py       plain data types passed in and out of the core API
   details.py      lower-level reads for tools built on the core: version records, places, JSON Pointers, reverse lookups
   formats.py      the format registry: each format's media type, suffixes, sniffing, parser and whether it has text

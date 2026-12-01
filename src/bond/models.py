@@ -279,6 +279,7 @@ class WriteResult:
     version: VersionId  # the version written
     advanced: bool  # whether anything changed: False if the document already pointed at version
     warnings: tuple[Issue, ...] = ()  # what the write didn't refuse but a writer should know (cites_superseded)
+    pending: bool = False  # accepted in this session; its host still has to publish the filing
 
 
 @dataclass(frozen=True)

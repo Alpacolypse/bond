@@ -22,7 +22,7 @@ from typing import Any, Concatenate
 
 from . import derived, kinds
 from .formats import from_suffix, parse, sniff, spec
-from .host import Keep, Reads, Resolver, filing_problem
+from .host import Keep, KeepResult, Reads, Resolver, filing_problem
 from .ids import citation_id, hash_bytes, version_id
 from .locators import CsvLocator, JsonLocator, Locator, PdfLocator, TextLocator, VersionLocator, contains, overlaps
 from .manifest import NewVersion, Record
@@ -446,7 +446,9 @@ class Bond:
             raise BondError("this Bond was opened without keep, so it stores nothing: keep the plan in the host's "
                             "store, where its resolver finds it")
         try:
-            return WriteResult(plan.filing.version, await self._keep(plan), plan.warnings)
+            kept = await self._keep(plan)
+            return WriteResult(plan.filing.version, kept.advanced if isinstance(kept, KeepResult) else kept,
+                               plan.warnings, pending=kept.pending if isinstance(kept, KeepResult) else False)
         finally:
             self._source.changed()
 

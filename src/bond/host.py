@@ -37,10 +37,20 @@ from .models import (
 )
 from .plans import WritePlan
 
-Keep = Callable[[WritePlan], Awaitable[bool]]
+
+@dataclass(frozen=True)
+class KeepResult:
+    """A filing accepted by the host. pending means accepted only in this session, awaiting publication."""
+
+    advanced: bool
+    pending: bool = False
+
+
+Keep = Callable[[WritePlan], Awaitable[bool | KeepResult]]
 """How a host keeps a plan Bond accepted: store plan.new (its bytes, and its manifest) if there is one, file
 plan.filing (plan.filing.version as the document's head, from plan.filing.base, with plan.filing.title if given),
-and return whether the document advanced.
+and return whether the document advanced. A deferred host returns KeepResult(advanced, pending=True) so callers
+can distinguish local acceptance from durable publication; a bool retains the existing durable-write contract.
 
 Filing is a compare-and-set on the document's head as the host knows it, including writes it has accepted but not
 yet applied: if filing_problem finds a conflict, keep raises WriteError with it. Once keep returns, the same
