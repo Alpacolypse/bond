@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import json
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
@@ -9,7 +8,7 @@ from typing import Any
 import pytest
 
 import case_001
-from bond import Citation, Format, VersionId, WriteError, api
+from bond import Bond, Citation, Format, VersionId, WriteError, api
 from bond.authoring import Outcome, Refused, Written
 from bond.folder import Folder
 from bond.host import Document, filing_problem
@@ -18,7 +17,6 @@ from bond.manifest import NewVersion, now
 from bond.models import Content, Issue, Workspace, WriteResult
 from bond.parsers import JsonDoc, Malformed
 from bond.plans import FilingChange, WritePlan
-from bond.sync import Bond
 from bond.workspaces import Fixed
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,7 +26,7 @@ FIXTURES = ROOT / "fixtures"
 def local(root: Path, links: Iterable[Bond] = ()) -> Bond:
     """A workspace on the folder at root, made if missing."""
     root.mkdir(parents=True, exist_ok=True)
-    return Bond(Folder(root).bond([b._inner for b in links]))
+    return Folder(root).bond(list(links))
 
 
 def folder(bond: Bond) -> Folder:
@@ -54,7 +52,7 @@ class Versioned:
         self.docs: dict[str, Document] = {}
 
     def bond(self, links: Iterable[Bond] = ()) -> Bond:
-        return Bond(api.Bond(self, self.workspace, keep=self.keep, links=[b._inner for b in links]))
+        return api.Bond(self, self.workspace, keep=self.keep, links=list(links))
 
     async def names(self) -> list[str]:
         return list(self.docs)
@@ -103,9 +101,9 @@ def versioned() -> Bond:
 
 
 @pytest.fixture
-def case(bond: Bond) -> dict[str, VersionId]:
+async def case(bond: Bond) -> dict[str, VersionId]:
     """Case 001 sources ingested and the fax's OCR output imported: document -> version."""
-    return case_001.ingest(bond)
+    return await case_001.ingest(bond)
 
 
 def manifest_path(bond: Bond, version: VersionId) -> Path:
@@ -129,22 +127,22 @@ def rewrite_record(bond: Bond, version: VersionId, change: Callable[[dict[str, A
     path.write_bytes(dumps(record).encode())
 
 
-def store_unchecked(bond: Bond, content: str, citations: list[Citation], document: str) -> VersionId:
+async def store_unchecked(bond: Bond, content: str, citations: list[Citation], document: str) -> VersionId:
     """Keep a version the way another code path might: with a valid id, but none of Bond's checks."""
     data = content.encode()
     version = version_id(hash_bytes(data), Format.MARKDOWN, citations)
     new = NewVersion(version, hash_bytes(data), Format.MARKDOWN, data, citations)
     host = bond._source.resolver
     assert isinstance(host, Folder | Versioned)
-    asyncio.run(host.keep(WritePlan(bond.workspace.id, new, FilingChange(document, new.content, None))))
+    await host.keep(WritePlan(bond.workspace.id, new, FilingChange(document, new.content, None)))
     return version
 
 
-def planned_issues(bond: Bond, document: str, content: str | bytes, citations: list[Citation],
+async def planned_issues(bond: Bond, document: str, content: str | bytes, citations: list[Citation],
                    **kwargs: Any) -> list[Issue]:
     """Every issue a write would be refused for, filing included, found by planning it: nothing is stored."""
     try:
-        bond.plan_write(document, content, citations, **kwargs)
+        await bond.plan_write(document, content, citations, **kwargs)
     except WriteError as e:
         return e.errors
     return []
@@ -169,34 +167,25 @@ def json_doc(text: str) -> JsonDoc:
     return doc
 
 
-def transcribe(bond: Bond, document: str) -> WriteResult:
+async def transcribe(bond: Bond, document: str) -> WriteResult:
     """Read the PDF document holds with pypdf, and write its text as `<document>.pypdf`: what a host does with a
     producer's output, here the one Bond runs."""
     from bond.importers import text_layer
 
-    pdf = bond.document(document).head
-    output, cited = text_layer.transcribe(bond.blob(pdf), pdf)
+    pdf = (await bond.document(document)).head
+    output, cited = text_layer.transcribe(await bond.blob(pdf), pdf)
     name = f"{document}.pypdf"
-    existing = bond.find(name)  # this helper is the only writer of its transcriptions
-    return bond.write_document(name, output, cited, format=Format.JSON, base=existing.head if existing else None)
+    existing = await bond.find(name)  # this helper is the only writer of its transcriptions
+    return await bond.write_document(name, output, cited, format=Format.JSON, base=existing.head if existing else None)
 
 
-def fixed(workspaces: Mapping[str, Bond | api.Bond]) -> Fixed:
-    """Workspaces a server is given: the async Bonds the test's sync ones wrap, read from workspaces as it is
-    then (a test grants and revokes while the server runs)."""
-    return Fixed(_Unwrapped(workspaces))
+def fixed(workspaces: Mapping[str, Bond]) -> Fixed:
+    """Workspaces a server is given, read from workspaces as it is then (a test grants and revokes while the server
+    runs)."""
+    return Fixed(workspaces)
 
 
-class _Unwrapped(Mapping[str, api.Bond]):
-    def __init__(self, workspaces: Mapping[str, Bond | api.Bond]):
-        self.workspaces = workspaces
-
-    def __getitem__(self, name: str) -> api.Bond:
-        b = self.workspaces[name]
-        return b._inner if isinstance(b, Bond) else b
-
-    def __iter__(self):
-        return iter(self.workspaces)
-
-    def __len__(self) -> int:
-        return len(self.workspaces)
+@pytest.fixture(scope="session", autouse=True)
+def anyio_backend() -> str:
+    """Bond runs on asyncio, for every test, so a sync test can use an async fixture too."""
+    return "asyncio"

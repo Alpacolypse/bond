@@ -17,6 +17,7 @@ from pypdf import PdfWriter
 
 from bond import (
     ALLOW_GAPS,
+    Bond,
     Citation,
     CitationKind,
     Format,
@@ -26,10 +27,10 @@ from bond import (
     VersionLocator,
     WriteError,
 )
+from bond.authoring import Tools
 from bond.importers import OutputError, reducto, text_layer
 from bond.importers.reducto import import_reducto
 from bond.models import SupportStatus, VersionId
-from bond.sync import Bond, Tools, call
 from conftest import FIXTURES, local, refused, transcribe, written
 
 FAX = (FIXTURES / "fax_case_001.pdf").read_bytes()
@@ -46,43 +47,43 @@ def scan(pages: int = 2) -> bytes:
     return out.getvalue()
 
 
-def test_a_pdfs_text_layer_is_its_transcription_and_what_cites_it_traces_to_the_page(bond: Bond):
-    pdf = bond.ingest("fax", FAX, format=Format.PDF).version
-    result = transcribe(bond, "fax")
-    assert result.advanced and bond.document("fax.pypdf").head == result.version
-    output = json.loads(bond.blob(result.version))
+async def test_a_pdfs_text_layer_is_its_transcription_and_what_cites_it_traces_to_the_page(bond: Bond):
+    pdf = (await bond.ingest("fax", FAX, format=Format.PDF)).version
+    result = await transcribe(bond, "fax")
+    assert result.advanced and (await bond.document("fax.pypdf")).head == result.version
+    output = json.loads(await bond.blob(result.version))
     assert output["transcriber"] == "pypdf" and [p["page"] for p in output["pages"]] == [1, 2]
-    assert bond.verify(result.version) == []
+    assert await bond.verify(result.version) == []
 
     tools = Tools(bond)
-    [hit] = tools.search("Notice given", document="fax.pypdf")
+    [hit] = await tools.search("Notice given", document="fax.pypdf")
     assert hit.support is SupportStatus.SUPPORTED and hit.kinds == [CitationKind.TRANSCRIPTION]
     assert hit.where.startswith("page 2")
-    note = written(tools.write("note", f'<bond:cite kind="quote" from="{hit.handle}">Notice given</bond:cite>'))
+    note = written(await tools.write("note", f'<bond:cite kind="quote" from="{hit.handle}">Notice given</bond:cite>'))
     assert note.support is SupportStatus.SUPPORTED
-    trace = bond.trace(Ref(bond.document("note").head, VersionLocator()))
+    trace = await bond.trace(Ref((await bond.document("note")).head, VersionLocator()))
     [page] = [n for n in trace.nodes if n.version == pdf]
     assert page.locator == PdfLocator(1, (0.0, 0.0, 1.0, 1.0))  # the whole of page 2
 
 
-def test_transcribing_again_changes_nothing_and_a_new_pdf_advances_its_transcription(bond: Bond):
-    bond.ingest("fax", FAX, format=Format.PDF)
-    first = transcribe(bond, "fax")
-    assert not transcribe(bond, "fax").advanced
-    bond.ingest("fax", (FIXTURES / "fax_case_002.pdf").read_bytes(), format=Format.PDF, base=bond.document("fax").head)
-    second = transcribe(bond, "fax")
-    assert second.advanced and bond.history("fax.pypdf") == [first.version, second.version]
+async def test_transcribing_again_changes_nothing_and_a_new_pdf_advances_its_transcription(bond: Bond):
+    await bond.ingest("fax", FAX, format=Format.PDF)
+    first = await transcribe(bond, "fax")
+    assert not (await transcribe(bond, "fax")).advanced
+    await bond.ingest("fax", (FIXTURES / "fax_case_002.pdf").read_bytes(), format=Format.PDF, base=(await bond.document("fax")).head)
+    second = await transcribe(bond, "fax")
+    assert second.advanced and await bond.history("fax.pypdf") == [first.version, second.version]
 
 
-def test_a_scan_has_no_text_layer_and_nothing_is_written(bond: Bond):
-    bond.ingest("scan", scan(), format=Format.PDF)
+async def test_a_scan_has_no_text_layer_and_nothing_is_written(bond: Bond):
+    await bond.ingest("scan", scan(), format=Format.PDF)
     with pytest.raises(OutputError, match="no text layer"):
-        transcribe(bond, "scan")
-    assert [d.name for d in bond.documents()] == ["scan"]
+        await transcribe(bond, "scan")
+    assert [d.name for d in await bond.documents()] == ["scan"]
 
 
-def test_output_that_isnt_the_producers_is_refused_and_nothing_is_written(bond: Bond):
-    pdf = bond.ingest("fax", FAX, format=Format.PDF).version
+async def test_output_that_isnt_the_producers_is_refused_and_nothing_is_written(bond: Bond):
+    pdf = (await bond.ingest("fax", FAX, format=Format.PDF)).version
     for output, problem in ((b"not json", "not pypdf output"),
                             (PARSE, "its transcriber should be 'pypdf'"),
                             (json.dumps({"transcriber": "pypdf", "pages": [{"page": 0, "text": "x"}]}).encode(),
@@ -93,15 +94,15 @@ def test_output_that_isnt_the_producers_is_refused_and_nothing_is_written(bond: 
         reducto.citations(b"[]", pdf)
     nine = json.dumps({"transcriber": "pypdf", "pages": [{"page": 9, "text": "x"}]}).encode()
     with pytest.raises(WriteError, match="page 8 does not exist"):  # the PDF has 2: the write's own checks
-        bond.write_document("fax.pypdf", nine, text_layer.citations(nine, pdf), format=Format.JSON)
-    assert [d.name for d in bond.documents()] == ["fax"]
+        await bond.write_document("fax.pypdf", nine, text_layer.citations(nine, pdf), format=Format.JSON)
+    assert [d.name for d in await bond.documents()] == ["fax"]
 
 
-def test_a_vendors_output_is_written_as_returned_and_is_the_same_however_it_came_in(bond: Bond, tmp_path):
-    pdf = bond.ingest("fax_case_001", FAX, format=Format.PDF).version
-    written_here = bond.write_document("fax_case_001.reducto", PARSE, reducto.citations(PARSE, pdf), format=Format.JSON)
-    assert bond.blob(written_here.version) == PARSE  # byte-for-byte
-    imported = call(import_reducto, local(tmp_path / "other"), FAX, PARSE, "fax_case_001")
+async def test_a_vendors_output_is_written_as_returned_and_is_the_same_however_it_came_in(bond: Bond, tmp_path):
+    pdf = (await bond.ingest("fax_case_001", FAX, format=Format.PDF)).version
+    written_here = await bond.write_document("fax_case_001.reducto", PARSE, reducto.citations(PARSE, pdf), format=Format.JSON)
+    assert await bond.blob(written_here.version) == PARSE  # byte-for-byte
+    imported = await import_reducto(local(tmp_path / "other"), FAX, PARSE, "fax_case_001")
     assert imported.parse.version == written_here.version  # the same version, written here or imported
 
 
@@ -116,56 +117,56 @@ def lines(text: str, pdf: VersionId) -> list[Citation]:
     return cited
 
 
-def test_any_producer_is_a_function_from_its_output_to_citations(bond: Bond):
-    pdf = bond.ingest("fax", FAX, format=Format.PDF).version
+async def test_any_producer_is_a_function_from_its_output_to_citations(bond: Bond):
+    pdf = (await bond.ingest("fax", FAX, format=Format.PDF)).version
     text = "Cover sheet, to the intake unit.\nIntake note: ceiling leak.\n"
-    result = bond.write_document("fax.acme", text.encode(), lines(text, pdf), format=Format.MARKDOWN)
-    assert bond.verify(result.version) == []  # nothing to register: Bond knows no producer by name
-    [hit] = Tools(bond).search("ceiling leak", document="fax.acme")
+    result = await bond.write_document("fax.acme", text.encode(), lines(text, pdf), format=Format.MARKDOWN)
+    assert await bond.verify(result.version) == []  # nothing to register: Bond knows no producer by name
+    [hit] = await Tools(bond).search("ceiling leak", document="fax.acme")
     assert hit.support is SupportStatus.SUPPORTED and hit.where.startswith("page 2")
     three = "one\ntwo\nthree\n"
     with pytest.raises(WriteError, match="page 2 does not exist"):  # the PDF has 2 pages, from 0
-        bond.write_document("fax.acme", three.encode(), lines(three, pdf), format=Format.MARKDOWN, base=result.version)
-    assert bond.history("fax.acme") == [result.version]
+        await bond.write_document("fax.acme", three.encode(), lines(three, pdf), format=Format.MARKDOWN, base=result.version)
+    assert await bond.history("fax.acme") == [result.version]
 
 
-def test_an_agent_can_claim_nothing_of_a_page_it_cant_quote(bond: Bond):
-    pdf = bond.ingest("fax", FAX, format=Format.PDF).version
+async def test_an_agent_can_claim_nothing_of_a_page_it_cant_quote(bond: Bond):
+    pdf = (await bond.ingest("fax", FAX, format=Format.PDF)).version
     region = f"{pdf[:12]}:p1:0,0,1,1"
     for kind in ("transcription", "description", "classification"):
-        issues = refused(Tools(bond).write("note", f'<bond:cite kind="{kind}" from="{region}">Stage IIIA</bond:cite>'))
+        issues = refused(await Tools(bond).write("note", f'<bond:cite kind="{kind}" from="{region}">Stage IIIA</bond:cite>'))
         assert any(f"{kind} citations are not allowed here" in i for i in issues), issues
 
 
-def test_a_description_says_what_a_region_shows_and_rests_on_it(bond: Bond):
-    pdf = bond.ingest("fax", FAX, format=Format.PDF).version
+async def test_a_description_says_what_a_region_shows_and_rests_on_it(bond: Bond):
+    pdf = (await bond.ingest("fax", FAX, format=Format.PDF)).version
     text = "A chart of pain scores falling over six weeks.\n"
     claim = TextLocator(0, len(text) - 1)
     figure = Citation(CitationKind.DESCRIPTION, claim, [Ref(pdf, PdfLocator(0, (0.1, 0.5, 0.9, 0.9)))])
-    result = bond.write_document("fax.figures", text, [figure], format=Format.MARKDOWN)
-    assert bond.verify(result.version) == []
-    note = bond.write_document("note", "Pain fell.\n", [], format=Format.MARKDOWN, policy=ALLOW_GAPS).version
+    result = await bond.write_document("fax.figures", text, [figure], format=Format.MARKDOWN)
+    assert await bond.verify(result.version) == []
+    note = (await bond.write_document("note", "Pain fell.\n", [], format=Format.MARKDOWN, policy=ALLOW_GAPS)).version
     with pytest.raises(WriteError, match="description support 0 must be a region of a page"):
-        bond.write_document("fax.figures2", text, [Citation(CitationKind.DESCRIPTION, claim,
+        await bond.write_document("fax.figures2", text, [Citation(CitationKind.DESCRIPTION, claim,
                                                              [Ref(note, TextLocator(0, 4))])], format=Format.MARKDOWN)
 
 
-def test_an_agent_reading_an_untranscribed_pdf_is_told_why_it_cant(bond: Bond):
+async def test_an_agent_reading_an_untranscribed_pdf_is_told_why_it_cant(bond: Bond):
     from bond.authoring import ToolError
 
-    bond.ingest("fax", FAX, format=Format.PDF)
+    await bond.ingest("fax", FAX, format=Format.PDF)
     tools = Tools(bond)
     with pytest.raises(ToolError, match="no document transcribes its current version yet"):
-        tools.read("fax")
-    transcribe(bond, "fax")
+        await tools.read("fax")
+    await transcribe(bond, "fax")
     with pytest.raises(ToolError, match="documents that transcribe it: 'fax.pypdf'"):
-        tools.read("fax")
+        await tools.read("fax")
 
 
-def test_any_json_output_is_cited_by_pointer_and_the_rest_is_unsourced(bond: Bond):
+async def test_any_json_output_is_cited_by_pointer_and_the_rest_is_unsourced(bond: Bond):
     from bond.importers import JsonCitation, cite_json
 
-    pdf = bond.ingest("fax", FAX, format=Format.PDF).version
+    pdf = (await bond.ingest("fax", FAX, format=Format.PDF)).version
     region = Ref(pdf, PdfLocator(1, (0.1, 0.2, 0.9, 0.3)))
     output = json.dumps({"id": "job-1", "blocks": [{"content": "Notice given", "type": "Text", "confidence": 0.9,
                                                     "empty": ""}]}).encode()
@@ -176,9 +177,9 @@ def test_any_json_output_is_cited_by_pointer_and_the_rest_is_unsourced(bond: Bon
     ])
     assert [c.kind for c in cited] == [CitationKind.TRANSCRIPTION, CitationKind.CLASSIFICATION,
                                        CitationKind.ASSESSMENT, CitationKind.UNSOURCED]  # the id; "" needs nothing
-    result = bond.write_document("fax.acme", output, cited, format=Format.JSON)  # strict: every value accounted for
-    assert bond.verify(result.version) == []
-    [hit] = Tools(bond).search("Notice given", document="fax.acme")
+    result = await bond.write_document("fax.acme", output, cited, format=Format.JSON)  # strict: every value accounted for
+    assert await bond.verify(result.version) == []
+    [hit] = await Tools(bond).search("Notice given", document="fax.acme")
     assert hit.support is SupportStatus.SUPPORTED and hit.kinds == [CitationKind.TRANSCRIPTION]
     whole = cite_json(output, [JsonCitation(CitationKind.TRANSCRIPTION, "/blocks", [region])])
     assert len(whole) == 2  # everything inside a cited value is covered by it: only the id is left

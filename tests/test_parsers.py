@@ -112,13 +112,13 @@ def test_json_nested_too_deeply_is_malformed_however_deep():
     assert not isinstance(load_json("[" * MAX_JSON_DEPTH + "]" * MAX_JSON_DEPTH), Malformed)  # as deep as allowed
 
 
-def test_json_claims_default_to_leaves():
+async def test_json_claims_default_to_leaves():
     doc = json_doc('{"decision": "approved", "score": 3, "flag": false, "note": null, "empty": "", "list": ["x", {"y": "z"}]}')
     assert doc.claims() == [doc.locate(p) for p in ["/decision", "/score", "/flag", "/list/0", "/list/1/y"]]
     assert doc.claims() == [JsonLocator(p) for p in [(0,), (1,), (2,), (5, 0), (5, 1, 0)]]
 
 
-def test_json_locators():
+async def test_json_locators():
     doc = json_doc('{"a": "hello", "b": 2}')
     assert doc.check(JsonLocator((0,), (1, 3))) is None
     assert doc.text(JsonLocator((0,), (1, 3))) == "el"
@@ -128,7 +128,7 @@ def test_json_locators():
     assert "past the string at '/a'" in _problem(doc, JsonLocator((0,), (0, 9)))
 
 
-def test_json_locators_are_positions_and_translate_to_and_from_pointers():
+async def test_json_locators_are_positions_and_translate_to_and_from_pointers():
     # Positions are the order keys are written in, whatever the keys look like; they hold none of them.
     doc = json_doc('{"10": "ten", "2": {"Jordan Avery": ["x", "y"]}, "": 1, "a/b~c": true}')
     assert doc.locate("/10") == JsonLocator((0,))
@@ -145,12 +145,12 @@ def test_json_locators_are_positions_and_translate_to_and_from_pointers():
         doc.locate("/a~2")
 
 
-def test_json_search_ignores_escapes():
-    [m] = json_doc('{"q": "say \\"hi\\" now"}').search('"hi"')
+async def test_json_search_ignores_escapes():
+    [m] = (json_doc('{"q": "say \\"hi\\" now"}')).search('"hi"')
     assert m.locator == JsonLocator((0,), (4, 8))
 
 
-def test_json_search_finds_whole_numbers_and_booleans():
+async def test_json_search_finds_whole_numbers_and_booleans():
     doc = json_doc('{"a1c": 7.20, "n": 12, "diabetic": true, "on": false, "x": null, "note": "A1c 7.2"}')
 
     def found(phrase: str) -> list[Locator]:
@@ -167,7 +167,7 @@ def test_json_search_finds_whole_numbers_and_booleans():
     assert (m.snippet, m.context) == ("true", KeysContext(()))
 
 
-def test_json_numbers_keep_how_they_were_written():
+async def test_json_numbers_keep_how_they_were_written():
     from bond.authoring.jsonmarkup import canonical
 
     written = '{"a": 7.20, "b": 1e3, "c": -0, "d": [1.50]}'
@@ -209,7 +209,7 @@ def test_every_format_has_one_registry_entry():
     assert spec(Format.JSON).media_type == "application/json"
 
 
-def test_a_document_says_where_a_locator_is_and_what_is_around_it():
+async def test_a_document_says_where_a_locator_is_and_what_is_around_it():
     md = MarkdownDoc("# Policy\n\n## Criteria\n\nAt least 6 weeks of notice.\n")
     start = md.content.index("6 weeks")
     loc = TextLocator(start, start + 7)

@@ -62,6 +62,7 @@ known-first-party = ["bond", "case_001", "conftest"]
 testpaths = ["tests"]
 # the examples are importable from tests, as case_001 and seed
 pythonpath = ["examples"]
+anyio_mode = "auto"
 
 [tool.ty.environment]
 # pytest puts examples/ on sys.path (see pythonpath above) so tests can import case_001

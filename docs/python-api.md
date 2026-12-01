@@ -3,33 +3,38 @@
 A `Bond` is one workspace. See [Concepts](concepts.md) for what versions, citations and locators are.
 
 Bond is async: it reads its host by awaiting it ([hosts.md](hosts.md)), so every method that reads or writes is a
-coroutine, awaited where the caller has an event loop (an agent, a web server). Scripts, notebooks, tests and command
-lines use `bond.sync`, the same API with each call run to its result; the examples here use it.
+coroutine. A script runs its `main` with `asyncio.run` once; a notebook awaits Bond at the top level.
 
 ```python
+import asyncio
+
 from bond import Citation, CitationKind, Ref, TextLocator, VersionLocator
 from bond.folder import Folder
-from bond.sync import Bond
 
-bond = Bond(Folder("./cases/case-001").bond())  # a folder of files, as a workspace; any other host:
-                                                # bond.api.Bond(resolver, workspace, keep=...), see hosts.md
 
-policy = bond.ingest("policy", "policy.md", title="Policy IP-112")   # a source throughout, filed as "policy"
-[hit] = bond.search("at least 6 weeks of written notice")     # discovery and citing in one
+async def main() -> None:
+    bond = Folder("./cases/case-001").bond()  # a folder of files, as a workspace; any other host:
+                                              # bond.Bond(resolver, workspace, keep=...), see hosts.md
 
-content = "Policy requires at least 6 weeks of written notice."
-cite = [Citation(CitationKind.PARAPHRASE, claim=TextLocator(0, len(content)), supports=[hit.ref])]
-plan = bond.plan_write("note", content, cite)                # checked now, nothing stored; WriteError with every issue
-result = bond.commit(plan)                                   # the write itself (write_document does both)
+    policy = await bond.ingest("policy", "policy.md", title="Policy IP-112")  # a source throughout, filed as "policy"
+    [hit] = await bond.search("at least 6 weeks of written notice")    # discovery and citing in one
 
-bond.citations(result.version)                                       # one hop
-bond.trace(Ref(result.version, TextLocator(0, len(content))))        # all the way down
-bond.check_support(Ref(result.version, VersionLocator())).status     # does it all rest on declared sources?
+    content = "Policy requires at least 6 weeks of written notice."
+    cite = [Citation(CitationKind.PARAPHRASE, claim=TextLocator(0, len(content)), supports=[hit.ref])]
+    plan = await bond.plan_write("note", content, cite)    # checked now, nothing stored; WriteError with every issue
+    result = await bond.commit(plan)                       # the write itself (write_document does both)
 
-# The next version of a document names the head it started from, so concurrent writers can't overwrite each other.
-edited = "Policy requires six weeks of written notice."
-bond.write_document("note", edited, [Citation(CitationKind.PARAPHRASE, TextLocator(0, len(edited)), [hit.ref])],
-                    base=result.version)
+    await bond.citations(result.version)                                    # one hop
+    await bond.trace(Ref(result.version, TextLocator(0, len(content))))     # all the way down
+    (await bond.check_support(Ref(result.version, VersionLocator()))).status  # all resting on declared sources?
+
+    # The next version of a document names the head it started from, so concurrent writers can't overwrite each other.
+    edited = "Policy requires six weeks of written notice."
+    await bond.write_document("note", edited, [Citation(CitationKind.PARAPHRASE, TextLocator(0, len(edited)), [hit.ref])],
+                              base=result.version)
+
+
+asyncio.run(main())
 ```
 
 ## Evidence
@@ -47,14 +52,11 @@ bond.write_document("note", edited, [Citation(CitationKind.PARAPHRASE, TextLocat
 | `verify(version, policy=STRICT)` | Check a version and every version beneath it: recompute their hashes and ids, and run the write checks again on each as it was written. Returns the issues found, each naming its version (none if intact). |
 | `blob(version)`, `text(ref)` | A version's raw bytes; the text a reference addresses (`Ref(v, VersionLocator())` for all of it). A version whose stored bytes are missing or malformed raises `CorruptVersion`; `verify` reports it instead. |
 
-Lower-level reads for tools built on Bond (version records, the documents a version is filed in, where a span is and the text around it, claim units, JSON Pointers) are functions in `bond.details` (`bond.sync.details` from sync code).
+Lower-level reads for tools built on Bond (version records, the documents a version is filed in, where a span is and the text around it, claim units, JSON Pointers) are coroutine functions in `bond.details`.
 
-### Async and sync
+### Async
 
-| Where | Use |
-|---|---|
-| Code with an event loop: an agent's tools, a web server, an MCP server | `bond.api.Bond` and `bond.authoring.Tools`: `await bond.search(...)`, `await tools.write(...)` |
-| Scripts, notebooks, tests, command lines | `bond.sync.Bond(engine)`, `bond.sync.Tools(bond)`, `bond.sync.details`, and `bond.sync.call(fn, ...)` for any other of Bond's coroutine functions (`import_reducto`, say): each runs to its result on an event loop of its own. Not for use inside a running loop, which awaits Bond itself. |
+There is one API, and it is async: `await bond.search(...)`, `await tools.write(...)`, `await details.version(...)`. Code with an event loop (an agent's tools, a web server, an MCP server) awaits it directly. A script or command line enters a loop once, at its entry point (`asyncio.run(main())`, as `bond`'s own commands and the examples do); a notebook already runs one, and awaits Bond at the top level. Bond keeps nothing tied to one event loop, so a host that does (a connection pool, say) is opened inside the loop that uses it.
 
 Within one call, Bond reads each thing it needs from its host once, in batches, however many lookups the call makes; concurrent calls (`asyncio.gather`) each read in their own view.
 

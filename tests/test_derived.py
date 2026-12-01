@@ -15,10 +15,10 @@ from unittest.mock import patch
 import pytest
 
 from bond import Format, derived, parsers
+from bond.authoring import Tools
 from bond.folder import Folder
 from bond.ids import hash_bytes
 from bond.parsers import Malformed
-from bond.sync import Bond, Tools
 
 TEXT = b"# Policy\n\nA needed repair still not made after at least 6 weeks of written notice.\n"
 
@@ -42,12 +42,12 @@ def counting_parses() -> tuple[list[Format], AbstractContextManager[object]]:
     return calls, patch.object(derived, "parse", counted)
 
 
-def test_engines_opened_one_after_another_parse_a_version_once(tmp_path: Path):
+async def test_engines_opened_one_after_another_parse_a_version_once(tmp_path: Path):
     (tmp_path / "policy.md").write_bytes(TEXT)
     calls, counting = counting_parses()
     with counting:
         for _ in range(3):
-            assert Tools(Bond(Folder(tmp_path).bond())).search("written notice")
+            assert await Tools(Folder(tmp_path).bond()).search("written notice")
     assert calls == [Format.MARKDOWN]
 
 
@@ -78,7 +78,7 @@ def test_the_budget_bounds_what_is_kept_and_the_oldest_go_first():
         derived.set_budget(-1)
 
 
-def test_search_normalizes_a_documents_text_once(tmp_path: Path):
+async def test_search_normalizes_a_documents_text_once(tmp_path: Path):
     (tmp_path / "policy.md").write_bytes(TEXT)
     texts: list[str] = []
     normalize = parsers.normalize
@@ -89,7 +89,7 @@ def test_search_normalizes_a_documents_text_once(tmp_path: Path):
 
     with patch.object(parsers, "normalize", counted):
         for phrase in ("written notice", "repair", "6 weeks"):
-            assert Tools(Bond(Folder(tmp_path).bond())).search(phrase)
+            assert await Tools(Folder(tmp_path).bond()).search(phrase)
     content = TEXT.decode()
     assert texts.count(content) == 1  # the document, once; each phrase is normalized as it's searched
     assert len(texts) == 4
