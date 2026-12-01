@@ -176,10 +176,10 @@ def create_server(
         """Show a document to the person you're working with, in the chat, where they can follow any claim to
         what it rests on. Use it to present a document; read() is for reading one yourself."""
         bond = served.open(workspace)
-        found = bond.find(document)
+        found = await bond.find(document)
         if found is None:
             raise authoring.ToolError(f"there's no document named {document!r} in {workspace!r}")
-        return Shown(document, bond.check_support(Ref(found.head, VersionLocator()), limit=SUPPORT_LIMIT).status)
+        return Shown(document, (await bond.check_support(Ref(found.head, VersionLocator()), limit=SUPPORT_LIMIT)).status)
 
     viewed = [t for t in authoring_ if t.name in VIEWED] + [ServedTool(reported(show), "show", READING), *tools]
     apps, guard = attach_view(view, viewed, served=served, extend=extend)
@@ -213,15 +213,14 @@ def authoring_tools(served: Served) -> list[ServedTool]:
     def tools(workspace: str) -> Tools:
         return served.tools(workspace)
 
-    # Tools are async, so calls run one at a time on the event loop, as an agent makes them. Bond is
-    # safe to share across threads, so this keeps calls in order rather than keeping Bond safe.
+    # Tools are async, as Bond is: each awaits its workspace's reads on the server's event loop.
 
     @tool(reading)
     async def documents(workspace: str, from_workspace: str | None = None) -> list[Listing]:
         """Every document in `workspace`, oldest first, with the format of its current version (a PDF has no text
         of its own: its text is cited through a transcription); or, with `from_workspace`, the documents of a
         workspace `workspace` links to, which you can read, search and cite from `workspace`."""
-        return tools(workspace).documents(from_workspace)
+        return await tools(workspace).documents(from_workspace)
 
     @tool(reading)
     async def read(workspace: str, document: str, from_workspace: str | None = None,
@@ -234,7 +233,7 @@ def authoring_tools(served: Served) -> list[ServedTool]:
         their handles point at: the text edit() changes, so read this way before editing. A source with no text
         of its own (a PDF) names the documents that transcribe it instead.
         """
-        return tools(workspace).read(document, from_workspace, citations)
+        return await tools(workspace).read(document, from_workspace, citations)
 
     @tool(reading)
     async def search(workspace: str, phrases: list[str], document: str | None = None, within: str | None = None,
@@ -248,7 +247,7 @@ def authoring_tools(served: Served) -> list[ServedTool]:
         workspace it is in, where it is, the text around it (the match marked ▸like this◂), the handle of the
         passage it sits in, its support status and the kinds of citation over it.
         """
-        return tools(workspace).search(phrases, document, within, limit, from_workspace)
+        return await tools(workspace).search(phrases, document, within, limit, from_workspace)
 
     @tool(reading)
     async def trace(workspace: str, handle: str, limit: int = 30) -> Chain:
@@ -261,7 +260,7 @@ def authoring_tools(served: Served) -> list[ServedTool]:
         directly, wherever it is. When truncated, trace a handle that was cut off; versions listed as
         unreachable are in no workspace `workspace` links to now.
         """
-        return tools(workspace).trace(handle, limit)
+        return await tools(workspace).trace(handle, limit)
 
 
 
@@ -279,7 +278,7 @@ def authoring_tools(served: Served) -> list[ServedTool]:
         stop the write.
         """
         fmt = Format(format) if format is not None else None
-        return tools(workspace).write(document, draft, base, dry_run, fmt)
+        return await tools(workspace).write(document, draft, base, dry_run, fmt)
 
     @tool(writing)
     async def edit(workspace: str, document: str, edits: list[Edit], base: str, dry_run: bool = False) -> Outcome:
@@ -288,7 +287,7 @@ def authoring_tools(served: Served) -> list[ServedTool]:
         Each edit's `old` must occur exactly once in the text (tags included), unless replace_all. Every
         edit must apply and the result must pass, or nothing is written.
         """
-        return tools(workspace).edit(document, edits, base, dry_run)
+        return await tools(workspace).edit(document, edits, base, dry_run)
 
     return listed
 

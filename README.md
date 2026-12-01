@@ -46,18 +46,26 @@ The agent gets the authoring tools (`documents`, `read`, `search`, `trace`, `wri
 ### Use it from Python
 
 ```python
+import asyncio
+
 from bond import Citation, CitationKind, Ref, TextLocator, VersionLocator
 from bond.folder import Folder
 
-bond = Folder("./cases/case-001").bond()                   # a folder of files, as a workspace
-bond.ingest("policy.md", "fixtures/policy_ip112.md")       # a source, filed as "policy.md"
-[hit] = bond.search("at least 6 weeks of written notice")
 
-note = "Policy requires at least 6 weeks of written notice."
-result = bond.write_document("note.md", note, [Citation(CitationKind.PARAPHRASE, TextLocator(0, len(note)), [hit.ref])])
+async def main() -> None:                                    # Bond is async: a script enters a loop once
+    bond = Folder("./cases/case-001").bond()                 # a folder of files, as a workspace
+    await bond.ingest("policy.md", "fixtures/policy_ip112.md")  # a source, filed as "policy.md"
+    [hit] = await bond.search("at least 6 weeks of written notice")
 
-bond.check_support(Ref(result.version, VersionLocator())).status   # SupportStatus.SUPPORTED
-bond.write_document("other.md", "An uncited claim.", [])              # raises WriteError: no citation covers 'An uncited claim.'
+    note = "Policy requires at least 6 weeks of written notice."
+    cited = [Citation(CitationKind.PARAPHRASE, TextLocator(0, len(note)), [hit.ref])]
+    result = await bond.write_document("note.md", note, cited)
+
+    (await bond.check_support(Ref(result.version, VersionLocator()))).status  # SupportStatus.SUPPORTED
+    await bond.write_document("other.md", "An uncited claim.", [])  # WriteError: no citation covers 'An uncited claim.'
+
+
+asyncio.run(main())
 ```
 
 ### See it

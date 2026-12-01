@@ -9,22 +9,22 @@ from bond import SupportStatus
 from bond.authoring import Edit, Tools
 
 case.set_links([policies])                            # the host's decision: case may cite policies
-tools = Tools(case)                                   # policy: AGENT_POLICY by default
-tools.read("fax_case_001.reducto")                    # the whole document as it is, to read before citing
+tools = Tools(case)                                   # policy: AGENT_POLICY by default; every tool is a coroutine
+await tools.read("fax_case_001.reducto")                    # the whole document as it is, to read before citing
 
-hits = tools.search("No significant damage to other rooms.", document="fax_case_001.reducto")
+hits = await tools.search("No significant damage to other rooms.", document="fax_case_001.reducto")
 hit = next(h for h in hits if h.support is SupportStatus.SUPPORTED)
 # hit.handle "d246983a71c5/result/chunks/1/blocks/4/content@131-168" (the exact span), hit.kinds ["transcription"],
 # hit.where "page 2 · /result/chunks/1/blocks/4/content", the text around it, and the handle of its passage.
 # The same words also appear, unsourced, in Reducto's chunk-level text: those hits come back "unsupported".
 
-out = tools.write("notes", f'<bond:cite kind="quote" from="{hit.handle}">No significant damage to other rooms.</bond:cite>')
+out = await tools.write("notes", f'<bond:cite kind="quote" from="{hit.handle}">No significant damage to other rooms.</bond:cite>')
 # Written(base="…", advanced=True, support=SupportStatus.SUPPORTED): the base for the next change, and whether it all
 # rests on sources; or Refused(issues=[…]), every issue in the agent's terms, with nothing written
 
-tools.trace(hit.handle)            # support status and reasons, then what it rests on, hop by hop: the OCR's text, a region of page 2
-tagged = tools.read("notes", citations=True)   # the text with its citations as tags, the evidence, and its base
-tools.edit("notes", [Edit(old="…", new="…")], tagged.base)    # find-and-replace on tagged.text
+await tools.trace(hit.handle)      # support status and reasons, then what it rests on, hop by hop: the OCR's text, a region of page 2
+tagged = await tools.read("notes", citations=True)   # the text with its citations as tags, the evidence, and its base
+await tools.edit("notes", [Edit(old="…", new="…")], tagged.base)    # find-and-replace on tagged.text
 ```
 
 | Tool | Does |

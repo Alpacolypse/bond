@@ -35,14 +35,14 @@ ROSTER = "Zelphine Quarrow,CL-QX7731\nWexmoor Tenants Union,1961-04-17\n"
 
 
 @pytest.fixture(params=["001", "003"])
-def store(bond: Bond, request) -> Bond:
+async def store(bond: Bond, request) -> Bond:
     """The demo store, plus adversarial sources and an agent's writes about them."""
-    seed.seed(bond, request.param)
-    written_by_pypdf = transcribe(bond, f"fax_case_{request.param}")  # the fax's own text layer, too
+    await seed.seed(bond, request.param)
+    written_by_pypdf = await transcribe(bond, f"fax_case_{request.param}")  # the fax's own text layer, too
     assert written_by_pypdf.advanced
-    bond.ingest("intake/Zelphine Quarrow (CL-QX7731).json", json.dumps(INTAKE).encode(), format=Format.JSON)
-    bond.ingest("roster/Wexmoor Tenants Union.csv", ROSTER.encode(), format=Format.CSV)
-    bond.ingest(
+    await bond.ingest("intake/Zelphine Quarrow (CL-QX7731).json", json.dumps(INTAKE).encode(), format=Format.JSON)
+    await bond.ingest("roster/Wexmoor Tenants Union.csv", ROSTER.encode(), format=Format.CSV)
+    await bond.ingest(
         "notes/Zelphine Quarrow.md",
         b"# Zelphine Quarrow\n\nMet at Wexmoor Tenants Union on 1961-04-17 (CL-QX7731).\n",
         format=Format.MARKDOWN,
@@ -51,25 +51,25 @@ def store(bond: Bond, request) -> Bond:
 
     tools = Tools(bond, AGENT_POLICY)
 
-    def handle(phrase: str, document: str) -> str:
-        [hit] = tools.search(phrase, document=document)
+    async def handle(phrase: str, document: str) -> str:
+        [hit] = await tools.search(phrase, document=document)
         return hit.handle
 
     # The JSON source's handles name its values by keys that are data: /clients/CL-QX7731/name.
-    name = handle("Zelphine Quarrow", "intake/Zelphine Quarrow (CL-QX7731).json")
-    union = handle("Wexmoor Tenants Union", "intake/Zelphine Quarrow (CL-QX7731).json")
+    name = await handle("Zelphine Quarrow", "intake/Zelphine Quarrow (CL-QX7731).json")
+    union = await handle("Wexmoor Tenants Union", "intake/Zelphine Quarrow (CL-QX7731).json")
     assert "CL-QX7731" in name
     markdown = (f'<bond:cite kind="unsourced">Visit summary</bond:cite>\n\n'
                 f'<bond:cite kind="quote" from="{name}">Zelphine Quarrow</bond:cite> '
-                f'<bond:cite kind="paraphrase" from="{union} {handle("Met at Wexmoor", "notes/Zelphine Quarrow.md")}">'
+                f'<bond:cite kind="paraphrase" from="{union} {await handle("Met at Wexmoor", "notes/Zelphine Quarrow.md")}">'
                 f'was met at Wexmoor Tenants Union.</bond:cite>\n')
-    written(tools.write("summaries/Zelphine Quarrow.md", markdown))
+    written(await tools.write("summaries/Zelphine Quarrow.md", markdown))
     draft = {"CL-QX7731": {"Zelphine Quarrow": {"$bond": {"cite": {"kind": "quote", "from": name}},
                                                  "value": "Zelphine Quarrow"}}}
-    written(tools.write("summaries/CL-QX7731.json", json.dumps(draft), format=Format.JSON))
-    table = (f"\"<bond:cite kind='quote' from='{handle('Zelphine Quarrow', 'roster/Wexmoor Tenants Union.csv')}'/>"
+    written(await tools.write("summaries/CL-QX7731.json", json.dumps(draft), format=Format.JSON))
+    table = (f"\"<bond:cite kind='quote' from='{await handle('Zelphine Quarrow', 'roster/Wexmoor Tenants Union.csv')}'/>"
              "Zelphine Quarrow\"\n")
-    written(tools.write("summaries/roster.csv", table, format=Format.CSV))
+    written(await tools.write("summaries/roster.csv", table, format=Format.CSV))
     return bond
 
 
@@ -84,12 +84,12 @@ def assert_closed_locator(d: Mapping[str, JsonValue]) -> None:
         assert all(isinstance(n, (int, float)) and not isinstance(n, bool) for n in values), (key, value)
 
 
-def test_words_offered_as_tag_attributes_are_refused(store):
+async def test_words_offered_as_tag_attributes_are_refused(store):
     tools = Tools(store, AGENT_POLICY)
     for draft in ['<bond:cite kind="unsourced" reason="Zelphine Quarrow\'s birth date">Born</bond:cite>\n',
                   '<bond:cite kind="unsourced" author="Dr. Lena Okoro">Noted</bond:cite>\n',
                   '<bond:cite kind="unsourced" producer="Zelphine Quarrow">Read</bond:cite>\n']:
-        [issue] = refused(tools.write("attempts/attr.md", draft))
+        [issue] = refused(await tools.write("attempts/attr.md", draft))
         assert "which a tag doesn't take" in issue
 
 
@@ -125,13 +125,13 @@ def test_every_record_value_is_a_hash_an_enum_a_number_or_a_registered_id(store)
         assert not [w for w in WORDS if w in text], r
 
 
-def test_the_words_are_in_the_store_so_their_absence_from_records_means_something(store):
+async def test_the_words_are_in_the_store_so_their_absence_from_records_means_something(store):
     filing = " ".join(json.dumps(v, ensure_ascii=False) for v in kept(store, "documents"))
     assert "Zelphine Quarrow" in filing and "CL-QX7731" in filing  # document names and a title are filing
     # And the content itself is the agent's to read, through the version.
-    [summary] = [d for d in store.documents() if d.name == "summaries/CL-QX7731.json"]
-    text = store.text(Ref(summary.head, VersionLocator()))
+    [summary] = [d for d in await store.documents() if d.name == "summaries/CL-QX7731.json"]
+    text = await store.text(Ref(summary.head, VersionLocator()))
     assert text is not None and "CL-QX7731" in text
-    [cited] = store.citations(summary.head)
-    assert details.pointer(store, Ref(summary.head, cited.claim)) == "/CL-QX7731/Zelphine Quarrow"
-    assert "CL-QX7731" in details.pointer(store, cited.supports[0])
+    [cited] = await store.citations(summary.head)
+    assert await details.pointer(store, Ref(summary.head, cited.claim)) == "/CL-QX7731/Zelphine Quarrow"
+    assert "CL-QX7731" in await details.pointer(store, cited.supports[0])

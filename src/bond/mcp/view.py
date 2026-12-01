@@ -174,7 +174,7 @@ def attach_view(
     @app_tool("view_head", READING)
     async def view_head(workspace: str, document: str) -> Head:
         """For Bond's view: the version a document now points at, to open the viewer at."""
-        found = opened(workspace).find(document)
+        found = await opened(workspace).find(document)
         if found is None:
             raise BondError(f"there's no document named {document!r} in {workspace!r}")
         return Head(found.head)
@@ -184,13 +184,13 @@ def attach_view(
         """For Bond's view: a version's bytes, a chunk at a time from offset."""
         bond = opened(workspace)
         v = VersionId(version)
-        data = bond.blob(v)
+        data = await bond.blob(v)
         if not 0 <= offset <= len(data):
             raise BondError(f"offset {offset} is outside the version's {len(data)} bytes")
         end = min(offset + BLOB_CHUNK, len(data))
         return BlobChunk(base64.b64encode(data[offset:end]).decode("ascii"), offset,
                          end if end < len(data) else None, len(data),
-                         spec(details.version(bond, v).format).media_type)
+                         spec((await details.version(bond, v)).format).media_type)
 
     # A big file comes in parts, as view_blob sends one out: hosts drop tool calls over ~150k characters. Parts
     # wait in a spool directory this process owns; an upload a restart interrupts is simply sent again.
@@ -232,7 +232,7 @@ def attach_view(
                            ) -> AddedSources:
         """For Bond's view: files the person picked, added to workspace as sources."""
         as_person(person)
-        result = add_sources(opened(workspace), [NewSource(f.name, received(f)) for f in files],
+        result = await add_sources(opened(workspace), [NewSource(f.name, received(f)) for f in files],
                              update=update)
         for f in files:
             spooled(f.upload).unlink(missing_ok=True)

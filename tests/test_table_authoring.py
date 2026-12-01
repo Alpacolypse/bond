@@ -14,13 +14,13 @@ from bond.locators import CsvLocator
 from conftest import local, refused, written
 
 
-def head(bond: Bond, document: str) -> VersionId:
+async def head(bond: Bond, document: str) -> VersionId:
     """The version a document now points at: what the last write of it stored."""
-    return bond.document(document).head
+    return (await bond.document(document)).head
 
 
-def content(bond: Bond, version: VersionId) -> str:
-    text = bond.text(Ref(version, VersionLocator()))
+async def content(bond: Bond, version: VersionId) -> str:
+    text = await bond.text(Ref(version, VersionLocator()))
     assert text is not None
     return text
 
@@ -38,8 +38,8 @@ def cell(row: int, column: int, start: int | None = None, end: int | None = None
 
 
 @pytest.fixture
-def claims(bond: Bond):
-    return bond.ingest("expenses_case_001", FIXTURE).version
+async def claims(bond: Bond):
+    return (await bond.ingest("expenses_case_001", FIXTURE)).version
 
 
 def handle(claims: VersionId, locator: CsvLocator) -> str:
@@ -111,24 +111,24 @@ def test_render_refuses_what_a_table_draft_cant_show():
 # --- through the tools ------------------------------------------------------------------
 
 
-def test_an_agent_writes_a_cited_table(bond, claims):
+async def test_an_agent_writes_a_cited_table(bond, claims):
     tools = Tools(bond)  # the agent policy
     repair = handle(claims, cell(3, 4))
-    [hit] = tools.search("bathroom", document="expenses_case_001")
+    [hit] = await tools.search("bathroom", document="expenses_case_001")
     assert hit.support == "supported" and hit.kinds == [CitationKind.SOURCE]
     draft = (
         "\"<bond:cite kind='unsourced' on='row'/>code\",description\n"
         f"\"<bond:cite kind='quote' from='{repair}'/>R300\",\"<bond:cite kind='quote' from='{hit.handle}'>bathroom"
         "</bond:cite>, <bond:cite kind='unsourced'>ceiling</bond:cite>\"\n"
     )
-    written(tools.write("rollup", draft, format=Format.CSV))
-    version = head(bond, "rollup")
-    assert content(bond, version) == "code,description\nR300,\"bathroom, ceiling\"\n"
-    claims_cited = {s.locator for c in bond.citations(version) for s in c.supports}
+    written(await tools.write("rollup", draft, format=Format.CSV))
+    version = await head(bond, "rollup")
+    assert await content(bond, version) == "code,description\nR300,\"bathroom, ceiling\"\n"
+    claims_cited = {s.locator for c in await bond.citations(version) for s in c.supports}
     assert claims_cited == {cell(3, 4), hit_locator(bond, hit.handle)}
-    reading = tools.read("rollup", citations=True)
-    again = written(tools.write("rollup", reading.text, reading.base))
-    assert (head(bond, "rollup"), again.advanced) == (version, False)
+    reading = await tools.read("rollup", citations=True)
+    again = written(await tools.write("rollup", reading.text, reading.base))
+    assert (await head(bond, "rollup"), again.advanced) == (version, False)
 
 
 def hit_locator(bond: Bond, h: str) -> CsvLocator:
@@ -138,8 +138,8 @@ def hit_locator(bond: Bond, h: str) -> CsvLocator:
     return named.locator
 
 
-def test_an_uncited_cell_is_named_by_its_row_and_column(bond, claims):
-    assert refused(Tools(bond).write("t", "code\nR300\n", format=Format.CSV, dry_run=True)) == [
+async def test_an_uncited_cell_is_named_by_its_row_and_column(bond, claims):
+    assert refused(await Tools(bond).write("t", "code\nR300\n", format=Format.CSV, dry_run=True)) == [
         "no citation covers 'code' at row 1, column 1 (tag it in its cell: <bond:cite …>part of it</bond:cite>, or a "
         "self-closing <bond:cite …/> for the whole cell (with on='row' or on='column' for its row or column): a quote "
         'or paraphrase citing a handle from search(), or kind "unsourced" if you made it up; or remove it)',
@@ -157,47 +157,47 @@ R300,"Ceiling repair, bathroom"
 """
 
 
-def test_citations_move_with_the_cells_they_sit_in(bond, claims):
+async def test_citations_move_with_the_cells_they_sit_in(bond, claims):
     # A table whose cells quote the expense log: rows 1-3 here are its rows 1-3, columns 4 and 5.
     citations = [Citation(CitationKind.UNSOURCED, CsvLocator(row=0), [])]
     citations += [Citation(CitationKind.QUOTE, cell(r, c), [Ref(claims, cell(r, 4 + c))]) for r in (1, 2, 3) for c in (0, 1)]
-    bond.write_document("codes", CODES.encode(), citations, format=Format.CSV)
+    await bond.write_document("codes", CODES.encode(), citations, format=Format.CSV)
     tools = Tools(bond)
-    reading = tools.read("codes", citations=True)
+    reading = await tools.read("codes", citations=True)
     header, rental, visit, repair = reading.text.splitlines(keepends=True)
     # Moving a row moves its citations: the repair row, now first, still quotes the expense log's repair line.
-    written(tools.edit("codes", [Edit(rental + visit + repair, repair + rental + visit)], reading.base))
-    by_claim = {c.claim: c.supports for c in bond.citations(head(bond, "codes"))}
+    written(await tools.edit("codes", [Edit(rental + visit + repair, repair + rental + visit)], reading.base))
+    by_claim = {c.claim: c.supports for c in await bond.citations(await head(bond, "codes"))}
     assert by_claim[cell(1, 0)] == [Ref(claims, cell(3, 4))] and by_claim[cell(3, 1)] == [Ref(claims, cell(2, 5))]
     # Deleting a row deletes its citations with it.
-    reading = tools.read("codes", citations=True)
-    written(tools.edit("codes", [Edit(reading.text.splitlines(keepends=True)[3], "")], reading.base))
-    assert {c.claim.row for c in bond.citations(head(bond, "codes")) if isinstance(c.claim, CsvLocator)} == {0, 1, 2}
+    reading = await tools.read("codes", citations=True)
+    written(await tools.edit("codes", [Edit(reading.text.splitlines(keepends=True)[3], "")], reading.base))
+    assert {c.claim.row for c in await bond.citations(await head(bond, "codes")) if isinstance(c.claim, CsvLocator)} == {0, 1, 2}
     # Inserting a column moves the cells after it: the agent adds its cell, cited, to every row.
-    reading = tools.read("codes", citations=True)
+    reading = await tools.read("codes", citations=True)
     lines = reading.text.splitlines(keepends=True)
     edits = [Edit(lines[0], "\"<bond:cite kind='unsourced' on='column'/>line\"," + lines[0])]
     edits += [Edit(line, f"{n}," + line) for n, line in enumerate(lines[1:], 1)]
-    written(tools.edit("codes", edits, reading.base))
-    by_claim = {c.claim: c.supports for c in bond.citations(head(bond, "codes"))}
+    written(await tools.edit("codes", edits, reading.base))
+    by_claim = {c.claim: c.supports for c in await bond.citations(await head(bond, "codes"))}
     assert CsvLocator(column=0) in by_claim and by_claim[cell(1, 1)] == [Ref(claims, cell(3, 4))]
 
 
-def test_every_seeded_table_written_with_citations_round_trips(tmp_path):
+async def test_every_seeded_table_written_with_citations_round_trips(tmp_path):
     bond = local(tmp_path / "store")
-    seed.seed(bond)
+    await seed.seed(bond)
     tools = Tools(bond, ALLOW_GAPS)
-    tables = [d for d in bond.documents() if details.version(bond, d.head).format in (Format.CSV, Format.TSV)
-              and not any(c.claim == VersionLocator() for c in bond.citations(d.head))]  # not sources
+    tables = [d for d in await bond.documents() if (await details.version(bond, d.head)).format in (Format.CSV, Format.TSV)
+              and not any(c.claim == VersionLocator() for c in await bond.citations(d.head))]  # not sources
     assert [d.name for d in tables] == ["expense_rollup_case_001"]
     for doc in tables:
-        reading = tools.read(doc.name, citations=True)
-        out = written(tools.write(doc.name, reading.text, reading.base))
-        assert (head(bond, doc.name), out.advanced) == (doc.head, False), doc.name
+        reading = await tools.read(doc.name, citations=True)
+        out = written(await tools.write(doc.name, reading.text, reading.base))
+        assert (await head(bond, doc.name), out.advanced) == (doc.head, False), doc.name
 
 
-def test_a_tsv_is_written_the_same_way(bond, claims):
+async def test_a_tsv_is_written_the_same_way(bond, claims):
     tools = Tools(bond)
     draft = f"<bond:cite kind='quote' from='{handle(claims, cell(3, 4))}'/>R300\tok\n"
-    written(tools.write("codes", draft.replace("\tok", "\t<bond:cite kind='unsourced'/>ok"), format=Format.TSV))
-    assert content(bond, head(bond, "codes")) == "R300\tok\n"
+    written(await tools.write("codes", draft.replace("\tok", "\t<bond:cite kind='unsourced'/>ok"), format=Format.TSV))
+    assert await content(bond, await head(bond, "codes")) == "R300\tok\n"

@@ -55,7 +55,7 @@ def citations(parse: bytes, pdf: VersionId) -> list[Citation]:
         raise OutputError(str(e)) from None
 
 
-def import_reducto(bond: Bond, pdf: bytes, parse: bytes, name: str) -> ImportResult:
+async def import_reducto(bond: Bond, pdf: bytes, parse: bytes, name: str) -> ImportResult:
     """Ingest a PDF into document `name` and write its Reducto parse as `name.reducto`.
 
     Each block's fields are cited to the page. `parse` is the vendor's JSON output, written byte-for-byte.
@@ -65,16 +65,16 @@ def import_reducto(bond: Bond, pdf: bytes, parse: bytes, name: str) -> ImportRes
     cited_before = JsonDoc.from_bytes(parse)
     if isinstance(cited_before, Malformed):
         raise OutputError(f"not a Reducto parse: {cited_before.reason}")
-    pdf_result = bond.ingest(name, pdf, format=Format.PDF, base=_head(bond, name))
+    pdf_result = await bond.ingest(name, pdf, format=Format.PDF, base=await _head(bond, name))
     parse_name = f"{name}.{NAME}"
-    parse_result = bond.write_document(parse_name, parse, citations(parse, pdf_result.version), format=Format.JSON,
-                                       base=_head(bond, parse_name))
+    parse_result = await bond.write_document(parse_name, parse, citations(parse, pdf_result.version), format=Format.JSON,
+                                       base=await _head(bond, parse_name))
     return ImportResult(pdf_result, parse_result)
 
 
-def _head(bond: Bond, name: str) -> VersionId | None:
+async def _head(bond: Bond, name: str) -> VersionId | None:
     """The head of the document with this name, or None if there is none yet."""
-    doc = bond.find(name)
+    doc = await bond.find(name)
     return None if doc is None else doc.head
 
 

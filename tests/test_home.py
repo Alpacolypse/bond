@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -19,9 +20,11 @@ def home(tmp_path) -> Home:
 
 
 def run(home: Home, *argv: str) -> int:
-    """Run a bond command against home."""
+    """Run a bond command against home, as a person does: on a thread of its own, with no event loop running (the
+    command runs one)."""
     command, *rest = argv
-    return main([command, *rest, "--home", str(home.root)])
+    with ThreadPoolExecutor(1) as pool:
+        return pool.submit(main, [command, *rest, "--home", str(home.root)]).result()
 
 
 def files(tmp_path: Path, **contents: str) -> dict[str, Path]:
@@ -41,7 +44,7 @@ def test_bond_home_is_the_platform_app_data_unless_moved(tmp_path):
     assert default_home({}, "linux") == Path.home() / ".local" / "share" / "bond"
 
 
-def test_a_workspace_is_a_folder_named_in_the_home(home, tmp_path):
+async def test_a_workspace_is_a_folder_named_in_the_home(home, tmp_path):
     for name in ("smith", "Smith, J (2026)"):
         home.create(name)
     assert home.names() == sorted(["smith", "Smith, J (2026)"])
@@ -49,7 +52,7 @@ def test_a_workspace_is_a_folder_named_in_the_home(home, tmp_path):
     mine = tmp_path / "My cases" / "Jones"
     assert home.create("jones", mine) == mine.resolve()  # a folder the person already keeps their files in
     (mine / "intake.md").write_text("Ceiling leak.\n")
-    assert [d.name for d in home.open("jones").documents()] == ["intake.md"]
+    assert [d.name for d in await home.open("jones").documents()] == ["intake.md"]
     for bad in ("", "   "):
         with pytest.raises(BondError, match="blank"):
             home.create(bad)
@@ -67,20 +70,20 @@ def test_new_makes_a_workspace_named_as_given_and_never_twice(home, capsys):
     assert "already a workspace named 'smith'" in capsys.readouterr().err
 
 
-def test_add_copies_files_in_as_sources_named_after_them_with_where_they_came_from(home, tmp_path, capsys):
+async def test_add_copies_files_in_as_sources_named_after_them_with_where_they_came_from(home, tmp_path, capsys):
     run(home, "new", "smith")
     given = files(tmp_path, fax_md="# Fax\n\nCeiling leak for six weeks.\n", notes_md="Letters twice weekly.\n")
     assert run(home, "add", "smith", str(given["fax.md"]), str(given["notes.md"])) == 0
     assert "added" in capsys.readouterr().out
     given["fax.md"].write_text("Changed after it was added.", encoding="utf-8")  # the copy in Bond stays as added
     bond = home.open("smith")
-    assert [d.name for d in bond.documents()] == ["fax.md", "notes.md"]
-    fax = bond.find("fax.md")
-    assert fax is not None and bond.blob(fax.head) == b"# Fax\n\nCeiling leak for six weeks.\n"
-    assert str(given["fax.md"].parent) not in str(bond.document("fax.md"))  # where it was on disk isn't kept
+    assert [d.name for d in await bond.documents()] == ["fax.md", "notes.md"]
+    fax = await bond.find("fax.md")
+    assert fax is not None and await bond.blob(fax.head) == b"# Fax\n\nCeiling leak for six weeks.\n"
+    assert str(given["fax.md"].parent) not in str(await bond.document("fax.md"))  # where it was on disk isn't kept
 
 
-def test_add_refuses_a_taken_name_unless_told_how_to_treat_it(home, tmp_path, capsys):
+async def test_add_refuses_a_taken_name_unless_told_how_to_treat_it(home, tmp_path, capsys):
     run(home, "new", "smith")
     first = files(tmp_path, fax_md="First fax.\n")["fax.md"]
     assert run(home, "add", "smith", str(first)) == 0
@@ -92,11 +95,11 @@ def test_add_refuses_a_taken_name_unless_told_how_to_treat_it(home, tmp_path, ca
     assert run(home, "add", "smith", str(first), "--update") == 0  # the same bytes again: nothing new
     assert "nothing added" in capsys.readouterr().out
     bond = home.open("smith")
-    assert [d.name for d in bond.documents()] == ["fax-2.md", "fax.md"]
-    assert len(bond.history("fax.md")) == 2
+    assert [d.name for d in await bond.documents()] == ["fax-2.md", "fax.md"]
+    assert len(await bond.history("fax.md")) == 2
 
 
-def test_add_checks_every_file_before_adding_any(home, tmp_path, capsys):
+async def test_add_checks_every_file_before_adding_any(home, tmp_path, capsys):
     run(home, "new", "smith")
     given = files(tmp_path, fax_md="Fax.\n", letter_docx="not really a docx")
     assert run(home, "add", "smith", str(given["fax.md"]), str(given["letter.docx"])) == 1
@@ -106,7 +109,7 @@ def test_add_checks_every_file_before_adding_any(home, tmp_path, capsys):
     assert run(home, "add", "smith", str(given["fax.md"]), str(given["fax.md"]), "--as", "x.md") == 1
     assert "--as names one file" in capsys.readouterr().err
     bond = home.open("smith")
-    assert bond.documents() == []
+    assert await bond.documents() == []
 
 
 def test_add_needs_a_workspace_that_exists(home, tmp_path, capsys):
@@ -154,7 +157,7 @@ def test_links_never_loop(home, capsys):
     assert home.links("public") == []
 
 
-def test_mcp_serves_workspaces_by_name_with_what_they_link_to(home, tmp_path):
+async def test_mcp_serves_workspaces_by_name_with_what_they_link_to(home, tmp_path):
     for name in ("smith", "jones", "criteria"):
         run(home, "new", name)
     run(home, "add", "criteria", str(files(tmp_path, mp112_md="Six weeks of written notice.\n")["mp112.md"]))
@@ -163,7 +166,7 @@ def test_mcp_serves_workspaces_by_name_with_what_they_link_to(home, tmp_path):
     assert served.names() == ["smith", "jones"]
     [criteria] = served.open("smith").links()
     assert criteria.workspace.name == "criteria" and served.open("jones").links() == []
-    assert [d.name for d in criteria.documents()] == ["mp112.md"]
+    assert [d.name for d in await criteria.documents()] == ["mp112.md"]
     run(home, "link", "jones", "--to", "criteria")  # a link made while serving counts from the next call
     assert [b.workspace.name for b in served.open("jones").links()] == ["criteria"]
 
@@ -204,7 +207,7 @@ def test_grant_mode_takes_its_workspaces_from_grants_alone(home, capsys):
     assert "--link goes with --workspace" in capsys.readouterr().err
 
 
-def test_bond_transcribe_reads_a_pdfs_text_layer_or_writes_a_producers_output(home, capsys):
+async def test_bond_transcribe_reads_a_pdfs_text_layer_or_writes_a_producers_output(home, capsys):
     run(home, "new", "smith")
     run(home, "add", "smith", str(FIXTURES / "fax_case_001.pdf"))
     capsys.readouterr()
@@ -224,5 +227,5 @@ def test_bond_transcribe_reads_a_pdfs_text_layer_or_writes_a_producers_output(ho
     assert run(home, "transcribe", "smith", "fax_case_001.pdf.pypdf") == 1
     assert "which has text of its own" in capsys.readouterr().err
     smith = home.open("smith")
-    assert [d.name for d in smith.documents()] == [
+    assert [d.name for d in await smith.documents()] == [
         "fax_case_001.pdf", "fax_case_001.pdf.pypdf", "fax_case_001.pdf.reducto"]

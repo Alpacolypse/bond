@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from itertools import pairwise
 from typing import Protocol
@@ -26,12 +27,16 @@ from .parsers import ParsedDoc
 class Graph(Protocol):
     """What a support check reads: a workspace's versions, parsed, and the citations they were written with."""
 
-    def parsed(self, version: VersionId) -> ParsedDoc | None:
+    async def parsed(self, version: VersionId) -> ParsedDoc | None:
         """A version, parsed; None if it is in neither the workspace nor any it links to."""
         ...
 
-    def citations(self, version: VersionId) -> list[StoredCitation]:
+    async def citations(self, version: VersionId) -> list[StoredCitation]:
         """The citations a version the workspace can read was written with."""
+        ...
+
+    async def prefetch(self, versions: Sequence[VersionId]) -> None:
+        """Read what these versions need in one batch, before the walk looks at them one by one."""
         ...
 
 
@@ -124,12 +129,12 @@ class Walk:
     report: SupportReport
 
 
-def check_support(graph: Graph, root: Ref, max_depth: int | None, limit: int) -> SupportReport:
+async def check_support(graph: Graph, root: Ref, max_depth: int | None, limit: int) -> SupportReport:
     """The support report of one walk from root (see walk)."""
-    return walk(graph, root, max_depth, limit).report
+    return (await walk(graph, root, max_depth, limit)).report
 
 
-def walk(graph: Graph, root: Ref, max_depth: int | None, limit: int) -> Walk:
+async def walk(graph: Graph, root: Ref, max_depth: int | None, limit: int) -> Walk:
     """Read each distinct reference at most once, breadth first, recording the trace it follows; then evaluate the
     graph without recursion.
 
@@ -158,10 +163,15 @@ def walk(graph: Graph, root: Ref, max_depth: int | None, limit: int) -> Walk:
         if item not in issues:
             issues.append(item)
 
+    fetched: set[VersionId] = set()
     while pending:
+        if pending[0][0].version not in fetched:  # a new level: read every version waiting, in one batch
+            level = [r.version for r, _ in pending if r.version not in fetched]
+            await graph.prefetch(level)
+            fetched.update(level)
         ref, depth = pending.popleft()
         node = nodes[ref]
-        doc = graph.parsed(ref.version)
+        doc = await graph.parsed(ref.version)
         if doc is None:
             node.fixed = S.UNKNOWN
             issue(ref, R.UNREACHABLE, ref)
@@ -171,7 +181,7 @@ def walk(graph: Graph, root: Ref, max_depth: int | None, limit: int) -> Walk:
             issue(ref, R.INVALID_REFERENCE, ref)
             continue
         if ref.version not in owned:
-            owned[ref.version] = graph.citations(ref.version)
+            owned[ref.version] = await graph.citations(ref.version)
         citations = [c for c in owned[ref.version] if overlaps(c.claim, ref.locator)]
         if citations and max_depth is not None and depth >= max_depth:  # reached, but not stepped into
             node.fixed = S.UNKNOWN

@@ -75,36 +75,36 @@ def test_srg_that_does_not_parse_is_malformed_with_the_parsers_reason():
     assert isinstance(parse(Format.SRG, b"path p: undeclared => nowhere"), SrgDoc)
 
 
-def test_srg_is_named_by_its_suffix(bond: Bond, tmp_path):
+async def test_srg_is_named_by_its_suffix(bond: Bond, tmp_path):
     assert from_suffix(".srg") is Format.SRG
     source = tmp_path / "loan.srg"
     source.write_text(POLICY)
-    result = bond.ingest("loan.srg", source)
-    assert bond._version(result.version).format is Format.SRG
+    result = await bond.ingest("loan.srg", source)
+    assert (await bond._version(result.version)).format is Format.SRG
     source.write_text("predicate broken")
     with pytest.raises(WriteError, match="invalid SRG"):
-        bond.ingest("broken.srg", source)
+        await bond.ingest("broken.srg", source)
 
 
 # --- an agent writing a policy ---------------------------------------------------------------
 
 
 @pytest.fixture
-def tools(bond: Bond) -> Tools:
-    bond.ingest("policy_ip112.md", FIXTURES / "policy_ip112.md")
+async def tools(bond: Bond) -> Tools:
+    await bond.ingest("policy_ip112.md", FIXTURES / "policy_ip112.md")
     return Tools(bond)
 
 
-def handle(tools: Tools, phrase: str) -> str:
-    [hit] = tools.search(phrase, document="policy_ip112.md")
+async def handle(tools: Tools, phrase: str) -> str:
+    [hit] = await tools.search(phrase, document="policy_ip112.md")
     return hit.handle
 
 
-def draft(tools: Tools) -> str:
-    notice = handle(tools, "A needed repair still not made after at least 6 weeks of written notice to the landlord.")
-    emergency = handle(tools, "Emergency conditions, such as a gas leak, sewage backup, exposed wiring, or no heat")
-    accept = handle(tools, "We accept a tenant's repair and deduct case for full representation")
-    criteria = handle(tools, "when any of the following criteria are met")
+async def draft(tools: Tools) -> str:
+    notice = await handle(tools, "A needed repair still not made after at least 6 weeks of written notice to the landlord.")
+    emergency = await handle(tools, "Emergency conditions, such as a gas leak, sewage backup, exposed wiring, or no heat")
+    accept = await handle(tools, "We accept a tenant's repair and deduct case for full representation")
+    criteria = await handle(tools, "when any of the following criteria are met")
     def cited(handle: str, declaration: str) -> str:  # a tag around a whole declaration: how an SRG is cited
         return f'<bond:cite kind="paraphrase" from="{handle}">{declaration}</bond:cite>\n'
 
@@ -118,36 +118,36 @@ def draft(tools: Tools) -> str:
     )
 
 
-def test_an_agent_writes_a_policy_citing_where_each_rule_came_from(bond: Bond, tools: Tools):
-    out = written(tools.write("intake.srg", draft(tools)))  # the suffix names the format
-    version = bond.document("intake.srg").head
-    assert bond._version(version).format is Format.SRG
-    stored = bond.text(Ref(version, VersionLocator()))
+async def test_an_agent_writes_a_policy_citing_where_each_rule_came_from(bond: Bond, tools: Tools):
+    out = written(await tools.write("intake.srg", await draft(tools)))  # the suffix names the format
+    version = (await bond.document("intake.srg")).head
+    assert (await bond._version(version)).format is Format.SRG
+    stored = await bond.text(Ref(version, VersionLocator()))
     assert stored is not None and "<bond:" not in stored
     assert isinstance(SrgDoc.from_bytes(stored.encode()), SrgDoc)  # what is stored is a policy symbolic-reasoning reads
-    assert bond.verify(version) == []
+    assert await bond.verify(version) == []
     assert out.support.value == "supported"
 
 
-def test_an_uncited_rule_is_refused_by_what_it_says(tools: Tools):
-    uncited = draft(tools) + "path deny: not(emergency) => accepted\n"
-    [issue] = refused(tools.write("intake.srg", uncited))
+async def test_an_uncited_rule_is_refused_by_what_it_says(tools: Tools):
+    uncited = await draft(tools) + "path deny: not(emergency) => accepted\n"
+    [issue] = refused(await tools.write("intake.srg", uncited))
     assert "path deny: not(emergency) => accepted" in issue
 
 
-def test_a_draft_that_is_not_valid_srg_is_refused_with_the_parsers_error(tools: Tools):
-    issues = refused(tools.write("intake.srg", draft(tools).replace("outcome accepted:", "outcome accepted")))
+async def test_a_draft_that_is_not_valid_srg_is_refused_with_the_parsers_error(tools: Tools):
+    issues = refused(await tools.write("intake.srg", (await draft(tools)).replace("outcome accepted:", "outcome accepted")))
     assert any("invalid SRG: Expected ':' after outcome id" in i for i in issues)
 
 
-def test_an_agent_edits_a_policy_and_untouched_rules_keep_their_citations(bond: Bond, tools: Tools):
-    written(tools.write("intake.srg", draft(tools)))
-    first = bond.document("intake.srg").head
-    reading = tools.read("intake.srg", citations=True)
+async def test_an_agent_edits_a_policy_and_untouched_rules_keep_their_citations(bond: Bond, tools: Tools):
+    written(await tools.write("intake.srg", await draft(tools)))
+    first = (await bond.document("intake.srg")).head
+    reading = await tools.read("intake.srg", citations=True)
     assert reading.format is Format.SRG
-    written(tools.edit("intake.srg", [Edit('label: "Six weeks of notice"', 'label: "Notice ignored for 6 weeks"')],
+    written(await tools.edit("intake.srg", [Edit('label: "Six weeks of notice"', 'label: "Notice ignored for 6 weeks"')],
                        reading.base))
-    edited = bond.document("intake.srg").head
-    assert edited != first and bond.verify(edited) == []
-    before, after = bond.citations(first), bond.citations(edited)
+    edited = (await bond.document("intake.srg")).head
+    assert edited != first and await bond.verify(edited) == []
+    before, after = await bond.citations(first), await bond.citations(edited)
     assert [c.supports for c in after] == [c.supports for c in before]

@@ -8,8 +8,8 @@ import workspaces
 from conftest import local
 
 
-def test_the_example_builds_a_policies_workspace_and_a_workspace_per_case(tmp_path, capsys):
-    assert workspaces.main(["--root", str(tmp_path / "ws")]) == 0
+async def test_the_example_builds_a_policies_workspace_and_a_workspace_per_case(tmp_path, capsys):
+    assert await workspaces.main(["--root", str(tmp_path / "ws")]) == 0
     out = capsys.readouterr().out
     assert ("the agent wrote a determination, every word accounted for (partially_supported); verify: intact; "
             "its trace runs through case-001, policies") in out
@@ -18,20 +18,20 @@ def test_the_example_builds_a_policies_workspace_and_a_workspace_per_case(tmp_pa
         case = local(tmp_path / "ws" / name, links=[policies])
         assert case.workspace.name == name
         fax = workspaces.CASES[name][0]
-        assert [d.name for d in case.documents()] == ["determination", fax, f"{fax}.reducto"]
-        determination = case.document("determination").head
-        assert case.verify(determination) == []
+        assert [d.name for d in await case.documents()] == ["determination", fax, f"{fax}.reducto"]
+        determination = (await case.document("determination")).head
+        assert await case.verify(determination) == []
         case.set_links([])
-        assert {i.code.value for i in case.verify(determination)} == {"unreachable"}
+        assert {i.code.value for i in await case.verify(determination)} == {"unreachable"}
 
 
-def test_the_example_rebuilds_only_its_own_workspaces(tmp_path):
-    assert workspaces.main(["--root", str(tmp_path / "ws")]) == 0
+async def test_the_example_rebuilds_only_its_own_workspaces(tmp_path):
+    assert await workspaces.main(["--root", str(tmp_path / "ws")]) == 0
     with pytest.raises(SystemExit, match="not empty"):
-        workspaces.main(["--root", str(tmp_path / "ws")])
-    assert workspaces.main(["--root", str(tmp_path / "ws"), "--force"]) == 0
+        await workspaces.main(["--root", str(tmp_path / "ws")])
+    assert await workspaces.main(["--root", str(tmp_path / "ws"), "--force"]) == 0
     (tmp_path / "other").mkdir()
     (tmp_path / "other" / "notes.txt").write_text("keep me")
     with pytest.raises(SystemExit, match="refusing to delete"):
-        workspaces.main(["--root", str(tmp_path / "other"), "--force"])
+        await workspaces.main(["--root", str(tmp_path / "other"), "--force"])
     assert (tmp_path / "other" / "notes.txt").exists()

@@ -8,6 +8,7 @@ Run from the repository root: uv run python ui/scripts/make_mock.py
 
 from __future__ import annotations
 
+import asyncio
 import json
 import sys
 import tempfile
@@ -18,7 +19,7 @@ sys.path.insert(0, str(ROOT / "examples"))
 
 from bond import (  # noqa: E402
     ALLOW_GAPS,
-    Bond,
+    Bond,  # noqa: E402
     Citation,
     CitationKind,
     Format,
@@ -26,7 +27,7 @@ from bond import (  # noqa: E402
     SelfRef,
     VersionId,
     VersionLocator,
-    details,
+    details,  # noqa: E402
 )
 from bond.folder import Folder  # noqa: E402
 from bond.http import viewer  # noqa: E402
@@ -59,62 +60,63 @@ REVIEWED = (
 TABLE_ROWS = ("| Repair not made |", "| At least 6 weeks of written notice |", "| No emergency |")
 
 
-def reviewed_citations(bond: Bond, docs: dict[str, VersionId]) -> list[Citation]:
+async def reviewed_citations(bond: Bond, docs: dict[str, VersionId]) -> list[Citation]:
     rows = [claim_locator(REVIEWED, row) for row in TABLE_ROWS]
-    return build_citations(bond, docs, content=REVIEWED) + [
+    return await build_citations(bond, docs, content=REVIEWED) + [
         Citation(CitationKind.PARAPHRASE, claim_locator(REVIEWED, CONCLUSION), [SelfRef(r) for r in rows]),
         Citation(CitationKind.SOURCE, claim_locator(REVIEWED, NOTE), []),
         Citation(CitationKind.UNSOURCED, claim_locator(REVIEWED, "Decision"), []),
     ]
 
 
-def main() -> int:
+async def main() -> int:
     with tempfile.TemporaryDirectory() as root:
         bond = Folder(root).bond()
-        docs = ingest(bond)
-        expenses = ingest_expenses(bond)  # a CSV, for the table view; the summary's request rests on it too
-        bond.write_document(
+        docs = await ingest(bond)
+        expenses = await ingest_expenses(bond)  # a CSV, for the table view; the summary's request rests on it too
+        await bond.write_document(
             "summary_case_001",
             SUMMARY.encode(),
-            summary_citations(bond, docs, expenses),
+            await summary_citations(bond, docs, expenses),
             format=Format.MARKDOWN,
         )
-        bond.write_document(
+        await bond.write_document(
             "summary_case_001_reviewed",
             REVIEWED.encode(),
-            reviewed_citations(bond, docs),
+            await reviewed_citations(bond, docs),
             format=Format.MARKDOWN,
             policy=ALLOW_GAPS,
         )
-        bond.write_document(
+        await bond.write_document(
             "expense_history_case_001",
             EXPENSE_HISTORY.encode(),
-            build_citations(bond, {"expenses": expenses}, EXPENSE_HISTORY, EXPENSE_CITATIONS),
+            await build_citations(bond, {"expenses": expenses}, EXPENSE_HISTORY, EXPENSE_CITATIONS),
             format=Format.MARKDOWN,
         )
-        bond.write_document(
+        await bond.write_document(
             "expense_rollup_case_001",
             EXPENSE_ROLLUP.encode(),
-            build_citations(bond, {"expenses": expenses}, EXPENSE_ROLLUP, ROLLUP_CITATIONS),
+            await build_citations(bond, {"expenses": expenses}, EXPENSE_ROLLUP, ROLLUP_CITATIONS),
             format=Format.CSV,
         )
-        retitle(bond)
+        await retitle(bond)
 
         versions, citations = [], []
         summaries = viewer.Summaries(bond)
-        for version in details.versions(bond):
-            summary = summaries.summary(version)
+        for version in await details.versions(bond):
+            summary = await summaries.summary(version)
             versions.append({
                 "version": version.id, "content_hash": version.content_hash, "name": summary["name"],
                 "title": summary["title"], "documents": summary["documents"], "format": version.format.value,
-                "content": None if version.format is Format.PDF else bond.text(Ref(version.id, VersionLocator())),
+                "content": None if version.format is Format.PDF else await bond.text(Ref(version.id, VersionLocator())),
                 # Each unit with its text as the server computes it, so the mock needn't parse every format.
-                "units": [{"locator": viewer.shown(bond, u), "text": bond.text(u)} for u in details.claim_units(bond, version.id)],
-                "gaps": viewer.claim_annotations(bond, version.id)["gaps"],
+                "units": [{"locator": await viewer.shown(bond, u), "text": await bond.text(u)}
+                          for u in await details.claim_units(bond, version.id)],
+                "gaps": (await viewer.claim_annotations(bond, version.id))["gaps"],
             })
-            citations += viewer.citations(bond, bond.citations(version.id))
+            citations += await viewer.citations(bond, await bond.citations(version.id))
             if version.format is Format.PDF:
-                (OUT / "fax.pdf").write_bytes(bond.blob(version.id))
+                (OUT / "fax.pdf").write_bytes(await bond.blob(version.id))
 
     (OUT / "store.json").write_text(
         json.dumps({"versions": versions, "citations": citations}, indent=1, ensure_ascii=False) + "\n")
@@ -123,4 +125,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(asyncio.run(main()))

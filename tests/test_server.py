@@ -7,13 +7,13 @@ from bond import Bond, Citation, CitationKind, Format, Ref, TextLocator, details
 from bond.http.server import create_app
 from bond.workspaces import Fixed
 from case_001 import SUMMARY, build_citations, claim_locator
-from conftest import local, written
+from conftest import fixed, local, written
 
 
 @pytest.fixture
-def docs(bond, case):
+async def docs(bond, case):
     """Case 001's documents, plus its summary: document -> version."""
-    summary = bond.write_document("summary", SUMMARY.encode(), build_citations(bond, case), format=Format.MARKDOWN).version
+    summary = (await bond.write_document("summary", SUMMARY.encode(), await build_citations(bond, case), format=Format.MARKDOWN)).version
     return {**case, "summary": summary}
 
 
@@ -25,17 +25,17 @@ def client(bond, docs):
 
 def offered(*bonds: Bond) -> Fixed:
     """These workspaces, offered by their names."""
-    return Fixed({b.workspace.name: b for b in bonds})
+    return fixed({b.workspace.name: b for b in bonds})
 
 
 def loc(d: dict) -> str:
     return json.dumps(d)
 
 
-def test_versions(bond, client, docs):
+async def test_versions(bond, client, docs):
     vs = client.get("/api/versions").json()
     assert [v["version"] for v in vs] == [docs[k] for k in ("pdf", "fax", "policy", "summary")]
-    pdf = details.version(bond, docs["pdf"])
+    pdf = await details.version(bond, docs["pdf"])
     assert vs[0] == {
         "version": docs["pdf"], "workspace": "case", "content_hash": pdf.content_hash, "name": "fax_case_001",
         "title": None,
@@ -100,13 +100,13 @@ def test_citations(client, docs):
     assert judged["text"] == transcribed[judged["locator"]["pointer"]]  # the text the confidence judges
 
 
-def test_json_values_are_named_by_pointer_here_though_stored_by_position(bond, client, docs):
+async def test_json_values_are_named_by_pointer_here_though_stored_by_position(bond, client, docs):
     fax = docs["fax"]
     t = next(c for c in client.get(f"/api/versions/{fax}/citations").json() if c["kind"] == "transcription")
     assert set(t["claim"]) == {"type", "pointer"} and t["claim"]["pointer"].startswith("/result/chunks/")
     assert client.get(f"/api/text?version={fax}&locator=" + loc(t["claim"])).json() == {"text": t["claim_text"]}
     # The stored form is the library's: here a value is named only by pointer, which fails in the wrong version.
-    stored = details.locate_pointer(bond, fax, t["claim"]["pointer"]).locator.to_dict()
+    stored = (await details.locate_pointer(bond, fax, t["claim"]["pointer"])).locator.to_dict()
     path = stored["path"]
     assert stored["type"] == "json" and "pointer" not in stored
     assert isinstance(path, list) and all(isinstance(n, int) for n in path)
@@ -267,20 +267,20 @@ def test_the_packaged_ui_is_served_when_built(bond):
         assert r.status_code == 200 and '<div id="root">' in r.text
 
 
-def test_a_workspace_shows_what_it_cites_in_linked_workspaces_and_what_is_unreachable(tmp_path):
+async def test_a_workspace_shows_what_it_cites_in_linked_workspaces_and_what_is_unreachable(tmp_path):
     policies = local(tmp_path / "policies")
     case = local(tmp_path / "case-001")
-    policy = policies.ingest("policy", b"Six weeks of written notice.\n", format=Format.MARKDOWN).version
+    policy = (await policies.ingest("policy", b"Six weeks of written notice.\n", format=Format.MARKDOWN)).version
     text = "Six weeks"
     case.set_links([policies])
-    note = case.write_document(
+    note = (await case.write_document(
         "note",
         text.encode(),
         [
         Citation(CitationKind.QUOTE, TextLocator(0, len(text)), [Ref(policy, TextLocator(0, len(text)))]),
     ],
         format=Format.MARKDOWN,
-    ).version
+    )).version
     with TestClient(create_app(offered(case), static_dir=None)) as c:
         overview = c.get("/api/overview").json()
         graph = c.get("/api/graph").json()
@@ -308,13 +308,13 @@ def test_a_workspace_shows_what_it_cites_in_linked_workspaces_and_what_is_unreac
     assert missing.status_code == 404
 
 
-def test_provenance_api_uses_display_refs_in_search_and_provenance(bond):
+async def test_provenance_api_uses_display_refs_in_search_and_provenance(bond):
     from bond.authoring import Tools
 
     tools = Tools(bond)
-    source = bond.ingest("source", b'{"x":"alpha beta"}', format=Format.JSON)
-    [hit] = tools.search("alpha")
-    written(tools.write("mixed", '{"x": "<bond:cite kind=\'quote\' from=\'' + hit.handle +
+    source = await bond.ingest("source", b'{"x":"alpha beta"}', format=Format.JSON)
+    [hit] = await tools.search("alpha")
+    written(await tools.write("mixed", '{"x": "<bond:cite kind=\'quote\' from=\'' + hit.handle +
                         '\'>alpha</bond:cite> <bond:cite kind=\'unsourced\'>beta</bond:cite>"}', format=Format.JSON))
     with TestClient(create_app(offered(bond), static_dir=None)) as client:
         # Search returns every match, with its direct declarations; check-support judges ancestry.
@@ -324,7 +324,7 @@ def test_provenance_api_uses_display_refs_in_search_and_provenance(bond):
         assert {c["kind"] for c in p["citations"]} == {"quote", "unsourced"}
         unsourced = next(c for c in p["citations"] if c["kind"] == "unsourced")
         assert unsourced["claim"] == {"type": "json", "pointer": "/x", "start": 6, "end": 10}
-        mixed = bond.document("mixed").head
+        mixed = (await bond.document("mixed")).head
         response = client.get("/api/declarations", params={
             "version": mixed, "locator": json.dumps(found["ref"]["locator"]),
         })
@@ -334,10 +334,10 @@ def test_provenance_api_uses_display_refs_in_search_and_provenance(bond):
         assert client.get("/api/declarations", params={"version": mixed, "locator": "bad"}).status_code == 400
 
 
-def test_support_endpoint_has_display_regions_paths_and_validated_enum(bond):
+async def test_support_endpoint_has_display_regions_paths_and_validated_enum(bond):
     from bond import ALLOW_GAPS, Citation, CitationKind, Format, JsonLocator
 
-    v = bond.write_document(
+    v = (await bond.write_document(
         "mixed",
         b'{"x":"alpha beta"}',
         [
@@ -345,7 +345,7 @@ def test_support_endpoint_has_display_regions_paths_and_validated_enum(bond):
     ],
         format=Format.JSON,
         policy=ALLOW_GAPS,
-    ).version
+    )).version
     with TestClient(create_app(offered(bond), static_dir=None)) as client:
         r = client.get("/api/check-support", params={"version": v})
         assert r.status_code == 200
@@ -362,13 +362,13 @@ def test_support_endpoint_has_display_regions_paths_and_validated_enum(bond):
         assert client.get("/api/check-support?version=missing").status_code == 404
 
 
-def test_workspace_selection_scopes_every_data_route(tmp_path):
+async def test_workspace_selection_scopes_every_data_route(tmp_path):
     from concurrent.futures import ThreadPoolExecutor
 
     a = local(tmp_path / "case-a")
     b = local(tmp_path / "case-b")
-    av = a.ingest("record-a", b"Alice only", format=Format.MARKDOWN).version
-    bv = b.ingest("record-b", b"Bob only", format=Format.MARKDOWN).version
+    av = (await a.ingest("record-a", b"Alice only", format=Format.MARKDOWN)).version
+    bv = (await b.ingest("record-b", b"Bob only", format=Format.MARKDOWN)).version
     app = create_app(offered(a, b), static_dir=None)
     with TestClient(app) as client:
         stores = client.get("/api/workspaces").json()
@@ -403,7 +403,7 @@ def test_what_is_offered_is_read_on_every_request(tmp_path):
     a = local(tmp_path / "case-a")
     b = local(tmp_path / "case-b")
     offering: dict[str, Bond] = {"case-a": a}
-    with TestClient(create_app(Fixed(offering), static_dir=None)) as client:
+    with TestClient(create_app(fixed(offering), static_dir=None)) as client:
         before = client.get("/api/overview", params={"workspace": "case-b"}).status_code
         offering["case-b"] = b  # granted while the app runs
         listed = [w["name"] for w in client.get("/api/workspaces").json()]

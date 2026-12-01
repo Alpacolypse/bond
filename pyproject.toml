@@ -37,6 +37,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "anyio>=4.15.1",  # its pytest plugin runs the async tests (anyio_mode below)
     "fastapi>=0.143.0",
     "httpx>=0.28.1",
     "mcp>=2.3.0",
@@ -62,6 +63,7 @@ known-first-party = ["bond", "case_001", "conftest"]
 testpaths = ["tests"]
 # the examples are importable from tests, as case_001 and seed
 pythonpath = ["examples"]
+anyio_mode = "auto"
 
 [tool.ty.environment]
 # pytest puts examples/ on sys.path (see pythonpath above) so tests can import case_001

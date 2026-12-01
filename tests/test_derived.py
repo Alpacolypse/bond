@@ -42,26 +42,26 @@ def counting_parses() -> tuple[list[Format], AbstractContextManager[object]]:
     return calls, patch.object(derived, "parse", counted)
 
 
-def test_engines_opened_one_after_another_parse_a_version_once(tmp_path: Path):
+async def test_engines_opened_one_after_another_parse_a_version_once(tmp_path: Path):
     (tmp_path / "policy.md").write_bytes(TEXT)
     calls, counting = counting_parses()
     with counting:
         for _ in range(3):
-            assert Tools(Folder(tmp_path).bond()).search("written notice")
+            assert await Tools(Folder(tmp_path).bond()).search("written notice")
     assert calls == [Format.MARKDOWN]
 
 
 def test_a_version_the_host_no_longer_has_is_missing_whatever_was_derived_from_it():
     sha = hash_bytes(TEXT)
-    assert not isinstance(derived.parsed(sha, Format.MARKDOWN, lambda: TEXT), Malformed)
-    assert derived.parsed(sha, Format.MARKDOWN, lambda: None) is None
+    assert not isinstance(derived.parsed(sha, Format.MARKDOWN, TEXT), Malformed)
+    assert derived.parsed(sha, Format.MARKDOWN, None) is None
 
 
 def test_bytes_that_dont_match_their_hash_are_malformed_and_kept_by_no_one():
     sha = hash_bytes(TEXT)
-    wrong = derived.parsed(sha, Format.MARKDOWN, lambda: b"something else\n")
+    wrong = derived.parsed(sha, Format.MARKDOWN, b"something else\n")
     assert isinstance(wrong, Malformed) and "content hash" in wrong.reason
-    assert not isinstance(derived.parsed(sha, Format.MARKDOWN, lambda: TEXT), Malformed)
+    assert not isinstance(derived.parsed(sha, Format.MARKDOWN, TEXT), Malformed)
 
 
 def test_the_budget_bounds_what_is_kept_and_the_oldest_go_first():
@@ -69,16 +69,16 @@ def test_the_budget_bounds_what_is_kept_and_the_oldest_go_first():
     derived.set_budget(len(one))  # room for one of them
     calls, counting = counting_parses()
     with counting:
-        derived.parsed(hash_bytes(one), Format.MARKDOWN, lambda: one)
-        derived.parsed(hash_bytes(two), Format.MARKDOWN, lambda: two)  # the first makes way
-        derived.parsed(hash_bytes(two), Format.MARKDOWN, lambda: two)  # kept
-        derived.parsed(hash_bytes(one), Format.MARKDOWN, lambda: one)  # parsed again
+        derived.parsed(hash_bytes(one), Format.MARKDOWN, one)
+        derived.parsed(hash_bytes(two), Format.MARKDOWN, two)  # the first makes way
+        derived.parsed(hash_bytes(two), Format.MARKDOWN, two)  # kept
+        derived.parsed(hash_bytes(one), Format.MARKDOWN, one)  # parsed again
     assert len(calls) == 3
     with pytest.raises(ValueError):
         derived.set_budget(-1)
 
 
-def test_search_normalizes_a_documents_text_once(tmp_path: Path):
+async def test_search_normalizes_a_documents_text_once(tmp_path: Path):
     (tmp_path / "policy.md").write_bytes(TEXT)
     texts: list[str] = []
     normalize = parsers.normalize
@@ -89,7 +89,7 @@ def test_search_normalizes_a_documents_text_once(tmp_path: Path):
 
     with patch.object(parsers, "normalize", counted):
         for phrase in ("written notice", "repair", "6 weeks"):
-            assert Tools(Folder(tmp_path).bond()).search(phrase)
+            assert await Tools(Folder(tmp_path).bond()).search(phrase)
     content = TEXT.decode()
     assert texts.count(content) == 1  # the document, once; each phrase is normalized as it's searched
     assert len(texts) == 4

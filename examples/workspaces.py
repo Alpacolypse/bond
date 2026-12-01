@@ -17,6 +17,7 @@ then:     uv run bond new case-001 --folder .bond-workspaces/case-001 && uv run 
 from __future__ import annotations
 
 import argparse
+import asyncio
 import shutil
 import sys
 from pathlib import Path
@@ -37,52 +38,52 @@ CASES = {
 }
 
 
-def build_policies(root: Path) -> Bond:
+async def build_policies(root: Path) -> Bond:
     """The policies workspace: two policies, and a criteria summary that quotes IP-112."""
     policies = Folder(_made(root / "policies")).bond()
-    policies.ingest("policy/IP-112", FIXTURES / "policy_ip112.md")
-    policies.ingest("policy/IP-140", FIXTURES / "policy_ip140.md")
+    await policies.ingest("policy/IP-112", FIXTURES / "policy_ip112.md")
+    await policies.ingest("policy/IP-140", FIXTURES / "policy_ip140.md")
     tools = Tools(policies)
-    [hit] = tools.search(CRITERION_TEXT, document="policy/IP-112")
+    [hit] = await tools.search(CRITERION_TEXT, document="policy/IP-112")
     draft = (f'<bond:cite kind="unsourced">IP-112, criterion 2:</bond:cite> '
              f'<bond:cite kind="quote" from="{hit.handle}">{CRITERION_TEXT}</bond:cite>\n')
-    written = tools.write("criteria/IP-112", draft)
+    written = await tools.write("criteria/IP-112", draft)
     assert isinstance(written, Written), written
     return policies
 
 
-def build_case(root: Path, name: str, policies: Bond) -> tuple[Bond, VersionId]:
+async def build_case(root: Path, name: str, policies: Bond) -> tuple[Bond, VersionId]:
     """A case's workspace, linked to policies, and an agent's determination in it; the determination's version."""
     fax, notice, verdict = CASES[name]
     case = Folder(_made(root / name)).bond(links=[policies])
-    import_reducto(case, (FIXTURES / f"{fax}.pdf").read_bytes(), (FIXTURES / f"{fax}.reducto.json").read_bytes(), fax)
+    await import_reducto(case, (FIXTURES / f"{fax}.pdf").read_bytes(), (FIXTURES / f"{fax}.reducto.json").read_bytes(), fax)
     tools = Tools(case)
 
     # Every match comes back with its support status; an OCR parse also holds unsourced copies of its text.
-    [fact] = [h for h in tools.search(notice, document=f"{fax}.reducto") if h.support is SupportStatus.SUPPORTED]
+    [fact] = [h for h in await tools.search(notice, document=f"{fax}.reducto") if h.support is SupportStatus.SUPPORTED]
     # The policy is searched where it is, in policies, and cited from the case as it is.
-    [rule] = tools.search(CRITERION, document="policy/IP-112", workspace="policies")
+    [rule] = await tools.search(CRITERION, document="policy/IP-112", workspace="policies")
     draft = (f'# <bond:cite kind="unsourced">Determination</bond:cite>\n\n'
              f'<bond:cite kind="quote" from="{fact.handle}">{notice}</bond:cite>: '
              f'<bond:cite kind="unsourced">this {verdict} the requirement of</bond:cite> '
              f'<bond:cite kind="quote" from="{rule.handle}">{CRITERION}</bond:cite>.\n')
-    written = tools.write("determination", draft)
+    written = await tools.write("determination", draft)
     assert isinstance(written, Written), written
-    version = case.document("determination").head
-    issues = case.verify(version)
-    reached = sorted({b.workspace.name for n in case.trace(Ref(version, VersionLocator())).nodes
-                      if (b := details.owner(case, n.version)) is not None})
+    version = (await case.document("determination")).head
+    issues = await case.verify(version)
+    reached = sorted({b.workspace.name for n in (await case.trace(Ref(version, VersionLocator()))).nodes
+                      if (b := await details.owner(case, n.version)) is not None})
     print(f"  the agent wrote a determination, every word accounted for ({written.support}); "
           f"verify: {issues or 'intact'}; its trace runs through {', '.join(reached)}")
     return case, version
 
 
-def ask_every_case(policies: Bond, cases: dict[str, Bond]) -> dict[str, list[str]]:
+async def ask_every_case(policies: Bond, cases: dict[str, Bond]) -> dict[str, list[str]]:
     """What rests on the six-week criterion of IP-112, in every case: the same version id everywhere."""
-    [span] = policies.search(CRITERION, documents=["policy/IP-112"])
+    [span] = await policies.search(CRITERION, documents=["policy/IP-112"])
     found = {}
     for name, case in cases.items():
-        found[name] = sorted({d.name for c in case.cited_by(span.ref) for d in details.filed_in(case, c.owner_version)})
+        found[name] = sorted({d.name for c in await case.cited_by(span.ref) for d in await details.filed_in(case, c.owner_version)})
     return found
 
 
@@ -91,16 +92,16 @@ def _made(folder: Path) -> Path:
     return folder
 
 
-def build(root: Path) -> dict[str, list[str]]:
+async def build(root: Path) -> dict[str, list[str]]:
     print("policies")
-    policies = build_policies(root)
-    print(f"  {', '.join(d.name for d in policies.documents())}")
+    policies = await build_policies(root)
+    print(f"  {', '.join(d.name for d in await policies.documents())}")
     cases: dict[str, Bond] = {}
     for name in CASES:
         print(name)
-        cases[name], _ = build_case(root, name, policies)
-    found = ask_every_case(policies, cases)
-    policy = policies.document("policy/IP-112").head
+        cases[name], _ = await build_case(root, name, policies)
+    found = await ask_every_case(policies, cases)
+    policy = (await policies.document("policy/IP-112")).head
     print(f"\nthe host asks every case what rests on {CRITERION!r} (IP-112, version {policy[:12]}…):")
     for name, documents in found.items():
         print(f"  {name}: {', '.join(documents)}")
@@ -118,18 +119,18 @@ def prepare(root: Path, force: bool) -> None:
         shutil.rmtree(root)
 
 
-def main(argv: list[str] | None = None) -> int:
+async def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path(".bond-workspaces"),
                         help="directory to build the workspaces in (default: .bond-workspaces)")
     parser.add_argument("--force", action="store_true", help="replace the workspaces a previous run built there")
     args = parser.parse_args(argv)
     prepare(args.root, args.force)
-    build(args.root)
+    await build(args.root)
     print(f"\nview one with: uv run bond new case-001 --folder {args.root / 'case-001'} && "
           "uv run bond view --workspace case-001")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(asyncio.run(main()))

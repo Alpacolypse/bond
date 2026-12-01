@@ -43,7 +43,7 @@ def nodes(
 
 
 @pytest.mark.parametrize("seed", range(4))
-def test_every_value_translates_both_ways_to_itself(seed):
+async def test_every_value_translates_both_ways_to_itself(seed):
     rng = random.Random(seed)
     for _ in range(150):
         doc = value(rng)
@@ -66,7 +66,7 @@ def test_every_value_translates_both_ways_to_itself(seed):
             assert parsed.locate(format_pointer(tokens + ("no such key",))) is None
 
 
-def test_positions_follow_the_bytes_not_the_keys():
+async def test_positions_follow_the_bytes_not_the_keys():
     # The same keys in another order are another version, where the same position names another value.
     a, b = json_doc('{"x": "first", "y": "second"}'), json_doc('{"y": "second", "x": "first"}')
     assert a.text(JsonLocator((0,))) == "first" and b.text(JsonLocator((0,))) == "second"

@@ -4,8 +4,8 @@ Bond is an engine. It checks writes, searches, traces and verifies. It doesn't n
 
 | The host gives | What it is | Required |
 |---|---|---|
-| a `Resolver` | one workspace's documents, as the caller may read them: three lookups | yes |
-| `keep` | how the host keeps a write Bond accepted: its bytes and its [manifest](#the-manifest) | to write |
+| a `Resolver` | one workspace's documents, as the caller may read them: batched point lookups | yes |
+| `keep` | how the host keeps a write Bond accepted: its bytes and its [manifest](#the-manifest); a coroutine | to write |
 
 ```python
 from bond import Bond
@@ -19,15 +19,21 @@ A host never computes a Bond id. Content people put in the system of record (a *
 
 ## The Resolver
 
-`bond.host.Resolver` is three lookups:
+`bond.host.Resolver` is five lookups, each a coroutine. Every one but `names` takes a batch and answers for what the host has, leaving the rest out, so a host answers each with one query (one `SELECT … WHERE id IN`, one `BatchGetItem`, one gather of object reads):
 
 | Method | Gives |
 |---|---|
-| `documents()` | every document, as a `Document` (below) |
-| `read(sha256)` | bytes by their sha256, or `None` if the host no longer has them |
-| `manifest(version)` | the manifest `keep` stored for a version Bond wrote, or `None` (a source has none) |
+| `names()` | every document's name |
+| `documents(names)` | the named documents there are, each a `Document` (below) |
+| `contents(ids)` | what each id names (a source's sha256, or a version id `keep` was handed), for ids a document holds or held: its `Content` |
+| `read(sha256s)` | bytes by their sha256, for those the host still has |
+| `manifests(versions)` | the manifest `keep` stored for each version Bond wrote (a source has none) |
 
-That is all Bond requires to read. What `documents` leaves out can't be found or cited, so it is the host's access control. Bond works out everything else: each version's id and record, histories, which citations rest on a version, the viewer's graph. Bond checks every byte it reads against its sha256, so a host that returns the wrong bytes is caught, never trusted.
+That is all Bond requires to read. What the host leaves out can't be found or cited, so it is the host's access control. Bond works out everything else: each version's id and record, histories, which citations rest on a version, the viewer's graph. Bond checks every byte it reads against its sha256, so a host that returns the wrong bytes is caught, never trusted.
+
+**Bond reads what an operation needs, in batches.** Within one operation (a write, a search, a trace), each thing is asked of the host once. A write reads the versions it cites together: their manifests (or, for sources, their contents), then their bytes. A support walk or trace reads one batch per level of the chain. Bond lists the workspace (`names`, then `documents` of all of them) only to list or search it, and to find which documents hold a version (where a search hit is filed, whether a cited version was superseded): that asks for documents, never for their bytes. Reading or editing one document asks for it by name.
+
+**Everything is async.** `keep` is a coroutine too (`async def keep(plan) -> bool`), and Bond's own methods are awaited (`await bond.search(...)`). A host whose store is local (a folder, an in-memory map) just writes its lookups as `async def`. Scripts enter an event loop once, at their entry point ([python-api.md](python-api.md#async)).
 
 A `Document` is the host's name for its content:
 
