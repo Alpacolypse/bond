@@ -20,7 +20,7 @@ from .models import (
     Version,
     VersionId,
 )
-from .parsers import JsonDoc
+from .parsers import JsonDoc, Malformed
 
 
 async def version(bond: Bond, version: VersionId) -> Version:
@@ -57,6 +57,12 @@ async def locator_problem(bond: Bond, ref: Ref) -> str | None:
     if await bond._owner(ref.version) is None:
         return f"version {ref.version[:12]}… isn't in this workspace or any it links to"
     return await bond._locator_problem(ref)
+
+
+async def readable(bond: Bond, version: VersionId) -> bool:
+    """Whether a version's bytes are where its host keeps them, hash to its content hash and are well-formed: what
+    reading its text needs. False for one changed or removed behind Bond's back."""
+    return not isinstance(await bond._loaded(version), Malformed)
 
 
 async def where(bond: Bond, ref: Ref) -> str:

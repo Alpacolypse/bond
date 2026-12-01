@@ -29,7 +29,6 @@ from ..models import (
     BondError,
     Citation,
     CitationKind,
-    CorruptVersion,
     Format,
     Issue,
     IssueCode,
@@ -364,12 +363,10 @@ async def read(bond: Bond, document: str, citations: bool = False) -> Reading:
     that transcribe it instead.
     """
     version = await details.version(bond, await _head(bond, document))
-    try:
-        await bond.blob(version.id)
-    except CorruptVersion:
+    if not await details.readable(bond, version.id):
         raise ToolError(f"{document!r} can't be read: the version Bond checked was changed or removed where the "
                         "workspace keeps its files. Ask the person about it, or write the whole document again with "
-                        f"base={_prefix(version.id)!r}") from None
+                        f"base={_prefix(version.id)!r}")
     if not spec(version.format).has_text:
         # Documents whose head transcribes this version: one that held such a transcription once may hold one of
         # another version of the source now.
@@ -513,11 +510,10 @@ async def edit(
     if found is not None and found.head != started:  # written since: say so, before reading a base that may be gone
         return Refused([f"{document!r} changed since the base you started from; read it again (with citations) and "
                         "redo your change"])
-    try:
-        text = await _render(bond, document, started)
-    except CorruptVersion:
+    if not await details.readable(bond, started):
         return Refused([f"{document!r} can't be edited: the version Bond checked was changed or removed where the "
                         f"workspace keeps its files. Write the whole document again with base={base!r}"])
+    text = await _render(bond, document, started)
     if isinstance(text, Problem):
         return Refused([text.message])
     problems: list[str] = []

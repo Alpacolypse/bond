@@ -268,11 +268,9 @@ class Bond:
         scope = [v for v in await self._search_scope(documents, within) if spec(v.format).has_text]
         await self._prefetch((v.id for v in scope), blobs=True)  # every version searched, in one batch per workspace
         for version in scope:
-            try:
-                found = await self._search_version(version, phrase)
-            except CorruptVersion:  # the host no longer has its bytes: nothing to match
+            if isinstance(await self._loaded(version.id), Malformed):  # its bytes are gone or broken: nothing to match
                 continue
-            for hit in found:
+            for hit in await self._search_version(version, phrase):
                 if within is not None and not contains(within.locator, hit.ref.locator):
                     continue
                 hits.append(hit)
@@ -775,10 +773,8 @@ class _Graph:
         no earlier versions): what rests on it is unknown, not a failure of the walk."""
         if await self.bond._owner(version) is None:
             return None
-        try:
-            return await self.bond._doc(version)
-        except CorruptVersion:
-            return None
+        loaded = await self.bond._loaded(version)
+        return None if isinstance(loaded, Malformed) else loaded
 
     async def citations(self, version: VersionId) -> list[StoredCitation]:
         return await self.bond.citations(version)
