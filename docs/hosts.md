@@ -65,9 +65,9 @@ Without `keep`, Bond checks and plans writes, and `commit` refuses: for a host t
 Everything a host writes through Bond takes the same path: an agent's draft through the agent tools, and a pipeline's output (an OCR parse, a transcription) through `bond.write_document` with the citations its code computes. Each is checked the same way, and `keep` stores each the same way. Two things are the host's:
 
 - **What each writer may claim:** the policy it writes under. The kinds that rest on a region of a page (`transcription`, `classification`, `description`) are declared and can't be checked against the page, so give them to the writers you trust to read pages, such as your OCR pipeline, not to your agents.
-- **Who wrote each version.** Bond records no author: a citation is its kind, claim and supports. Record the writer (the agent, the task, the person) beside the manifest, as you record when it was kept.
+- **Who wrote each version.** Bond records no author: a citation is its kind, claim and supports. If you need it, record the writer (the agent, the task, the person) beside the manifest, as you would when it was kept.
 
-Running a producer (Reducto, an OCR service) is the host's too: credentials, network and cost are its decisions. `bond.importers` has functions that cite the outputs Bond knows ([python-api.md](python-api.md#transcriptions)), and a host writes its own for its own formats.
+Running a producer (Reducto, an OCR service) is the host's too: credentials, network and cost are its decisions. `bond.importers` has functions that cite the outputs Bond knows ([python-api.md](python-api.md#transcriptions)), and a host writes its own for its own formats. For a JSON output, that is a list of what each value rests on, by JSON Pointer: `cite_json(output, [JsonCitation(kind, pointer, supports), ...])` cites those and everything else `unsourced`.
 
 ## The manifest
 

@@ -161,3 +161,38 @@ def test_an_agent_reading_an_untranscribed_pdf_is_told_why_it_cant(bond: Bond):
     transcribe(bond, "fax")
     with pytest.raises(ToolError, match="documents that transcribe it: 'fax.pypdf'"):
         tools.read("fax")
+
+
+def test_any_json_output_is_cited_by_pointer_and_the_rest_is_unsourced(bond: Bond):
+    from bond.importers import JsonCitation, cite_json
+
+    pdf = bond.ingest("fax", FAX, format=Format.PDF).version
+    region = Ref(pdf, PdfLocator(1, (0.1, 0.2, 0.9, 0.3)))
+    output = json.dumps({"id": "job-1", "blocks": [{"content": "Notice given", "type": "Text", "confidence": 0.9,
+                                                    "empty": ""}]}).encode()
+    cited = cite_json(output, [
+        JsonCitation(CitationKind.TRANSCRIPTION, "/blocks/0/content", [region]),
+        JsonCitation(CitationKind.CLASSIFICATION, "/blocks/0/type", [region]),
+        JsonCitation(CitationKind.ASSESSMENT, "/blocks/0/confidence", ["/blocks/0/content"]),
+    ])
+    assert [c.kind for c in cited] == [CitationKind.TRANSCRIPTION, CitationKind.CLASSIFICATION,
+                                       CitationKind.ASSESSMENT, CitationKind.UNSOURCED]  # the id; "" needs nothing
+    result = bond.write_document("fax.acme", output, cited, format=Format.JSON)  # strict: every value accounted for
+    assert bond.verify(result.version) == []
+    [hit] = Tools(bond).search("Notice given", document="fax.acme")
+    assert hit.support is SupportStatus.SUPPORTED and hit.kinds == [CitationKind.TRANSCRIPTION]
+    whole = cite_json(output, [JsonCitation(CitationKind.TRANSCRIPTION, "/blocks", [region])])
+    assert len(whole) == 2  # everything inside a cited value is covered by it: only the id is left
+
+
+def test_citing_json_by_pointer_refuses_what_isnt_there(bond: Bond):
+    from bond.importers import JsonCitation, cite_json
+
+    with pytest.raises(OutputError, match="not JSON"):
+        cite_json(b"not json", [])
+    with pytest.raises(OutputError, match="nothing at '/missing'"):
+        cite_json(b'{"a": "b"}', [JsonCitation(CitationKind.UNSOURCED, "/missing")])
+    with pytest.raises(OutputError, match="nothing at '/b'"):
+        cite_json(b'{"a": "b"}', [JsonCitation(CitationKind.ASSESSMENT, "/a", ["/b"])])
+    with pytest.raises(OutputError, match="isn't a JSON Pointer"):
+        cite_json(b'{"a": "b"}', [JsonCitation(CitationKind.UNSOURCED, "a")])

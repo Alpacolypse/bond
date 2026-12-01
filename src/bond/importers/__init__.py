@@ -10,6 +10,8 @@ read a PDF's own text layer, which needs nothing but the PDF.
 
 - text_layer: transcribe(pdf, version) reads a PDF's text layer with pypdf, and gives its output and citations.
 - reducto: citations(parse, pdf) cites a Reducto parse; import_reducto adds a PDF and its parse together.
+- cite_json(output, [JsonCitation(kind, pointer, supports), ...]) cites any JSON output by JSON Pointer, and the
+  rest of it unsourced: a host's own producer needs nothing else of Bond's.
 """
 
 from __future__ import annotations
@@ -21,4 +23,6 @@ class OutputError(BondError):
     """A producer's output can't be read or cited as that producer's; nothing was written."""
 
 
-__all__ = ["OutputError"]
+from .json_pointers import JsonCitation, cite_json  # noqa: E402  (it raises OutputError)
+
+__all__ = ["JsonCitation", "OutputError", "cite_json"]

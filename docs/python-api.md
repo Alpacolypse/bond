@@ -144,6 +144,19 @@ bond.write_document("fax.pdf.pypdf", output, cited, format=Format.JSON)
 bond.write_document("fax.pdf.reducto", parse, reducto.citations(parse, pdf), format=Format.JSON)  # Reducto's parse
 ```
 
+A producer Bond doesn't know is a function its host writes. For JSON output it is a list of pointers: `cite_json(output, cited)` cites each `JsonCitation(kind, pointer, supports)` (a support is a `Ref`, or a pointer into the same output for a value resting on another, as a confidence rests on the text it judges) and every other non-empty value `unsourced`, raising `OutputError` if the output isn't JSON or a pointer names nothing.
+
+```python
+from bond.importers import JsonCitation, cite_json
+
+page = Ref(pdf, PdfLocator(0, (0.1, 0.2, 0.9, 0.3)))
+cited = cite_json(output, [
+    JsonCitation(CitationKind.TRANSCRIPTION, "/blocks/0/content", [page]),
+    JsonCitation(CitationKind.ASSESSMENT, "/blocks/0/confidence", ["/blocks/0/content"]),
+])
+bond.write_document("fax.pdf.parse", output, cited, format=Format.JSON, policy=PARSE_POLICY)
+```
+
 | Function | Does |
 |---|---|
 | `reducto.import_reducto(bond, pdf, parse, name)` | Ingest a PDF as `name` and write its Reducto parse as `name.reducto`, for a PDF not added yet; importing again writes the next version of either document whose content changed. |
