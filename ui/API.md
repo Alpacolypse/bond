@@ -82,7 +82,7 @@ malformed or invalid in its version (including a citation id the version doesn't
 
 ## Workspace selection
 
-`GET /api/workspaces` returns `[{"id": str, "name": str, "created_at": str}]` for the workspaces the host offers
+`GET /api/workspaces` returns `[{"id": str, "name": str}]` for the workspaces the host offers
 (a `bond.workspaces.Workspaces`, read on every request), in default-first order: `name` is the name each is offered
 under, `id` Bond's own id for it. Every data route below accepts `?workspace=<name>`; without it the first offered
 is used, preserving single-workspace clients. A name that isn't offered returns 404.
@@ -97,7 +97,7 @@ callers.
 ### `GET /api/overview`
 
 Which workspace this is, and how big:
-`{"workspace": {"id": str, "name": str, "created_at": str}, "version_count": int, "document_count": int,
+`{"workspace": {"id": str, "name": str}, "version_count": int, "document_count": int,
 "unreachable_count": int, "graph_limit": int}`. `version_count` counts the versions stored in this workspace, and
 `unreachable_count` how many versions something here rests on that no workspace it links to holds. A workspace of more than `graph_limit` versions is browsed by document (`/api/documents`,
 `/api/neighborhood`), not drawn whole.

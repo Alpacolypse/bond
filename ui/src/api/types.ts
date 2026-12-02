@@ -83,7 +83,7 @@ export type GraphEdge = {
 
 export type Graph = { nodes: GraphNode[]; edges: GraphEdge[] };
 
-export type Workspace = { id: string; name: string; created_at: string };
+export type Workspace = { id: string; name: string };
 
 /** Which workspace this is and how big: past `graph_limit` versions it is browsed by document, not drawn whole. */
 export type Overview = {

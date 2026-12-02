@@ -93,7 +93,6 @@ class Neighborhood(Graph):
 class WorkspaceView(TypedDict):
     id: str
     name: str
-    created_at: str
 
 
 class Overview(TypedDict):
@@ -370,7 +369,7 @@ async def overview(bond: Bond, graph_limit: int) -> Overview:
     documents. Only versions stored in the workspace itself are counted, besides the unreachable ones it cites."""
     ws = bond.workspace
     unreachable = [v for v in await workspace_queries.cited_elsewhere(bond) if await inspection.owner(bond, v) is None]
-    return {"workspace": {"id": ws.id, "name": ws.name, "created_at": ws.created_at},
+    return {"workspace": {"id": ws.id, "name": ws.name},
             "version_count": len(await inspection.versions(bond)), "document_count": len(await bond.list_documents()),
             "unreachable_count": len(unreachable), "graph_limit": graph_limit}
 

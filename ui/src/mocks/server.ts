@@ -156,7 +156,7 @@ function documents(params: URLSearchParams): DocumentPage {
 
 function overview(): Overview {
   return {
-    workspace: { id: "ws_mock", name: "mock", created_at: "" },
+    workspace: { id: "ws_mock", name: "mock" },
     version_count: versions.length,
     document_count: documentItems().length,
     unreachable_count: 0,

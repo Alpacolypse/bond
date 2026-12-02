@@ -18,7 +18,6 @@ from bond.models import DocumentEntry, Issue, PreparedVersion, WorkspaceInfo
 from bond.parsers.base import Malformed
 from bond.parsers.json import JsonDoc
 from bond.sources import add_source
-from bond.timestamps import now
 from bond.workspaces import FixedWorkspaces
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -62,7 +61,7 @@ class Log:
     each ref), never a writer's. The shape of a host with no filing, for tests that Bond needs none."""
 
     def __init__(self, name: str = "case"):
-        self.workspace = WorkspaceInfo("ws_" + hash_bytes(name.encode())[:32], name, now())
+        self.workspace = WorkspaceInfo("ws_" + hash_bytes(name.encode())[:32], name)
         self.blobs: dict[VersionId, VersionContent] = {}
         self.stored: dict[VersionId, bytes] = {}  # manifests by ref
         self.listed: list[VersionId] = []  # in the order they were added: the log

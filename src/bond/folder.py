@@ -51,7 +51,6 @@ from .models import (
     WorkspaceInfo,
     WriteError,
 )
-from .timestamps import now
 
 META = ".bond"
 LOCK_TIMEOUT = 10.0  # seconds a write waits for another writer's lock before giving up
@@ -81,11 +80,11 @@ class FolderBackend:
         path = self.meta / "workspace.json"
         try:
             with open(path, "x", encoding="utf-8") as f:  # made once; another process making it first wins
-                json.dump({"id": "ws_" + uuid.uuid4().hex, "created_at": now()}, f)
+                json.dump({"id": "ws_" + uuid.uuid4().hex}, f)
         except FileExistsError:
             pass
         obj = json.loads(path.read_text(encoding="utf-8"))
-        return WorkspaceInfo(obj["id"], name, obj["created_at"])
+        return WorkspaceInfo(obj["id"], name)
 
     # --- the Corpus ---
 
