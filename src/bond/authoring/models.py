@@ -43,10 +43,13 @@ class SearchMatch(EvidenceSpan):
 
 @dataclass(frozen=True)
 class DocumentSummary:
-    """A document the host lists: its name, and its format."""
+    """A document the host lists: its name, its format, its title if the host gives one, and whether it is a
+    source (evidence the host keeps) rather than a version Bond wrote."""
 
     document_name: str
     format: Format
+    title: str | None
+    is_source: bool
 
 
 @dataclass(frozen=True)

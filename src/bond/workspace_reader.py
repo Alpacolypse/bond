@@ -67,12 +67,22 @@ class WorkspaceReader:
         await self._prefetch(self._memo(), versions, blobs)
 
     async def _prefetch(self, memo: _Memo, versions: Sequence[VersionId], blobs: bool) -> None:
+        wanted = await self._manifests(memo, versions)
+        await self._blobs(memo, [v for v in wanted if blobs or memo.manifests[v] is None])
+
+    async def _manifests(self, memo: _Memo, versions: Sequence[VersionId]) -> list[VersionId]:
         wanted = list(dict.fromkeys(versions))
         if missing := [v for v in wanted if v not in memo.manifests]:
             found = await self.backend.read_manifests(missing)
             for v in missing:
                 memo.manifests[v] = found.get(v)
-        await self._blobs(memo, [v for v in wanted if blobs or memo.manifests[v] is None])
+        return wanted
+
+    async def written(self, versions: Sequence[VersionId]) -> set[VersionId]:
+        """Of versions, those Bond wrote (the host keeps a manifest beside them); the rest are sources. Reads
+        manifests in one batch, and no bytes."""
+        memo = self._memo()
+        return {v for v in await self._manifests(memo, versions) if memo.manifests[v] is not None}
 
     async def _blobs(self, memo: _Memo, versions: Sequence[VersionId]) -> None:
         if missing := [v for v in dict.fromkeys(versions) if v not in memo.blobs]:

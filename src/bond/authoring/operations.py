@@ -177,8 +177,10 @@ async def _context(bond: Bond, ref: ContentRef, pad: int = 40) -> str:
 
 
 async def list_documents(bond: Bond) -> list[DocumentSummary]:
-    """Every document the workspace's host lists, in its order, with its format."""
-    return [DocumentSummary(d.name, d.format) for d in await bond.list_documents()]
+    """Every document the workspace's host lists, in its order, with its format, title and whether it is a source."""
+    listed = await bond.list_documents()
+    written = await inspection.written(bond, [d.version_id for d in listed])
+    return [DocumentSummary(d.name, d.format, d.title, d.version_id not in written) for d in listed]
 
 
 # --- trace ----------------------------------------------------------------------

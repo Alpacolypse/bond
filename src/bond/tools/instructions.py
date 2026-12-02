@@ -13,7 +13,7 @@ authority, paraphrase correctness, or factual truth. A successful write is not a
 Every tool takes the workspace to work in as its first argument: pass it on every call.
 
 How to work:
-1. list_documents(workspace) lists document_name and format. read_document(workspace, document_name) reads \
+1. list_documents(workspace) lists document_name, format, title and is_source (evidence, or a document written through Bond). read_document(workspace, document_name) reads \
 the full document and returns version_handle. Read a document in full before citing it. Bond reads a PDF \
 through a separate transcription; reading a PDF identifies available transcription documents to search and cite.
 2. search_text(workspace, phrases=[...], document_name=...) finds normalized literal phrases. Each match \

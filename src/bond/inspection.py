@@ -7,6 +7,8 @@ need them.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from . import workspace_queries
 from .engine import Bond
 from .locators import JsonLocator, Locator, Span, overlaps
@@ -43,6 +45,11 @@ async def refs(bond: Bond) -> list[VersionId]:
         for v in await workspace_queries.cited_elsewhere(b):
             found.setdefault(v)
     return list(found)
+
+
+async def written(bond: Bond, versions: Sequence[VersionId]) -> set[VersionId]:
+    """Of versions held here, those Bond wrote; the rest are sources. Reads no bytes."""
+    return await bond._source.written(versions)
 
 
 async def owner(bond: Bond, version: VersionId) -> Bond | None:
