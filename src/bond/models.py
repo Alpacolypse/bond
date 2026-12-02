@@ -141,10 +141,9 @@ class WorkspaceInfo:
 
     id: str
     name: str
-    created_at: str
 
     def to_dict(self) -> JsonObject:
-        return {"id": self.id, "name": self.name, "created_at": self.created_at}
+        return {"id": self.id, "name": self.name}
 
 
 class SourceChainStatus(StrEnum):

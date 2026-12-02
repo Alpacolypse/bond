@@ -70,7 +70,7 @@ def create_app(
                 w = workspaces.open_workspace(name).workspace
             except KeyError:  # no longer offered since names() was read
                 continue
-            listed.append({"id": w.id, "name": name, "created_at": w.created_at})
+            listed.append({"id": w.id, "name": name})
         return listed
 
     app.add_middleware(
