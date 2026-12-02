@@ -207,7 +207,7 @@ async def test_in_grant_mode_a_person_grants_from_the_picker_and_the_agent_works
     names, before, refused, listed, picker, after, revoked = await serve(grants, steps, grants=grants)
     assert GRANTING | {"list_workspaces"} <= names
     assert before == {"workspaces": []} and "isn't a workspace you can work in" in refused
-    assert listed == [{"document_name": "notes.md", "format": "markdown"}]
+    assert listed == [{"document_name": "notes.md", "format": "markdown", "title": None, "is_source": True}]
     assert picker["workspaces"] == [{"name": "jones", "granted": False, "links": []},
                                     {"name": "smith", "granted": True, "links": []}]
     assert after == {"workspaces": ["smith", "brown"]}

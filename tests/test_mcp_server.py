@@ -130,8 +130,8 @@ async def test_an_agent_finds_evidence_writes_reads_and_edits(bond, case):
         return listed, hits, hit, refused, written, why, plain, reading, edited
 
     listed, hits, hit, refused, written, why, plain, reading, edited = await session(bond, steps)
-    assert {"document_name": "fax_case_001.reducto", "format": "json"} in listed
-    assert {"document_name": "fax_case_001", "format": "pdf"} in listed  # a PDF says so, so it's read through its transcription
+    assert {"document_name": "fax_case_001.reducto", "format": "json", "title": None, "is_source": False} in listed
+    assert {"document_name": "fax_case_001", "format": "pdf", "title": None, "is_source": True} in listed  # a PDF says so, so it's read through its transcription
     assert {h["source_chain_status"] for h in hits} == {"supported", "unsupported"}  # every match comes back, annotated
     assert hit["kinds"] == ["transcription"] and "provenance" not in hit
     assert hit["location_label"].startswith("page 2") and isinstance(hit["passage_handle"], str)
@@ -194,7 +194,7 @@ async def test_workspaces_are_looked_up_on_each_call_so_one_granted_later_is_ser
 
     before, after = await serve(fixed(workspaces), steps)
     assert "isn't a workspace you can work in" in before
-    assert {"document_name": "fax_case_001.reducto", "format": "json"} in after
+    assert {"document_name": "fax_case_001.reducto", "format": "json", "title": None, "is_source": False} in after
 
 
 async def test_a_call_that_cant_be_carried_out_is_an_error_the_agent_can_read(bond, case):
@@ -238,7 +238,7 @@ async def test_an_agent_cites_a_policy_in_a_linked_workspace_where_it_is(bond, t
 
     listed, read, hit, written = await session(bond, steps, {"policies": policies})
     assert await bond.verify_provenance(await bond.resolve_version_id("note")) == []
-    assert listed == [{"document_name": "policy/IP-112", "format": "markdown"}]
+    assert listed == [{"document_name": "policy/IP-112", "format": "markdown", "title": None, "is_source": True}]
     assert read["workspace"] == "policies" and "Six weeks" in read["text"]
     assert hit["workspace"] == "policies" and hit["document_names"] == ["policy/IP-112"]
     assert hit["source_chain_status"] == "supported" and hit["kinds"] == ["source"]

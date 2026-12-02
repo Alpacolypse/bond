@@ -1,10 +1,11 @@
 """The six document tools exposed to agents in every framework."""
 
-from typing import Annotated, Literal
+import json
+from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
-from ..authoring import DocumentReadResult, DocumentSummary, Edit, ProvenanceTrace, SearchMatch, WriteResult
+from ..authoring import DocumentReadResult, DocumentSummary, Edit, ProvenanceTrace, SearchMatch, ToolError, WriteResult
 from ..models import Format
 from .context import ToolContext
 from .definitions import ToolDefinition, ToolHints
@@ -16,7 +17,8 @@ PositiveLimit = Annotated[int, Field(ge=1)]
 async def list_documents(
     context: ToolContext, workspace: str, source_workspace: str | None = None,
 ) -> list[DocumentSummary]:
-    """List documents and formats in workspace, or in a readable linked source_workspace.
+    """List documents in workspace, or in a readable linked source_workspace: each one's name, format, title if
+    the host gives one, and is_source (evidence the host keeps, rather than a document written through Bond).
 
     PDF text is read through a separate transcription document.
     """
@@ -67,16 +69,21 @@ async def trace_provenance(
 
 
 async def write_document(
-    context: ToolContext, workspace: str, draft: str, document_name: str | None = None,
+    context: ToolContext, workspace: str, draft: str | dict[str, Any] | list[Any], document_name: str | None = None,
     base_version_handle: str | None = None, dry_run: bool = False, format: WritableFormat | None = None,
 ) -> WriteResult:
     """Write a whole draft with inline citations, or validate it with dry_run=true.
 
-    document_name names a new document unless the backend assigns names. format selects its format;
-    otherwise its suffix, then Markdown, supplies it. To change a document, pass base_version_handle
-    from a read or successful write. Status is written, refused with issues to fix, or checked for a
-    successful dry run. A refused or checked result saves nothing.
+    A draft is text, or for JSON, the JSON object or array itself. document_name names a new document
+    unless the backend assigns names. format selects its format; otherwise a JSON object or array, then
+    its suffix, then Markdown, supplies it. To change a document, pass base_version_handle from a read
+    or successful write. Status is written, refused with issues to fix, or checked for a successful dry
+    run. A refused or checked result saves nothing.
     """
+    if not isinstance(draft, str):
+        if format not in (None, "json"):
+            raise ToolError(f"a draft given as a JSON object or array is JSON, not {format}: pass it as text")
+        draft, format = json.dumps(draft, ensure_ascii=False), "json"
     return await context.tools(workspace).write_document(
         document_name, draft, base_version_handle, dry_run, Format(format) if format is not None else None,
     )

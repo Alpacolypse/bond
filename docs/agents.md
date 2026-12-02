@@ -65,14 +65,14 @@ Every tool is async. The Python `AuthoringTools` object is already bound to a wo
 
 | Python and MCP tool | Purpose |
 |---|---|
-| `list_documents(source_workspace=None)` | List `DocumentSummary(document_name, format)` entries in the working workspace, or one readable linked workspace. |
+| `list_documents(source_workspace=None)` | List `DocumentSummary(document_name, format, title, is_source)` entries in the working workspace, or one readable linked workspace. `is_source` tells evidence the host keeps from versions written through Bond; listing reads manifests, never document bytes. |
 | `read_document(document_name, source_workspace=None, include_citation_markup=False)` | Read the full document and return its `version_handle`. With citation markup, return the tagged text that edits apply to, plus its evidence. PDFs identify available transcription documents instead of returning text. |
 | `search_text(phrases, document_name=None, within_handle=None, max_results_per_phrase_per_workspace=20, source_workspace=None)` | Find literal text in the working workspace and readable linked workspaces. Each `SearchMatch` has `citation_handle`, exact `text`, `source_chain_status`, citation `kinds`, `workspace`, `document_names`, `location_label`, display `context`, and optional `passage_handle`. The cap applies separately to each phrase/workspace pair. |
 | `trace_provenance(citation_handle, max_display_spans=30)` | Return a `ProvenanceTrace`: source-chain `status`, issues, provenance spans, whether display/traversal was truncated, and unavailable versions. The underlying source-chain computation has a separate 1,000-reference budget. |
 | `write_document(document_name, draft, base_version_handle=None, dry_run=False, format=None)` | Write a whole draft. A new document uses the explicit format, its suffix, or Markdown. A change retains its base's format. The backend determines which document names the new version is listed under. |
 | `edit_document(document_name, edits, base_version_handle, dry_run=False)` | Apply ordered find-and-replace edits to the base version's text with citation markup, then validate and write the entire result. |
 
-MCP `phrases` is a list; Python also accepts one string. MCP `write_document` takes `draft` before optional `document_name`, and `edit_document` takes `edits` and `base_version_handle` before optional `document_name`, so host-assigned document names can be omitted. Python takes `document_name` first and accepts `None`.
+MCP `phrases` is a list; Python also accepts one string. MCP `write_document` takes `draft` before optional `document_name`, and `edit_document` takes `edits` and `base_version_handle` before optional `document_name`, so host-assigned document names can be omitted. Python takes `document_name` first and accepts `None`. Through the tool catalog and MCP, a JSON `draft` can also be the JSON object or array itself rather than its text; it is then written as JSON.
 
 The optional `source_workspace` consistently means a readable workspace to select within the working workspace's access boundary. It never grants access. `within_handle` is already inside one version and cannot be combined with document/workspace selectors.
 
