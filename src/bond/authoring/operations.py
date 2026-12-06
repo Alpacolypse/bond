@@ -22,7 +22,7 @@ from collections.abc import Sequence
 from pathlib import PurePosixPath
 
 from .. import inspection
-from ..engine import Bond
+from ..engine import Bond, one_view
 from ..formats import from_suffix, spec
 from ..ids import ref_digest
 from ..locators import JsonLocator, Locator, LocatorTarget, WholeVersionLocator, contains, overlaps
@@ -75,6 +75,7 @@ SUPPORT_LIMIT = 1000  # references inspected per support check: a match's, a spa
 # --- search ---------------------------------------------------------------------
 
 
+@one_view
 async def search_text(
     bond: Bond, phrases: str | Sequence[str], document_name: str | None = None, within_handle: str | None = None, max_results_per_phrase_per_workspace: int = 20,
     source_workspace: str | None = None,
@@ -176,6 +177,7 @@ async def _context(bond: Bond, ref: ContentRef, pad: int = 40) -> str:
 # --- documents ------------------------------------------------------------------
 
 
+@one_view
 async def list_documents(bond: Bond) -> list[DocumentSummary]:
     """Every document the workspace's host lists, in its order, with its format, title and whether it is a source."""
     listed = await bond.list_documents()
@@ -188,6 +190,7 @@ async def list_documents(bond: Bond) -> list[DocumentSummary]:
 TRACE_TEXT = 200  # characters of a span's text to show; a whole document would be far too long
 
 
+@one_view
 async def trace_provenance(bond: Bond, citation_handle: str, max_display_spans: int = 30) -> ProvenanceTrace:
     """Whether the span a handle names rests on declared sources, and what it rests on, hop by hop, down to
     its sources: pages, declared sources, or text with no declared support.
@@ -227,6 +230,7 @@ async def _grounds(bond: Bond, trace: CoreProvenanceTrace, node: ContentRef) -> 
 # --- read -----------------------------------------------------------------------
 
 
+@one_view
 async def read_document(bond: Bond, document_name: str, include_citation_markup: bool = False) -> DocumentReadResult:
     """The version a document names, and the base a write or edit of it starts from.
 
@@ -253,8 +257,9 @@ async def read_document(bond: Bond, document_name: str, include_citation_markup:
     if not include_citation_markup:
         return DocumentReadResult(bond.workspace.name, document_name, version.format,
                        await bond.read_text(ContentRef(version.id, WholeVersionLocator())) or "", base_version_handle)
-    if unreachable := [s.version_id for c in await bond.list_citations(version.id) for s in c.evidence_refs
-                       if await inspection.owner(bond, s.version_id) is None]:
+    cited = [s.version_id for c in await bond.list_citations(version.id) for s in c.evidence_refs]
+    await inspection.prefetch(bond, cited)  # what its citations rest on, in one batch
+    if unreachable := [v for v in cited if await inspection.owner(bond, v) is None]:
         raise ToolError(f"{document_name!r} rests on {len(set(unreachable))} version(s) in workspaces this one doesn't "
                         "link to, so its citations can't be written out; read it without citations to see it as it is")
     text = await _render(bond, document_name, version.id)
@@ -295,6 +300,7 @@ async def _evidence_of(bond: Bond, version: VersionId) -> list[EvidenceSpan]:
 # --- write / edit -----------------------------------------------------------------
 
 
+@one_view
 async def write_document(
     bond: Bond, document_name: str | None, draft: str, base_version_handle: str | None = None, *, policy: CitationPolicy, dry_run: bool = False,
     format: Format | None = None,
@@ -348,6 +354,7 @@ async def write_document(
                    await inspection.list_document_names(bond, version))
 
 
+@one_view
 async def edit_document(
     bond: Bond, document_name: str | None, edits: Sequence[Edit], base_version_handle: str, *, policy: CitationPolicy, dry_run: bool = False,
 ) -> WriteResult:
@@ -502,6 +509,8 @@ async def _resolve(bond: Bond, token: str) -> ContentRef | Problem:
     if len(matches) > 1:
         return Problem(f"{citation_handle.prefix!r} names {len(matches)} versions; use more of it")
     version = matches[0]
+    if problem := await inspection.locator_problem(bond, ContentRef(version, WholeVersionLocator())):  # held nowhere
+        return Problem(f"{token!r} doesn't fit its version: {problem}")
     if isinstance(citation_handle.locator, Pointer):  # a JSON value: positioned in its version
         doc = await inspection.json_doc(bond, version)
         if doc is None:

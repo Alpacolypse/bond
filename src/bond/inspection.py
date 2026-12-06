@@ -7,7 +7,7 @@ need them.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 from . import workspace_queries
 from .engine import Bond
@@ -37,11 +37,11 @@ async def versions(bond: Bond) -> list[Version]:
 
 async def refs(bond: Bond) -> list[VersionId]:
     """Every version bond can name: those its host lists and those they cite, here and in the workspaces it links
-    to, each once. What a handle can resolve to."""
+    to, each once. What a handle can resolve to. Read from listings and manifests: no version's bytes are."""
     found: dict[VersionId, None] = {}
     for b in [bond, *bond.list_readable_workspaces()]:
-        for v in await b._source.versions():
-            found.setdefault(v.id)
+        for d in await b._source.list_documents():
+            found.setdefault(d.version_id)
         for v in await workspace_queries.cited_elsewhere(b):
             found.setdefault(v)
     return list(found)
@@ -50,6 +50,12 @@ async def refs(bond: Bond) -> list[VersionId]:
 async def written(bond: Bond, versions: Sequence[VersionId]) -> set[VersionId]:
     """Of versions held here, those Bond wrote; the rest are sources. Reads no bytes."""
     return await bond._source.written(versions)
+
+
+async def prefetch(bond: Bond, versions: Iterable[VersionId]) -> None:
+    """Read versions' records and bytes from their hosts in one batch per workspace, for the lookups that follow in
+    the caller's view (engine.one_view); outside one, it reads nothing that stays."""
+    await bond._prefetch(versions, blobs=True)
 
 
 async def owner(bond: Bond, version: VersionId) -> Bond | None:

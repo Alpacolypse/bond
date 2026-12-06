@@ -19,7 +19,7 @@ async def citing(bond: Bond, version: VersionId) -> list[StoredCitation]:
     """Citations, from any version listed here, with at least one support in version."""
     return [
         c
-        for r in await bond._source.list_records()
+        for r in await bond._source.written_records()
         for c in r.citations
         if any(s.version_id == version for s in c.evidence_refs)
     ]
@@ -27,10 +27,9 @@ async def citing(bond: Bond, version: VersionId) -> list[StoredCitation]:
 
 async def cited_elsewhere(bond: Bond) -> list[VersionId]:
     """Versions supports here point at that aren't listed here."""
-    records = await bond._source.list_records()
-    here = {r.version_info.id for r in records}
+    here = {d.version_id for d in await bond._source.list_documents()}
     found: dict[VersionId, None] = {}
-    for r in records:
+    for r in await bond._source.written_records():
         for c in r.citations:
             for s in c.evidence_refs:
                 if s.version_id not in here:
@@ -54,7 +53,7 @@ async def citation_counts(bond: Bond) -> dict[VersionId, CitationCounts]:
 async def citation_edges(bond: Bond) -> list[CitationEdge]:
     """Supports between distinct versions, counted by citing version, cited version and kind. For the viewer."""
     found: dict[tuple[VersionId, VersionId, CitationKind], set[str]] = {}
-    for r in await bond._source.list_records():
+    for r in await bond._source.written_records():
         for c in r.citations:
             for s in c.evidence_refs:
                 if s.version_id != r.version_info.id:

@@ -7,9 +7,10 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 
+from . import parse_cache
 from .backend import VersionContent, WorkspaceBackend
 from .ids import hash_bytes
-from .manifest import from_manifest, source_record
+from .manifest import source_record
 from .models import DocumentEntry, Version, VersionId, VersionRecord
 
 
@@ -40,9 +41,10 @@ class WorkspaceReader:
         return (_VIEWS.get() or {}).get(self) or _Memo()
 
     def changed(self) -> None:
-        """The host kept a write: its catalog may have changed since this view read it."""
+        """The host kept a write: what this view read may no longer be what the host has (a new listing, a manifest
+        where there was none, bytes a folder replaced), so the view reads again from here on."""
         if (memo := (_VIEWS.get() or {}).get(self)) is not None:
-            memo.catalog, memo.records = None, None
+            memo.clear()
 
     # --- the catalog ---
 
@@ -96,7 +98,7 @@ class WorkspaceReader:
         await self._prefetch(memo, [version], False)
         data = memo.manifests[version]
         if data is not None:
-            record: VersionRecord | None = from_manifest(data, version)
+            record: VersionRecord | None = parse_cache.record(data, version)
         else:
             blob = memo.blobs.get(version)
             record = None if blob is None else source_record(version, hash_bytes(blob.data), blob.format)
@@ -130,6 +132,16 @@ class WorkspaceReader:
         """Listed version records, read in one batch and reused within the current read scope."""
         return await self._records(self._memo())
 
+    async def written_records(self) -> list[VersionRecord]:
+        """The records of the listed versions Bond wrote, from their manifests in one batch: no bytes are read. A
+        source cites nothing, so these hold every citation made in the workspace."""
+        memo = self._memo()
+        if memo.written is None:
+            listed = await self._manifests(memo, [d.version_id for d in await self.list_documents()])
+            memo.written = [r for v in listed if memo.manifests[v] is not None
+                            and (r := await self._record(memo, v)) is not None]
+        return memo.written
+
 
 # Each reader's memo in the views open in this task: a task (and those it starts) reads in its own views.
 _VIEWS: ContextVar[dict[WorkspaceReader, _Memo] | None] = ContextVar("bond_views", default=None)
@@ -143,4 +155,11 @@ class _Memo:
     manifests: dict[VersionId, bytes | None] = field(default_factory=dict)
     blobs: dict[VersionId, VersionContent | None] = field(default_factory=dict)
     parsed: dict[VersionId, VersionRecord | None] = field(default_factory=dict)
-    records: list[VersionRecord] | None = None  # every version listed here, for reverse lookups
+    records: list[VersionRecord] | None = None  # every version listed here
+    written: list[VersionRecord] | None = None  # those of them Bond wrote, for reverse lookups
+
+    def clear(self) -> None:
+        self.catalog, self.records, self.written = None, None, None
+        self.manifests.clear()
+        self.blobs.clear()
+        self.parsed.clear()

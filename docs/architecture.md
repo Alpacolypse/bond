@@ -43,7 +43,7 @@ src/bond/
     pdf.py        PDF page geometry and region validation
     srg.py        symbolic reasoning policy declarations
   source_chains.py the recursive source-chain walk and structural assessment
-  parse_cache.py  process-wide cache of parsed content, bounded by source-byte size
+  parse_cache.py  process-wide cache of parsed content and manifest records, bounded by source-byte size
   normalize.py    quote normalization with raw-offset mapping
   ids.py          the hashes that name bytes, citations and versions
   jsonvalue.py    JSON as a type
