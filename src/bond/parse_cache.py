@@ -1,9 +1,11 @@
-"""What Bond derives from a version's bytes, kept for every engine in the process.
+"""What Bond derives from a version's bytes and from its manifest, kept for every engine in the process.
 
 A version's parse, and what search derives from it (its normalized text, kept on the parsed document), depends on
 its bytes and format alone. Bytes are named by their sha256, so what one engine derived is right for every engine
 and every workspace in the process, and never goes stale. Kept here, bounded by size, a host that opens an engine
-per request starts warm instead of parsing every document again.
+per request starts warm instead of parsing every document again. The record a manifest holds is kept the same way,
+by the manifest's sha256 and the ref it is kept under: a manifest holds no document text, and reading one with
+thousands of citations costs as much as parsing its document.
 
 Only what is derived is kept, never the bytes' availability: Bond still asks the host for a version's bytes each
 time an engine first needs it, and a version whose bytes the host no longer has (a file edited or deleted, content
@@ -19,26 +21,28 @@ from collections import OrderedDict
 
 from .formats import parse
 from .ids import hash_bytes
-from .models import Format
+from .manifest import from_manifest
+from .models import Format, VersionId, VersionRecord
 from .parsers.base import Malformed, ParsedDoc
 
 DEFAULT_BUDGET = 64 * 2**20
-"""Bytes of source content whose parses are kept, by default. What a parse holds in memory is a small multiple of
-its source (its text, and once searched, its normalized text with a map back to the raw text)."""
+"""Bytes of source content whose parses are kept, by default, and bytes of manifests whose records are. What a parse
+holds in memory is a small multiple of its source (its text, and once searched, its normalized text with a map back
+to the raw text); a record, of its manifest."""
 
 Parsed = ParsedDoc | Malformed
 
 
-class _Kept:
-    """Parses by (sha256, format), least recently used first, bounded by the size of the bytes they came from."""
+class _Kept[K, V]:
+    """What was derived from bytes, by key, least recently used first, bounded by the size of those bytes."""
 
     def __init__(self, budget: int) -> None:
         self.budget = budget
-        self._items: OrderedDict[tuple[str, Format], tuple[Parsed, int]] = OrderedDict()
+        self._items: OrderedDict[K, tuple[V, int]] = OrderedDict()
         self._used = 0
         self._lock = threading.Lock()
 
-    def get(self, key: tuple[str, Format]) -> Parsed | None:
+    def get(self, key: K) -> V | None:
         with self._lock:
             item = self._items.get(key)
             if item is None:
@@ -46,11 +50,11 @@ class _Kept:
             self._items.move_to_end(key)
             return item[0]
 
-    def put(self, key: tuple[str, Format], parsed: Parsed, size: int) -> None:
+    def put(self, key: K, derived: V, size: int) -> None:
         with self._lock:
             if key in self._items:
                 return
-            self._items[key] = (parsed, size)
+            self._items[key] = (derived, size)
             self._used += size
             self._evict()
 
@@ -70,7 +74,8 @@ class _Kept:
             self._used = 0
 
 
-_KEPT = _Kept(DEFAULT_BUDGET)
+_PARSES = _Kept[tuple[str, Format], Parsed](DEFAULT_BUDGET)  # by the bytes' sha256 and their format
+_RECORDS = _Kept[tuple[str, VersionId], VersionRecord](DEFAULT_BUDGET)  # by the manifest's sha256 and its ref
 
 
 def parsed(content_hash: str, format: Format, data: bytes | None) -> Parsed | None:
@@ -80,22 +85,37 @@ def parsed(content_hash: str, format: Format, data: bytes | None) -> Parsed | No
     if data is None:
         return None
     key = (content_hash, format)
-    if (found := _KEPT.get(key)) is not None:
+    if (found := _PARSES.get(key)) is not None:
         return found
     if hash_bytes(data) != content_hash:
         return Malformed("its bytes don't match its content hash")
     result = parse(format, data)
-    _KEPT.put(key, result, len(data))
+    _PARSES.put(key, result, len(data))
+    return result
+
+
+def record(manifest: bytes, version: VersionId) -> VersionRecord:
+    """The record a manifest holds of the version its host keeps under this ref (manifest.from_manifest): kept from
+    an earlier call in this process, or read now. The host is still asked for the manifest each time; only reading it
+    is saved. Raises BondError as from_manifest does, and keeps nothing for a manifest it can't read."""
+    key = (hash_bytes(manifest), version)
+    if (found := _RECORDS.get(key)) is not None:
+        return found
+    result = from_manifest(manifest, version)
+    _RECORDS.put(key, result, len(manifest))
     return result
 
 
 def set_budget(budget: int) -> None:
-    """Keep the parses of up to budget bytes of source content (0 keeps none); the least recently used go first."""
+    """Keep the parses of up to budget bytes of source content, and the records of up to budget bytes of manifests
+    (0 keeps none); the least recently used go first."""
     if budget < 0:
         raise ValueError("a budget is a number of bytes, 0 or more")
-    _KEPT.resize(budget)
+    _PARSES.resize(budget)
+    _RECORDS.resize(budget)
 
 
 def clear() -> None:
-    """Forget every kept parse."""
-    _KEPT.clear()
+    """Forget every kept parse and record."""
+    _PARSES.clear()
+    _RECORDS.clear()

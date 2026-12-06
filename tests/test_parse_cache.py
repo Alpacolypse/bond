@@ -14,8 +14,8 @@ from unittest.mock import patch
 
 import pytest
 
-from bond import Format, parse_cache
-from bond.authoring import AuthoringTools
+from bond import BondError, Format, VersionId, parse_cache
+from bond.authoring import AuthoringTools, WriteSuccess
 from bond.folder import FolderBackend
 from bond.ids import hash_bytes
 from bond.parsers import base as parser_base
@@ -50,6 +50,32 @@ async def test_engines_opened_one_after_another_parse_a_version_once(tmp_path: P
         for _ in range(3):
             assert await AuthoringTools(FolderBackend(tmp_path).open_workspace()).search_text("written notice")
     assert calls == [Format.MARKDOWN]
+
+
+async def test_engines_opened_one_after_another_read_a_manifest_once(tmp_path: Path):
+    (tmp_path / "policy.md").write_bytes(TEXT)
+    reads: list[str] = []
+    from_manifest = parse_cache.from_manifest
+
+    def counted(data: bytes, ref: VersionId) -> object:
+        reads.append(ref)
+        return from_manifest(data, ref)
+
+    with patch.object(parse_cache, "from_manifest", counted):
+        tools = AuthoringTools(FolderBackend(tmp_path).open_workspace())
+        [hit] = await tools.search_text("written notice")
+        out = await tools.write_document("note.md", f'<bond:cite kind="quote" from="{hit.citation_handle}">written notice</bond:cite>')
+        assert isinstance(out, WriteSuccess), out
+        for _ in range(3):  # each lists the note's citations, from its manifest
+            again = AuthoringTools(FolderBackend(tmp_path).open_workspace())
+            assert (await again.trace_provenance(out.version_handle)).spans
+    assert len(reads) == 1, reads
+
+
+def test_a_manifest_that_cant_be_read_is_refused_each_time_and_nothing_is_kept_for_it():
+    for _ in range(2):
+        with pytest.raises(BondError, match="not a manifest"):
+            parse_cache.record(b"not json", VersionId("ref"))
 
 
 def test_a_version_the_host_no_longer_has_is_missing_whatever_was_derived_from_it():

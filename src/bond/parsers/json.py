@@ -178,9 +178,10 @@ class JsonDoc:
         if any(isinstance(c, WholeVersionLocator) for c in covered):
             return []
         located = [c for c in covered if isinstance(c, JsonLocator)]
+        under = within.position_path if isinstance(within, JsonLocator) else ()
         gaps: list[Locator] = []
         for path, v in self._leaves():
-            if v is None or v == "":
+            if v is None or v == "" or path[: len(under)] != under:  # empty, or outside the scope asked about
                 continue
             # The whole value is cited, or an object or array holding it.
             if any(path[: len(c.position_path)] == c.position_path and (c.span is None or c.position_path != path) for c in located):

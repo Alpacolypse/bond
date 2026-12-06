@@ -54,24 +54,25 @@ from .models import (
     WorkspaceInfo,
     WriteError,
 )
-from .parsers.base import Malformed, ParsedDoc
+from .parsers.base import Malformed, Match, ParsedDoc
 from .policies import REQUIRE_CITATION_COVERAGE, CitationPolicy
 from .source_chains import check_source_chains, partition, walk
 from .workspace_reader import WorkspaceReader
 
 
-def _one_view[**P, R](
-    method: Callable[Concatenate[Bond, P], Awaitable[R]],
+def one_view[**P, R](
+    operation: Callable[Concatenate[Bond, P], Awaitable[R]],
 ) -> Callable[Concatenate[Bond, P], Coroutine[Any, Any, R]]:
-    """Run a query against one read of the workspace (and those it links to): each thing it needs is read from its
-    host once, however many lookups it makes."""
+    """Run an operation on a Bond against one read of its workspace (and those it links to): each thing it needs
+    is read from its host once, however many lookups it makes. An operation that calls others shares its view with
+    them, so a tool built from many core calls (bond.authoring) still asks each thing of the host once."""
 
-    @functools.wraps(method)
-    async def wrapper(self: Bond, *args: P.args, **kwargs: P.kwargs) -> R:
+    @functools.wraps(operation)
+    async def wrapper(bond: Bond, *args: P.args, **kwargs: P.kwargs) -> R:
         with ExitStack() as views:
-            for b in (self, *self.list_readable_workspaces()):
+            for b in (bond, *bond.list_readable_workspaces()):
                 views.enter_context(b._source.view())
-            return await method(self, *args, **kwargs)
+            return await operation(bond, *args, **kwargs)
 
     return wrapper
 
@@ -200,7 +201,7 @@ class Bond:
 
     # --- search --------------------------------------------------------------
 
-    @_one_view
+    @one_view
     async def search_text(
         self, phrase: str, *, document_names: list[str] | None = None, within: ContentRef | None = None, max_results: int = 50,
     ) -> list[SearchMatch]:
@@ -222,14 +223,16 @@ class Bond:
         scope = [v for v in await self._search_scope(document_names, within) if spec(v.format).supports_text_queries]
         await self._prefetch((v.id for v in scope), blobs=True)  # every version searched, in one batch per workspace
         for version in scope:
-            if isinstance(await self._loaded(version.id), Malformed):  # its bytes are gone or broken: nothing to match
+            loaded = await self._loaded(version.id)
+            if isinstance(loaded, Malformed):  # its bytes are gone or broken: nothing to match
                 continue
-            for hit in await self._search_version(version, phrase):
-                if within is not None and not contains(within.locator, hit.content_ref.locator):
-                    continue
-                hits.append(hit)
-                if len(hits) >= max_results:
-                    return hits
+            matches = loaded.search_text(phrase)
+            if within is not None:
+                matches = [m for m in matches if contains(within.locator, m.locator)]
+            # Only the matches returned are worked out in full: a common word matches far more often than the limit.
+            hits += await self._search_hits(version, matches[:max_results - len(hits)])
+            if len(hits) >= max_results:
+                break
         return hits
 
     async def _search_scope(self, names: list[str] | None, within: ContentRef | None) -> list[Version]:
@@ -237,13 +240,13 @@ class Bond:
             return [await self._version(within.version_id)]
         if names is not None:
             refs = [await self.resolve_version_id(n) for n in names]
-        else:
-            refs = [d.version_id for d in await self._source.list_documents()]
+        else:  # by the format the host lists, so a version with no text to search (a PDF) isn't read at all
+            refs = [d.version_id for d in await self._source.list_documents() if spec(d.format).supports_text_queries]
         await self._prefetch(refs)
         return [await self._version(v) for v in dict.fromkeys(refs)]
 
-    async def _search_version(self, version: Version, phrase: str) -> list[SearchMatch]:
-        matches = (await self._doc(version.id)).search_text(phrase)
+    async def _search_hits(self, version: Version, matches: Sequence[Match]) -> list[SearchMatch]:
+        """Matches in one version as search results: each with the names it is listed under and its declarations."""
         if not matches:
             return []
         owner = await self._held(version.id)
@@ -255,7 +258,7 @@ class Bond:
             for m in matches
         ]
 
-    @_one_view
+    @one_view
     async def get_citation_coverage(self, content_ref: ContentRef) -> CitationCoverage:
         """CitationCoverage overlapping a valid selection, with exact undeclared gaps.
 
@@ -272,7 +275,7 @@ class Bond:
                 if not any(contains(c.subject, part) for c in selected)]
         return CitationCoverage(ref, selected, tuple(ContentRef(ref.version_id, gap) for gap in gaps))
 
-    @_one_view
+    @one_view
     async def check_source_chains(self, content_ref: ContentRef, *, max_depth: int | None = None, max_references: int = 1000) -> SourceChainReport:
         """Check every selected declaration's ancestry to declared sources, with region-level outcomes.
 
@@ -286,7 +289,7 @@ class Bond:
 
     # --- write ---------------------------------------------------------------
 
-    @_one_view
+    @one_view
     async def prepare_version(
         self, content: bytes | str, citations: Sequence[Citation], *, format: Format | None = None,
         policy: CitationPolicy = REQUIRE_CITATION_COVERAGE, document_name: str | None = None, base_version_id: VersionId | None = None,
@@ -418,7 +421,7 @@ class Bond:
 
     # --- what the host lists ------------------------------------------------
 
-    @_one_view
+    @one_view
     async def list_documents(self) -> list[DocumentEntry]:
         """Every version the host lists, under its name, in the host's order."""
         return await self._source.list_documents()
@@ -443,7 +446,7 @@ class Bond:
         await self._version(version_id)
         return sorted(await self._citations_of(version_id), key=lambda c: (_reading_order(c.subject), c.id))
 
-    @_one_view
+    @one_view
     async def trace_provenance(self, content_ref: ContentRef, max_depth: int | None = None, max_references: int = 1000) -> ProvenanceTrace:
         """Follow provenance from ref down to its sources, as a DAG, and say whether it is supported: one walk.
 
@@ -464,7 +467,7 @@ class Bond:
         unreachable = frozenset(v for v, owner in owners.items() if owner is None)
         return ProvenanceTrace(content_ref, nodes, edges, complete, unreachable, walked.report)
 
-    @_one_view
+    @one_view
     async def find_citations_to(self, content_ref: ContentRef) -> list[StoredCitation]:
         """Citations, from any version in this workspace, with a support in ref.version_id that overlaps ref.locator.
 
@@ -478,7 +481,7 @@ class Bond:
             if any(s.version_id == content_ref.version_id and overlaps(s.locator, content_ref.locator) for s in c.evidence_refs)
         ]
 
-    @_one_view
+    @one_view
     async def list_transcription_versions(self, version_id: VersionId) -> list[VersionId]:
         """Versions whose TRANSCRIPTION citations rest on version: its transcriptions, found by what they cite,
         never by their names, in the workspace that holds version. Raises UnknownVersionId."""
@@ -491,7 +494,7 @@ class Bond:
 
     # --- verify --------------------------------------------------------------
 
-    @_one_view
+    @one_view
     async def verify_provenance(self, version_id: VersionId, policy: CitationPolicy = REQUIRE_CITATION_COVERAGE) -> list[Issue]:
         """Check a version and every version its provenance rests on; returns the issues found, each with its version.
 
