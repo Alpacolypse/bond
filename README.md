@@ -1,12 +1,16 @@
 # Bond
 
-Bond helps AI agents write documents with traceable citations. It gives agents search tools and a unified citation mechanism that let them cite as precisely as they need, across all document types, with compact citation handles. Human reviewers can trace any claim back to its source through a provenance graph.
+**Every claim an agent writes, traceable to the exact span it came from.**
+
+Bond gives AI agents doing knowledge work token-efficient, provenance-preserving operations over your system of record. Agents search, read and write through Bond's tools, and cite with a single mechanism that works at any precision on every document type: a phrase in a note, a cell in a spreadsheet, a region of a scanned PDF page.
+
+Bond checks every write (each word covered by a citation, each quote matching its source) and records it in a provenance graph, so a human reviewer can trace any claim back to its source.
 
 > **Research preview: source available, not licensed for use.** Bond is under active development and testing. The source is published to be read, and run locally to evaluate it; no other use, copying, modification or distribution is licensed (see [LICENSE](LICENSE)). Don't use it with real personal or health data. There is no release, and the manifest format changes without migrations.
 
 ## What it looks like
 
-For e.g, an agent writes Markdown with inline citations. The handles come from Bond's `search_text`:
+For example, an agent writes Markdown with inline citations. The handles come from Bond's `search_text`:
 
 ```
 <bond:cite kind="quote" from="d246983a71c5/result/chunks/1/blocks/4/content@12-63"><bond:anchor id="drip">Active drip</bond:anchor> from the bathroom ceiling light fixture</bond:cite>.
