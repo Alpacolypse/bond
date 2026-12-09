@@ -1,7 +1,7 @@
 """Build the one-page story of what Bond is for, from the agent session the seed recorded.
 
 The page is one picture to step through with a click or the arrow keys: a case's sources on the left, each drawn as
-what it is (a scanned fax page, a CSV ledger, a JSON record, Markdown), and on the right the review an agent writes
+what it is (the fax's PDF page, drawn from the PDF's own text runs, a CSV ledger, a JSON record, Markdown), and on the right the review an agent writes
 from them. Each sentence draws a thread to the exact span it rests on: a region of the page, a cell, a row, a JSON
 value, a phrase. Nothing in it is mocked up: the sources are the case's, the review, its citations, the refusal and the
 token counts are the recorded session's (examples/agent_session.py), and this script only lays them out.
@@ -14,12 +14,15 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import io
 import json
 import sys
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
 
 import agent_session
+from pypdf import PdfReader
 
 from bond import Bond, ContentRef, WholeVersionLocator
 from bond.local import LocalWorkspaceRegistry
@@ -43,17 +46,46 @@ async def text(bond: Bond, name: str) -> str:
     raise KeyError(name)
 
 
-def fax_page(parse: Record, page: int) -> Record:
-    """The blocks OCR read on a page of the fax, each where it sits (a box, 0 to 1 from the top left)."""
+async def raw(bond: Bond, name: str) -> bytes:
+    return await bond.read_bytes(await bond.resolve_version_id(name))
+
+
+def fax_page(pdf: bytes, parse: Record, page: int) -> Record:
+    """A page of the fax as the PDF draws it, and the blocks OCR read on it.
+
+    The lines are the page's own text runs, each where the PDF puts it (points from the top left), so the page can be
+    drawn as it is. Each block has its box (0 to 1 from the top left) and, for every character OCR read, the line and
+    column of the page that character is, so a span of the transcription lands on the glyphs it names. OCR's text is
+    not quite the page's (a rejoined hyphen, a curly quote), hence the alignment.
+    """
+    sheet = PdfReader(io.BytesIO(pdf)).pages[page - 1]
+    width, height = float(sheet.mediabox.width), float(sheet.mediabox.height)
+    lines: list[Record] = []
+
+    def run(content: str, _cm: Any, tm: Any, font: Any, size: float) -> None:
+        if content.strip():
+            lines.append({"x": float(tm[4]), "y": height - float(tm[5]), "size": float(size) * float(tm[0]),
+                          "bold": "Bold" in str((font or {}).get("/BaseFont", "")), "text": content.rstrip("\n")})
+
+    sheet.extract_text(visitor_text=run)
     blocks = []
     for c, chunk in enumerate(parse["result"]["chunks"]):
         for b, block in enumerate(chunk["blocks"]):
             box = block["bbox"]
-            if box["page"] == page:
-                blocks.append({"pointer": f"/result/chunks/{c}/blocks/{b}/content", "text": block["content"],
-                               "kind": block["type"],
-                               "box": [box["left"], box["top"], box["width"], box["height"]]})
-    return {"page": page, "blocks": blocks}
+            if box["page"] != page:
+                continue
+            top, bottom = box["top"] * height, (box["top"] + box["height"]) * height
+            glyphs = [(n, col, ch) for n, line in enumerate(lines) if top <= line["y"] <= bottom + 2
+                      for col, ch in enumerate(line["text"])]
+            where: list[list[int] | None] = [None] * len(block["content"])
+            drawn = "".join(ch for _, _, ch in glyphs)
+            for m in SequenceMatcher(None, block["content"], drawn, autojunk=False).get_matching_blocks():
+                for k in range(m.size):
+                    where[m.a + k] = list(glyphs[m.b + k][:2])
+            blocks.append({"pointer": f"/result/chunks/{c}/blocks/{b}/content", "text": block["content"],
+                           "box": [box["left"], box["top"], box["width"], box["height"]], "where": where})
+    return {"page": page, "pages": len(PdfReader(io.BytesIO(pdf)).pages),
+            "width": width, "height": height, "lines": lines, "blocks": blocks}
 
 
 def excerpt(content: str, spans: list[tuple[int, int]]) -> Record:
@@ -105,7 +137,7 @@ async def story(bond: Bond, replay: Record) -> Record:
         "task": "An agent reads a tenant's case file and decides: does legal aid take the case?",
         "tokens_per": replay["tokens_per"],
         "sources": {
-            "fax": {"name": FAX_PDF, "format": "pdf", **fax_page(parse, 2)},
+            "fax": {"name": FAX_PDF, "format": "pdf", **fax_page(await raw(bond, FAX_PDF), parse, 2)},
             "ledger": {"name": agent_session.EXPENSES, "format": "csv",
                        "text": await text(bond, agent_session.EXPENSES)},
             "inspection": {"name": agent_session.INSPECTION, "format": "json",

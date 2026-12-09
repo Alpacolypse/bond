@@ -70,10 +70,14 @@
   #log { left: 438px; top: 434px; width: 418px; height: 256px; }
   #doc { left: 944px; top: 0; width: 576px; height: 690px; }
 
-  .page { position: absolute; inset: 0; padding: 16px 20px; background: #fdfcf8; color: #3a3d44;
-    font: 10.3px/1.4 "Courier New", Courier, monospace; }
-  .block { position: relative; margin-bottom: 6px; padding: 2px 4px; border-radius: 3px; transition: box-shadow .4s, background .4s; }
-  .block.Title { font-weight: 700; }
+  /* The fax is the PDF's own page: its text runs where the PDF puts them, on a sheet in a viewer's grey. */
+  #fax .body { background: #8f9299; }
+  .sheet { position: absolute; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 6px 18px rgba(0,0,0,.28);
+    transform-origin: 0 0; color: #1c1d21; }
+  .sheet .line { position: absolute; white-space: pre; line-height: 1; font-family: Helvetica, Arial, sans-serif; }
+  .sheet .line.bold { font-weight: 700; }
+  .sheet .t { border-radius: 2px; }
+  .block { position: absolute; border-radius: 3px; pointer-events: none; transition: box-shadow .4s, background .4s; }
   .block.found { box-shadow: 0 0 0 1.5px var(--pdf); background: rgba(221,111,82,.07); }
 
   .text { padding: 10px 14px; font-size: 11.5px; line-height: 1.5; color: var(--soft); white-space: pre-wrap; }
@@ -252,20 +256,52 @@ function marked(text, ranges, format) {
 }
 
 function drawFax() {
-  const s = DATA.sources.fax, body = card("fax", "scanned fax · page " + s.page);
-  const page = el("div", "page");
-  body.append(page);
-  // The blocks OCR read, in reading order, each a region of the page.
+  const s = DATA.sources.fax, body = card("fax", `page ${s.page} of ${s.pages}`);
+  // The sheet is the page at its real size in points, scaled to show its text from the top left corner.
+  const scale = 0.9, sheet = el("div", "sheet");
+  Object.assign(sheet.style, { width: s.width + "px", height: s.height + "px", left: "12px", top: "10px", transform: `scale(${scale})` });
+  body.append(sheet);
+  // What each line of the page has cited on it: [from, to, target] in the line's own columns.
+  const cited = s.lines.map(() => []), boxes = new Map();
   for (const b of s.blocks) {
-    const block = el("div", "block " + b.kind.replace(/\s/g, ""));
-    const ranges = targetsOf("fax").filter((t) => t.locator.pointer === b.pointer)
-      .map((t) => { t.also = [block]; return [t.locator.start ?? 0, t.locator.end ?? b.text.length, t]; });
-    block.append(marked(b.text, mergeRanges(ranges), "pdf"));
-    page.append(block);
+    const mine = targetsOf("fax").filter((t) => t.locator.pointer === b.pointer);
+    if (!mine.length) continue;
+    const box = el("div", "block");
+    Object.assign(box.style, { left: b.box[0] * s.width - 5 + "px", top: b.box[1] * s.height - 3 + "px",
+      width: b.box[2] * s.width + 10 + "px", height: b.box[3] * s.height + 6 + "px" });
+    sheet.append(box);
+    for (const t of mine) {
+      boxes.set(t, box);
+      const byLine = new Map();
+      for (let i = t.locator.start ?? 0; i < (t.locator.end ?? b.text.length); i++) {
+        const at = b.where[i];
+        if (!at) continue;
+        const seg = byLine.get(at[0]) ?? [at[1], at[1] + 1];
+        byLine.set(at[0], [Math.min(seg[0], at[1]), Math.max(seg[1], at[1] + 1)]);
+      }
+      for (const [line, [from, to]] of byLine) cited[line].push([from, to, t]);
+    }
   }
+  const spans = new Map(); // target -> its spans, a line each
+  s.lines.forEach((line, n) => {
+    const div = el("div", "line" + (line.bold ? " bold" : ""));
+    Object.assign(div.style, { left: line.x + "px", top: line.y - line.size * 0.92 + "px", fontSize: line.size + "px" });
+    let at = 0;
+    for (const [from, to, , all] of mergeRanges(cited[n])) {
+      if (from > at) div.append(line.text.slice(at, from));
+      const span = el("span", "t fmt-pdf", line.text.slice(from, to));
+      div.append(span);
+      for (const t of all) spans.set(t, [...(spans.get(t) ?? []), span]);
+      at = to;
+    }
+    div.append(line.text.slice(at));
+    sheet.append(div);
+  });
+  // A thread starts at the end of what it cites; the region's box lights with it and carries the tag.
+  for (const [t, box] of boxes) register(t, ...(spans.get(t) ?? []).reverse(), box);
 }
 
-/** Ranges that overlap share one span: both targets light it. */
+/** Ranges that overlap share one span: [start, end, first target, every target]. */
 function mergeRanges(ranges) {
   const out = [];
   for (const r of [...ranges].sort((a, b) => a[0] - b[0])) {
@@ -273,8 +309,6 @@ function mergeRanges(ranges) {
     if (last && r[0] < last[1]) { last[1] = Math.max(last[1], r[1]); last[3].push(r[2]); }
     else out.push([r[0], r[1], r[2], [r[2]]]);
   }
-  // The first target's span is registered by marked(); the others point at the same span afterwards.
-  queueMicrotask(() => out.forEach((r) => r[3].slice(1).forEach((t) => targetEls.set(key(t), targetEls.get(key(r[2]))))));
   return out;
 }
 

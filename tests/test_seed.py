@@ -221,6 +221,11 @@ async def test_story_page_is_built_from_the_recorded_session(root, replay, tmp_p
     home = LocalWorkspaceRegistry(root)
     data = await story.story(home.open_workspace("case-002", readable_workspaces=[home.open_workspace("policies")]), replay)
     assert set(data["sources"]) == {"fax", "ledger", "inspection", "log", "policy"}
+    fax = data["sources"]["fax"]
+    assert fax["lines"][0]["text"] == "Housing Clinic Visit - 09/30/2026" and fax["lines"][0]["bold"]
+    bitten = next(b for b in fax["blocks"] if "bitten once" in b["text"])
+    line, column = bitten["where"][bitten["text"].index("bitten once")]
+    assert fax["lines"][line]["text"][column:].startswith("bitten once")
     review = data["review"]
     assert review["refused"]["text"] in review["before"]["content"] and review["refused"]["issue"]
     assert {t["source"] for c in review["after"]["claims"] for t in c["targets"]} >= set(data["sources"])
