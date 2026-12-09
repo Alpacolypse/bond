@@ -63,11 +63,12 @@
     pointer-events: none; background: linear-gradient(#fff, rgba(255,255,255,0)); }
 
   /* The sources, each drawn as what it is. */
-  #fax { left: 0; top: 0; width: 424px; height: 428px; }
-  #policy { left: 0; top: 442px; width: 424px; height: 248px; }
-  #ledger { left: 438px; top: 0; width: 418px; height: 148px; }
-  #inspection { left: 438px; top: 162px; width: 418px; height: 258px; }
-  #log { left: 438px; top: 434px; width: 418px; height: 256px; }
+  #fax { left: 0; top: 0; width: 286px; height: 300px; }
+  #transcript { left: 318px; top: 0; width: 538px; height: 300px; }
+  #inspection { left: 0; top: 314px; width: 421px; height: 190px; }
+  #policy { left: 0; top: 518px; width: 421px; height: 172px; }
+  #ledger { left: 435px; top: 314px; width: 421px; height: 148px; }
+  #log { left: 435px; top: 476px; width: 421px; height: 214px; }
   #doc { left: 944px; top: 0; width: 576px; height: 690px; }
 
   /* The fax is the PDF's own page: its text runs where the PDF puts them, on a sheet in a viewer's grey. */
@@ -76,7 +77,12 @@
     transform-origin: 0 0; color: #1c1d21; }
   .sheet .line { position: absolute; white-space: pre; line-height: 1; font-family: Helvetica, Arial, sans-serif; }
   .sheet .line.bold { font-weight: 700; }
-  .sheet .t { border-radius: 2px; }
+  /* Its transcription: what OCR read, block by block, each resting on a region of the page. */
+  .ocr { padding: 8px 14px; font: 10.6px/1.45 var(--mono); color: var(--muted); }
+  .ocr .b { position: relative; margin-bottom: 7px; padding-left: 9px; border-left: 2px solid var(--line); transition: border-color .4s; }
+  .ocr .b.found { border-left-color: var(--pdf); }
+  .ocr .where { font-size: 9.6px; }
+  .ocr .content { color: var(--soft); white-space: pre-wrap; }
   .block { position: absolute; border-radius: 3px; pointer-events: none; transition: box-shadow .4s, background .4s; }
   .block.found { box-shadow: 0 0 0 1.5px var(--pdf); background: rgba(221,111,82,.07); }
 
@@ -86,7 +92,7 @@
   .scroll { position: absolute; right: 4px; top: 6px; bottom: 6px; width: 4px; border-radius: 2px; background: #eeede8; z-index: 2; }
   .scroll i { position: absolute; left: 0; right: 0; height: 5px; border-radius: 2px; background: #b3b7c0; }
 
-  table { border-collapse: collapse; margin: 10px 12px; font-size: 11.5px; color: var(--soft); width: calc(100% - 24px); }
+  table { border-collapse: collapse; margin: 10px 12px; font-size: 11.5px; color: var(--soft); }
   th, td { padding: 4px 7px; border: 1px solid var(--line); text-align: left; white-space: nowrap; transition: background .4s; }
   th { font-weight: 650; color: var(--ink); background: #faf9f5; }
   td.num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -153,6 +159,7 @@
   #threads path.pdf { stroke: var(--pdf); } #threads path.csv { stroke: var(--csv); }
   #threads path.json { stroke: var(--json); } #threads path.markdown { stroke: var(--markdown); }
   #threads path.self { stroke: var(--self); stroke-dasharray: 3 4; }
+  #threads path.hop { opacity: .8; stroke-width: 1.5; }
   #threads circle { transition: opacity .35s; opacity: .7; }
   #threads circle.pdf { fill: var(--pdf); } #threads circle.csv { fill: var(--csv); }
   #threads circle.json { fill: var(--json); } #threads circle.markdown { fill: var(--markdown); }
@@ -193,6 +200,7 @@
   </header>
   <main id="main">
     <section class="card" id="fax"></section>
+    <section class="card" id="transcript"></section>
     <section class="card" id="policy"></section>
     <section class="card" id="ledger"></section>
     <section class="card" id="inspection"></section>
@@ -255,50 +263,46 @@ function marked(text, ranges, format) {
   return out;
 }
 
+const HOPS = []; // [block of the transcription, the region of the page it rests on]
 function drawFax() {
   const s = DATA.sources.fax, body = card("fax", `page ${s.page} of ${s.pages}`);
   // The sheet is the page at its real size in points, scaled to show its text from the top left corner.
-  const scale = 0.9, sheet = el("div", "sheet");
-  Object.assign(sheet.style, { width: s.width + "px", height: s.height + "px", left: "12px", top: "10px", transform: `scale(${scale})` });
+  const sheet = el("div", "sheet");
+  Object.assign(sheet.style, { width: s.width + "px", height: s.height + "px", left: "8px", top: "6px", transform: "scale(0.6)" });
   body.append(sheet);
-  // What each line of the page has cited on it: [from, to, target] in the line's own columns.
-  const cited = s.lines.map(() => []), boxes = new Map();
-  for (const b of s.blocks) {
-    const mine = targetsOf("fax").filter((t) => t.locator.pointer === b.pointer);
-    if (!mine.length) continue;
-    const box = el("div", "block");
-    Object.assign(box.style, { left: b.box[0] * s.width - 5 + "px", top: b.box[1] * s.height - 3 + "px",
-      width: b.box[2] * s.width + 10 + "px", height: b.box[3] * s.height + 6 + "px" });
-    sheet.append(box);
-    for (const t of mine) {
-      boxes.set(t, box);
-      const byLine = new Map();
-      for (let i = t.locator.start ?? 0; i < (t.locator.end ?? b.text.length); i++) {
-        const at = b.where[i];
-        if (!at) continue;
-        const seg = byLine.get(at[0]) ?? [at[1], at[1] + 1];
-        byLine.set(at[0], [Math.min(seg[0], at[1]), Math.max(seg[1], at[1] + 1)]);
-      }
-      for (const [line, [from, to]] of byLine) cited[line].push([from, to, t]);
-    }
-  }
-  const spans = new Map(); // target -> its spans, a line each
-  s.lines.forEach((line, n) => {
-    const div = el("div", "line" + (line.bold ? " bold" : ""));
+  for (const line of s.lines) {
+    const div = el("div", "line" + (line.bold ? " bold" : ""), line.text);
     Object.assign(div.style, { left: line.x + "px", top: line.y - line.size * 0.92 + "px", fontSize: line.size + "px" });
+    sheet.append(div);
+  }
+  // The transcription: a block of text for each region of the page, and the spans of it the review cites.
+  const o = DATA.sources.transcript, list = el("div", "ocr");
+  card("transcript", "what OCR read · each block rests on a region of the page").append(list);
+  for (const b of o.blocks) {
+    const mine = targetsOf("transcript").filter((t) => t.locator.pointer === b.pointer);
+    const block = el("div", "b");
+    block.append(el("div", "where", `${b.kind.toLowerCase()} · page ${s.page} · box ${b.box.map((v) => v.toFixed(2)).join(", ")}`));
+    const content = el("div", "content");
+    const spans = new Map(), ranges = mergeRanges(mine.map((t) => [t.locator.start ?? 0, t.locator.end ?? b.text.length, t]));
     let at = 0;
-    for (const [from, to, , all] of mergeRanges(cited[n])) {
-      if (from > at) div.append(line.text.slice(at, from));
-      const span = el("span", "t fmt-pdf", line.text.slice(from, to));
-      div.append(span);
-      for (const t of all) spans.set(t, [...(spans.get(t) ?? []), span]);
+    for (const [from, to, , all] of ranges) {
+      const span = el("span", "t fmt-pdf", b.text.slice(from, to));
+      content.append(b.text.slice(at, from), span);
+      all.forEach((t) => spans.set(t, span));
       at = to;
     }
-    div.append(line.text.slice(at));
-    sheet.append(div);
-  });
-  // A thread starts at the end of what it cites; the region's box lights with it and carries the tag.
-  for (const [t, box] of boxes) register(t, ...(spans.get(t) ?? []).reverse(), box);
+    content.append(b.text.slice(at));
+    block.append(content);
+    list.append(block);
+    if (!mine.length) continue;
+    const box = el("div", "block");
+    Object.assign(box.style, { left: b.box[0] * s.width - 6 + "px", top: b.box[1] * s.height - 4 + "px",
+      width: b.box[2] * s.width + 12 + "px", height: b.box[3] * s.height + 8 + "px" });
+    sheet.append(box);
+    // A thread starts at the span cited; the block and its region of the page light with it.
+    for (const t of mine) register(t, spans.get(t), block, box);
+    HOPS.push([block, box]);
+  }
 }
 
 /** Ranges that overlap share one span: [start, end, first target, every target]. */
@@ -460,6 +464,16 @@ const SVG = "http://www.w3.org/2000/svg";
 /** Draw the threads of the claims shown; `fresh` ones draw themselves in, staggered. */
 function drawThreads(shown, fresh = new Set()) {
   svg.replaceChildren();
+  // What the transcription rests on: an edge from each block found to its region of the page.
+  for (const [block, box] of HOPS) {
+    if (!box.classList.contains("found")) continue;
+    const a = rectOf(block), b = rectOf(box), bend = (a.left - b.right) * 0.5;
+    const path = document.createElementNS(SVG, "path");
+    path.setAttribute("d", `M ${a.left - 1} ${a.mid} C ${a.left - bend} ${a.mid}, ${b.right + bend} ${b.mid}, ${b.right + 2} ${b.mid}`);
+    path.setAttribute("class", "pdf hop");
+    path.hop = box;
+    svg.append(path);
+  }
   let order = 0;
   for (const n of shown) {
     const spans = claimEls[n];
@@ -484,7 +498,7 @@ function drawThreads(shown, fresh = new Set()) {
         from.right = Math.min(from.right, rectOf(els[0].closest(".card")).right - 6);
         const x1 = from.right + 3, x2 = margin, bend = Math.max(60, (x2 - x1) * 0.45);
         d = `M ${x1} ${from.mid} C ${x1 + bend} ${from.mid}, ${x2 - bend} ${to.mid}, ${x2} ${to.mid}`;
-        cls = DATA.sources[t.source].format;
+        cls = t.source === "transcript" ? "pdf" : DATA.sources[t.source].format;
       }
       const path = document.createElementNS(SVG, "path");
       path.setAttribute("d", d);
@@ -523,6 +537,7 @@ function focus(claims) {
     svg.querySelectorAll(`[data-claim="${n}"]`).forEach((e) => e.classList.add("lit"));
     for (const t of version.claims[n].targets) (targetEls.get(key(t)) ?? []).forEach((e) => e.classList.add("lit"));
   }
+  svg.querySelectorAll(".hop").forEach((p) => p.classList.toggle("lit", p.hop.classList.contains("lit")));
 }
 
 // --- tags: what kind of span each thread lands on --------------------------------------------------
@@ -531,7 +546,7 @@ const TAGS = [];
 function tag(target, label) {
   const els = targetEls.get(key(target));
   if (!els) return false;
-  const format = DATA.sources[target.source].format, t = el("div", "tag " + format, label), r = rectOf(els[els.length - 1]);
+  const format = label === "region of a page" ? "pdf" : DATA.sources[target.source].format, t = el("div", "tag " + format, label), r = rectOf(els[els.length - 1]);
   const cardRight = rectOf(els[0].closest(".card")).right;
   $("stage").append(t);
   if (format === "pdf") {
@@ -542,6 +557,10 @@ function tag(target, label) {
     // Beside the card, in the gutter its threads leave through; a cell's sits above its row's.
     t.style.left = cardRight + 6 + "px";
     t.style.top = r.mid - 8 - (label === "cell" ? 19 : 0) + "px";
+  } else if (format === "json") {
+    // After the value, on its own line.
+    t.style.left = r.right + 12 + "px";
+    t.style.top = r.mid - 8 + "px";
   } else {
     t.style.left = r.left + "px";
     t.style.top = r.top - 17 + "px";
@@ -554,7 +573,7 @@ function placeTags() {
   const seen = new Set();
   for (const t of targets.values()) {
     const loc = t.locator, format = DATA.sources[t.source].format;
-    const label = format === "pdf" ? "region of a page" : format === "csv" ? (loc.column === undefined ? "row" : "cell")
+    const label = t.source === "transcript" ? "region of a page" : format === "csv" ? (loc.column === undefined ? "row" : "cell")
       : format === "json" ? "value" : "phrase";
     const once = t.source + label;
     if (!seen.has(once) && tag(t, label)) seen.add(once);
@@ -578,7 +597,7 @@ const STEPS = [
     code: 'search_text(["bitten once", "HC 14.1", "31.98", "a serious threat to health or safety", …])  →  handles',
     doc: null, found: true, tokens: T.search, note: "the log alone is " + Math.round(DATA.sources.log.length / 1024) + " KB" },
   { n: 2, title: "Cite anything, precisely.",
-    sub: "Every sentence rests on an exact span: a region of a scanned page, a table row, a cell, a JSON value, a phrase.",
+    sub: "Every sentence rests on an exact span: a phrase of a page’s transcription, a table row, a cell, a JSON value.",
     code: 'write_document(\'… <bond:cite kind="quote" from="handle">bitten once</bond:cite> …\')',
     doc: "draft", found: true, tags: true, tokens: T.search },
   { n: 2, title: "No source, no write.",
@@ -594,8 +613,8 @@ const STEPS = [
     code: 'edit_document([{ old: "…in the cabinets.", new: "…in the cabinets.\\n- <bond:cite …>Fresh droppings in 3 rooms.</bond:cite>" }])',
     doc: "edited", found: true, tokens: T.written },
   { n: 4, title: "Trace any word to its source.",
-    sub: "“Recommend accepting” rests on the conclusion, which rests on the fax, the inspection and the policy. Hover any sentence.",
-    code: "trace_provenance(handle)  →  recommendation → conclusion → fax page · inspection record · policy",
+    sub: "“Recommend accepting” rests on the conclusion, and so on the fax page, the inspection and the policy. Hover any sentence.",
+    code: "trace_provenance(handle)  →  recommendation → conclusion → transcription → fax page · inspection record · policy",
     doc: "edited", found: true, trace: true, tokens: T.written },
   { title: "", sub: "", doc: "edited", found: true, finale: true, tokens: T.written },
 ];
@@ -624,7 +643,7 @@ function show(step, previous) {
   }
 
   // Sources: lit once found
-  document.querySelectorAll(".t, .block, tr, td").forEach((e) => e.classList.remove("found", "hot"));
+  document.querySelectorAll(".t, .block, .b, tr, td").forEach((e) => e.classList.remove("found", "hot"));
   // Lit once found: what the first search found, and from the edit on, what the second did too.
   if (s.found) {
     const found = new Set((s.doc === "edited" ? after : before).claims.flatMap((c) => c.targets.map(key)));
@@ -709,7 +728,7 @@ function fit() {
 }
 addEventListener("resize", () => { fit(); });
 fit();
-["inspection", "log", "policy"].forEach(centre);
+["transcript", "inspection", "log", "policy"].forEach(centre);
 placeTags();
 show(0);
 

@@ -1,9 +1,9 @@
 """Build the one-page story of what Bond is for, from the agent session the seed recorded.
 
 The page is one picture to step through with a click or the arrow keys: a case's sources on the left, each drawn as
-what it is (the fax's PDF page, drawn from the PDF's own text runs, a CSV ledger, a JSON record, Markdown), and on the right the review an agent writes
-from them. Each sentence draws a thread to the exact span it rests on: a region of the page, a cell, a row, a JSON
-value, a phrase. Nothing in it is mocked up: the sources are the case's, the review, its citations, the refusal and the
+what it is (the fax's PDF page, its OCR transcription, a CSV ledger, a JSON record, Markdown), and on the right the
+review an agent writes from them. Each sentence draws a thread to the exact span it rests on: a phrase of the
+transcription (which rests in turn on a region of the page), a cell, a row, a JSON value, a phrase. Nothing in it is mocked up: the sources are the case's, the review, its citations, the refusal and the
 token counts are the recorded session's (examples/agent_session.py), and this script only lays them out.
 
 Run after examples/seed.py: uv run python examples/story.py --home .bond-demo
@@ -17,7 +17,6 @@ import asyncio
 import io
 import json
 import sys
-from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +30,7 @@ TEMPLATE = Path(__file__).resolve().parent / "story_template.html"
 POLICY = "policy_ip112"
 FAX_PDF = "fax_case_002"
 DATA_MARK = "/*STORY_DATA*/null"
+FAX_PAGE = 2  # the page of the fax that the review rests on
 # How much of the long maintenance log the page shows around the span cited: the rest is only counted.
 LOG_BEFORE, LOG_AFTER = 420, 330
 
@@ -50,15 +50,10 @@ async def raw(bond: Bond, name: str) -> bytes:
     return await bond.read_bytes(await bond.resolve_version_id(name))
 
 
-def fax_page(pdf: bytes, parse: Record, page: int) -> Record:
-    """A page of the fax as the PDF draws it, and the blocks OCR read on it.
-
-    The lines are the page's own text runs, each where the PDF puts it (points from the top left), so the page can be
-    drawn as it is. Each block has its box (0 to 1 from the top left) and, for every character OCR read, the line and
-    column of the page that character is, so a span of the transcription lands on the glyphs it names. OCR's text is
-    not quite the page's (a rejoined hyphen, a curly quote), hence the alignment.
-    """
-    sheet = PdfReader(io.BytesIO(pdf)).pages[page - 1]
+def fax_page(pdf: bytes, page: int) -> Record:
+    """A page of the fax as the PDF draws it: its own text runs, each where the PDF puts it (points from the top left)."""
+    reader = PdfReader(io.BytesIO(pdf))
+    sheet = reader.pages[page - 1]
     width, height = float(sheet.mediabox.width), float(sheet.mediabox.height)
     lines: list[Record] = []
 
@@ -68,24 +63,16 @@ def fax_page(pdf: bytes, parse: Record, page: int) -> Record:
                           "bold": "Bold" in str((font or {}).get("/BaseFont", "")), "text": content.rstrip("\n")})
 
     sheet.extract_text(visitor_text=run)
-    blocks = []
-    for c, chunk in enumerate(parse["result"]["chunks"]):
-        for b, block in enumerate(chunk["blocks"]):
-            box = block["bbox"]
-            if box["page"] != page:
-                continue
-            top, bottom = box["top"] * height, (box["top"] + box["height"]) * height
-            glyphs = [(n, col, ch) for n, line in enumerate(lines) if top <= line["y"] <= bottom + 2
-                      for col, ch in enumerate(line["text"])]
-            where: list[list[int] | None] = [None] * len(block["content"])
-            drawn = "".join(ch for _, _, ch in glyphs)
-            for m in SequenceMatcher(None, block["content"], drawn, autojunk=False).get_matching_blocks():
-                for k in range(m.size):
-                    where[m.a + k] = list(glyphs[m.b + k][:2])
-            blocks.append({"pointer": f"/result/chunks/{c}/blocks/{b}/content", "text": block["content"],
-                           "box": [box["left"], box["top"], box["width"], box["height"]], "where": where})
-    return {"page": page, "pages": len(PdfReader(io.BytesIO(pdf)).pages),
-            "width": width, "height": height, "lines": lines, "blocks": blocks}
+    return {"page": page, "pages": len(reader.pages), "width": width, "height": height, "lines": lines}
+
+
+def transcription(parse: Record, page: int) -> list[Record]:
+    """The blocks OCR read on a page: each one's text, where the review cites it, and the region of the page it rests
+    on (a box, 0 to 1 from the top left). That region is the transcription's own citation of the PDF."""
+    return [{"pointer": f"/result/chunks/{c}/blocks/{b}/content", "text": block["content"], "kind": block["type"],
+             "box": [block["bbox"][k] for k in ("left", "top", "width", "height")]}
+            for c, chunk in enumerate(parse["result"]["chunks"]) for b, block in enumerate(chunk["blocks"])
+            if block["bbox"]["page"] == page]
 
 
 def excerpt(content: str, spans: list[tuple[int, int]]) -> Record:
@@ -119,8 +106,8 @@ async def story(bond: Bond, replay: Record) -> Record:
     listed, searched, refused, written, _, edited = steps[:6]
     assert refused["result"]["status"] == "refused" and edited["tool"] == "edit_document"
     # Each source by the key the page knows it by. The fax is cited through its transcription, a JSON parse whose
-    # blocks each rest on a region of the page: the page draws the region.
-    names = {agent_session.FAX: "fax", agent_session.EXPENSES: "ledger", agent_session.INSPECTION: "inspection",
+    # blocks each rest on a region of the PDF's page: the page draws both, and the edge between them.
+    names = {agent_session.FAX: "transcript", agent_session.EXPENSES: "ledger", agent_session.INSPECTION: "inspection",
              agent_session.PORTAL: "log", POLICY: "policy"}
 
     def version(step: Record) -> Record:
@@ -137,7 +124,8 @@ async def story(bond: Bond, replay: Record) -> Record:
         "task": "An agent reads a tenant's case file and decides: does legal aid take the case?",
         "tokens_per": replay["tokens_per"],
         "sources": {
-            "fax": {"name": FAX_PDF, "format": "pdf", **fax_page(await raw(bond, FAX_PDF), parse, 2)},
+            "fax": {"name": FAX_PDF, "format": "pdf", **fax_page(await raw(bond, FAX_PDF), FAX_PAGE)},
+            "transcript": {"name": agent_session.FAX, "format": "json", "blocks": transcription(parse, FAX_PAGE)},
             "ledger": {"name": agent_session.EXPENSES, "format": "csv",
                        "text": await text(bond, agent_session.EXPENSES)},
             "inspection": {"name": agent_session.INSPECTION, "format": "json",
