@@ -84,6 +84,7 @@ Import `TOOLS` and `INSTRUCTIONS` from `bond.tools` to register Bond's document 
 uv run python examples/seed.py --home .bond-demo           # two synthetic cases and a policies workspace
 uv run bond view --home .bond-demo
 uv run bond view --home .bond-demo --replay .bond-demo/replays/case-002.json   # replay an agent working case 002
+uv run python examples/story.py --home .bond-demo           # the idea on one page: writes bond-story.html
 ```
 
 ## What Bond guarantees, and what it doesn't

@@ -1,0 +1,26 @@
+{
+  "inspection_id": "CI-2026-118204",
+  "agency": "City Housing Inspection Division",
+  "address": {
+    "building": "Maple Court Apartments",
+    "unit": "7C"
+  },
+  "inspected_on": "2026-09-29",
+  "inspector": "D. Okonkwo",
+  "result": "failed",
+  "violations": [
+    {
+      "code": "HC 14.1",
+      "finding": "Active rodent infestation in the kitchen and one bedroom",
+      "severity": "serious",
+      "correct_by": "2026-10-13"
+    },
+    {
+      "code": "HC 9.4",
+      "finding": "Unsealed pipe penetrations under the kitchen sink",
+      "severity": "moderate",
+      "correct_by": "2026-10-27"
+    }
+  ],
+  "reinspection_scheduled": "2026-10-14"
+}

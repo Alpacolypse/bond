@@ -270,6 +270,9 @@ async def seed(bond: Bond, case: str = "001", policies: Bond | None = None) -> d
     elif case == "002":  # only its sources: an agent writes the rest (agent_session.record)
         docs["portal_002"] = await add_source(bond, agent_session.PORTAL, FIXTURES / f"{agent_session.PORTAL}.md",
                                               format=Format.MARKDOWN)
+        docs["expenses_002"] = await add_source(bond, agent_session.EXPENSES, FIXTURES / f"{agent_session.EXPENSES}.csv")
+        docs["inspection_002"] = await add_source(bond, agent_session.INSPECTION,
+                                                  FIXTURES / f"{agent_session.INSPECTION}.json")
     else:
         await seed_review(bond, docs)
     await retitle(bond)

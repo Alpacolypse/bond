@@ -36,6 +36,8 @@ FAX = "fax_case_002.reducto"
 # The building's maintenance portal export: a long, synthetic source (fixtures/generate_portal_log.py), mostly about
 # other units, as a system of record's sources are. Searching it costs what the agent needs; reading it costs all of it.
 PORTAL = "maintenance_portal_case_002"
+EXPENSES = "expenses_case_002"  # a CSV: what the tenant spent herself
+INSPECTION = "inspection_case_002"  # a JSON record: the city's inspection
 FORMAT = "bond.replay/1"
 
 # How tokens are estimated: one per four characters, the usual rule of thumb for English and JSON.
@@ -186,10 +188,11 @@ def _values(draft: Any) -> Any:
     return plain(draft) if isinstance(draft, str) else draft
 
 
-def best(matches: list[Any], phrase: str | None = None) -> str:
-    """The handle an agent would cite for phrase: a match whose support reaches a source, as a transcribed block of
-    the fax does (a parse's whole-chunk text is unsourced), else the first."""
-    found = [m for m in matches if phrase is None or m["phrase"] == phrase]
+def best(matches: list[Any], phrase: str | None = None, document: str | None = None) -> str:
+    """The handle an agent would cite for phrase (in document, if given): a match whose support reaches a source, as a
+    transcribed block of the fax does (a parse's whole-chunk text is unsourced), else the first."""
+    found = [m for m in matches if (phrase is None or m["phrase"] == phrase)
+             and (document is None or document in m["document_names"])]
     return next((m for m in found if m["source_chain_status"] == "supported"), found[0])["citation_handle"]
 
 
@@ -216,12 +219,16 @@ FACTS = {
     "problem": "Mice in the kitchen and bedroom, with droppings in the cabinets, for 5 weeks",
     "notice": "4 weeks of written notice (2 letters), a portal message",
     "bite": "The tenant's son was “bitten once” in September.",
-    "renovation": "Unit 7D will be renovated from 07/29/2026 to 08/21/2026.",
     "deferred": "Pest control is included in the building's quarterly service, next scheduled for October.",
-    "spread": "Suspected rodent infestation, kitchen and bedroom (HC 14.1), with signs of active spread.",
-    "six_weeks": "A needed repair still not made after at least 6 weeks of written notice to the landlord.",
-    "threat": "Worsening conditions or a serious threat to health or safety.",
+    "infestation": "Active rodent infestation in the kitchen and one bedroom",
+    "code": "HC 14.1",
+    "traps": "Electronic traps (2)",
+    "amount": "31.98",
+    "six_weeks": "at least 6 weeks of written notice",
+    "threat": "a serious threat to health or safety",
 }
+# Where each fact is looked for, when the phrase alone would also be found elsewhere.
+WHERE = {"code": INSPECTION, "infestation": INSPECTION, "traps": EXPENSES, "amount": EXPENSES}
 
 
 async def record(bond: Bond) -> Record:
@@ -231,7 +238,8 @@ async def record(bond: Bond) -> Record:
 
     matches = await s.call("Find the facts the review needs, and the policy's criteria", "search_text",
                            phrases=list(FACTS.values()))
-    h = {key: best(matches, phrase) for key, phrase in FACTS.items()}
+    h = {key: best(matches, phrase, WHERE.get(key)) for key, phrase in FACTS.items()}
+    row = h["traps"].rsplit(":c", 1)[0]  # the whole row of the ledger the traps are on
 
     findings = "\n".join([
         f"# {cite('paraphrase', h['client'], 'Intake review: Priya Natarajan')}",
@@ -239,19 +247,18 @@ async def record(bond: Bond) -> Record:
         f"## {unsourced('Findings')}",
         "",
         f"- {cite('paraphrase', h['problem'], 'Mice in the kitchen and bedroom for 5 weeks, with droppings in the cabinets.')}",
-        f"- {cite('paraphrase', h['notice'], anchored('notice', '4 weeks of written notice') + ': two letters and a portal message.')}",
-        f"- {cite('paraphrase', h['renovation'], 'The mice appeared after the unit next door, 7D, was renovated in August.')}",
-        f"- {cite('paraphrase', h['deferred'], 'The manager’s only reply put pest control off until the building’s quarterly service in October.')}",
         f"- {cite('quote', h['bite'], anchored('bite', 'The tenant’s son was “bitten once” in September.'))}",
-        f"- {cite('quote', h['spread'], 'Suspected rodent infestation, kitchen and bedroom (HC 14.1), with ' + anchored('spread', 'signs of active spread') + '.')}",
+        f"- {cite('paraphrase', [h['infestation'], h['code']], anchored('inspection', 'The city inspector found an active rodent infestation and cited HC 14.1.'))}",
+        f"- {cite('paraphrase', h['deferred'], 'The manager’s only reply put pest control off until October.')}",
+        f"- {cite('paraphrase', row, 'She bought electronic traps herself, for')} ${cite('quote', h['amount'], '31.98')}.",
         "",
         f"## {unsourced('Conclusion')}",
         "",
-        cite('paraphrase', ['#notice', h['six_weeks']],
-             'Notice has lasted 4 weeks, short of the 6 weeks that policy IP-112 requires.') + " "
-        + cite('paraphrase', ['#bite', '#spread', h['threat']], anchored(
-            'met', 'An active infestation that has already bitten a child is a serious threat to health, which meets '
-                   'the policy’s third criterion.')),
+        cite('paraphrase', [h['notice'], h['six_weeks']],
+             'Written notice has lasted 4 weeks, short of the 6 weeks that policy IP-112 requires.') + " "
+        + anchored('met', cite('paraphrase', ['#bite', '#inspection'],
+                               'But an active infestation that has already bitten a child is')
+                   + " " + cite('quote', h['threat'], 'a serious threat to health or safety') + "."),
         "",
     ])
     await s.call("Write the review. The recommendation is the agent's own, and cites nothing", "write_document",
@@ -271,8 +278,8 @@ async def record(bond: Bond) -> Record:
 
     review = await s.call("Find the review's conclusion, to cite in the determination", "search_text",
                           document_name=REVIEW, phrases=[
-                              "Notice has lasted 4 weeks, short of the 6 weeks that policy IP-112 requires.",
-                              "a serious threat to health",
+                              "Written notice has lasted 4 weeks, short of the 6 weeks that policy IP-112 requires.",
+                              "But an active infestation that has already bitten a child is",
                               "Recommend accepting the case."])
     r = {m["phrase"]: best(review, m["phrase"]) for m in review}
     determination = {
@@ -282,7 +289,7 @@ async def record(bond: Bond) -> Record:
             {"criterion": cited("quote", h["six_weeks"], FACTS["six_weeks"]),
              "met": cited("paraphrase", r[review[0]["phrase"]], False)},
             {"criterion": cited("quote", h["threat"], FACTS["threat"]),
-             "met": cited("paraphrase", r["a serious threat to health"], True)},
+             "met": cited("paraphrase", r["But an active infestation that has already bitten a child is"], True)},
         ],
         "decision": cited("paraphrase", r["Recommend accepting the case."], "accepted"),
     }

@@ -5,6 +5,7 @@ from collections import Counter
 
 import pytest
 import seed
+import story
 
 from bond import ALLOW_UNCOVERED_CONTENT, CitationKind, ContentRef, Format, PdfLocator, WholeVersionLocator, inspection
 from bond.local import LocalWorkspaceRegistry
@@ -210,3 +211,19 @@ async def test_replay_keeps_what_the_edit_replaced(seeded, replay):
     detail = replay["snapshots"][f"/api/versions/{before}"]
     assert "Recommend accepting the case." in detail["content"] and "Fresh droppings" not in detail["content"]
     assert replay["snapshots"][f"/api/versions/{before}/citations"]
+
+
+async def test_story_page_is_built_from_the_recorded_session(root, replay, tmp_path):
+    out = tmp_path / "story.html"
+    await story.build(root, out)
+    page = out.read_text(encoding="utf-8")
+    assert story.DATA_MARK not in page
+    home = LocalWorkspaceRegistry(root)
+    data = await story.story(home.open_workspace("case-002", readable_workspaces=[home.open_workspace("policies")]), replay)
+    assert set(data["sources"]) == {"fax", "ledger", "inspection", "log", "policy"}
+    review = data["review"]
+    assert review["refused"]["text"] in review["before"]["content"] and review["refused"]["issue"]
+    assert {t["source"] for c in review["after"]["claims"] for t in c["targets"]} >= set(data["sources"])
+    assert "Fresh droppings" in review["after"]["content"] and "Fresh droppings" not in review["before"]["content"]
+    assert data["tokens"]["search"]["bond"] * 3 < data["tokens"]["search"]["naive"]
+    assert data["tokens"]["edit"]["bond"] < data["tokens"]["edit"]["naive"]
