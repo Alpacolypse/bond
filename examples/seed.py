@@ -9,8 +9,12 @@ records the reviewer's own finding, a note citing a CSV by cell, row and column,
 and a CSV written with citations at every granularity. Every document has a
 single version.
 
+Case 002 starts with only its sources: an agent then works it through Bond's tools (examples/agent_session.py),
+and the session is kept in the home's replays/ for the viewer to replay step by step.
+
 Run with: uv run python examples/seed.py --home .bond-demo [--force]; the demo is a Bond home, a workspace
-per case and one for the policies they link to and cite.
+per case and one for the policies they link to and cite. Replay the agent's session with
+uv run bond view --home .bond-demo --replay .bond-demo/replays/case-002.json
 """
 
 from __future__ import annotations
@@ -23,6 +27,8 @@ import sys
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
+
+import agent_session
 
 from bond import (
     ALLOW_UNCOVERED_CONTENT,
@@ -250,7 +256,7 @@ async def import_fax(bond: Bond, docs: dict[str, VersionId], case: str, ocr: Pat
 async def seed(bond: Bond, case: str = "001", policies: Bond | None = None) -> dict[str, VersionId]:
     """Build one case only. With a policies workspace, the case links to it and cites its policy where it is;
     without one, the case holds the policy itself."""
-    if case not in ("001", "003"):
+    if case not in ("001", "002", "003"):
         raise ValueError(f"unknown demo case {case!r}")
     if policies is not None:
         bond.set_readable_workspaces([policies])
@@ -261,6 +267,9 @@ async def seed(bond: Bond, case: str = "001", policies: Bond | None = None) -> d
     await import_fax(bond, docs, case, FIXTURES / f"fax_case_{case}.reducto.json")
     if case == "001":
         await seed_expenses(bond, docs)
+    elif case == "002":  # only its sources: an agent writes the rest (agent_session.record)
+        docs["portal_002"] = await add_source(bond, agent_session.PORTAL, FIXTURES / f"{agent_session.PORTAL}.md",
+                                              format=Format.MARKDOWN)
     else:
         await seed_review(bond, docs)
     await retitle(bond)
@@ -314,7 +323,8 @@ async def print_summary(bond: Bond, root: Path, docs: dict[str, VersionId]) -> N
         print(f"  {kind.value:<15} {kinds[kind.value]}")
 
 
-DEMO_WORKSPACES = ("case-001", "case-003", "policies")
+DEMO_WORKSPACES = ("case-001", "case-002", "case-003", "policies")
+REPLAYS = "replays"
 
 
 def prepare(root: Path, force: bool) -> None:
@@ -322,7 +332,7 @@ def prepare(root: Path, force: bool) -> None:
         if not force:
             raise SystemExit(f"{root} is not empty; pass --force to replace it")
         names = set(LocalWorkspaceRegistry(root).list_workspace_names())
-        if {p.name for p in root.iterdir()} - {WORKSPACES, DECISIONS} or names - set(DEMO_WORKSPACES):
+        if {p.name for p in root.iterdir()} - {WORKSPACES, DECISIONS, REPLAYS} or names - set(DEMO_WORKSPACES):
             raise SystemExit(f"{root} is not a demo Bond home; refusing to delete it")
         shutil.rmtree(root)
 
@@ -334,10 +344,14 @@ async def build(root: Path) -> None:
     policies = home.open_workspace("policies")
     policy = await add_source(policies, "policy_ip112", FIXTURES / "policy_ip112.md")
     await retitle(policies)
-    for case in ("001", "003"):
+    for case in ("001", "002", "003"):
         home.create(f"case-{case}")
         bond = home.open_workspace(f"case-{case}")
         docs = await seed(bond, case, policies)
+        if case == "002":
+            replay = root / REPLAYS / f"{agent_session.WORKSPACE}.json"
+            agent_session.save(await agent_session.record(bond), replay)
+            docs |= {d.name: d.version_id for d in await bond.list_documents()}
         await print_summary(bond, root, docs)
         home.link(f"case-{case}", "policies")
     await print_summary(policies, root, {"policy_112": policy})
@@ -352,6 +366,8 @@ async def main(argv: list[str] | None = None) -> int:
     prepare(args.root, args.force)
     await build(args.root)
     print(f"view with: uv run bond view --home {args.root}")
+    print(f"replay the agent's session on case 002 with: uv run bond view --home {args.root} "
+          f"--replay {args.root / REPLAYS / (agent_session.WORKSPACE + '.json')}")
     return 0
 
 

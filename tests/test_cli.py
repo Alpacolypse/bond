@@ -96,3 +96,5 @@ def test_view_offers_the_workspaces_named_or_else_the_whole_home(tmp_path, capsy
     assert main(["view", *at_home, "--workspace", "case-002", "--no-browser"]) == 1
     assert "no workspace named 'case-002'" in capsys.readouterr().err
     assert not home.exists("case-002")
+    assert main(["view", *at_home, "--replay", str(tmp_path / "missing.json"), "--no-browser"]) == 1
+    assert "no replay at" in capsys.readouterr().err

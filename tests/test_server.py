@@ -403,3 +403,13 @@ def test_what_is_offered_is_read_on_every_request(tmp_path):
         del offering["case-a"], offering["case-b"]  # revoked
         empty = client.get("/api/workspaces").json(), client.get("/api/overview").status_code
     assert (before, listed, after, empty) == (404, ["case-a", "case-b"], "case-b", ([], 404))
+
+
+def test_replay_is_served_as_given_or_not_at_all(bond, tmp_path):
+    replay = tmp_path / "case.json"
+    replay.write_text('{"format": "bond.replay/1", "workspace": "case", "steps": []}')
+    with TestClient(create_app(offered(bond), static_dir=None, replay=replay)) as c:
+        assert c.get("/api/replay").json()["workspace"] == "case"
+    with TestClient(create_app(offered(bond), static_dir=None)) as c:
+        r = c.get("/api/replay")
+        assert r.status_code == 404 and "--replay" in r.json()["detail"]

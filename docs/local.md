@@ -78,12 +78,22 @@ A workspace of up to 300 versions (`--graph-limit`) is drawn whole. A bigger one
 ### The demo home
 
 ```bash
-uv run python examples/seed.py --home .bond-demo     # case-001, case-003 and policies; each case links to policies
+uv run python examples/seed.py --home .bond-demo     # case-001, case-002, case-003 and policies; each case links to policies
 (cd ui && npm install && npm run build)              # builds the UI into src/bond/static/viewer
 uv run bond view --home .bond-demo
 ```
 
-Use the workspace picker to switch between `case-001` (Jordan Avery), `case-003` (Samuel Okafor) and `policies`; all of it is synthetic. Each case links to `policies` and cites the same policy version there, and no case contains the other client's documents; following a citation of the policy opens it in `policies`. To view one case alone, add `--workspace case-001`. `--force` replaces a demo home from an earlier run, and nothing else.
+Use the workspace picker to switch between `case-001` (Jordan Avery), `case-002` (Priya Natarajan, below), `case-003` (Samuel Okafor) and `policies`; all of it is synthetic. Each case links to `policies` and cites the same policy version there, and no case contains the other client's documents; following a citation of the policy opens it in `policies`. To view one case alone, add `--workspace case-001`. `--force` replaces a demo home from an earlier run, and nothing else.
+
+### Replaying an agent's session
+
+`case-002` (Priya Natarajan) starts with only its sources: its fax, and the building's maintenance portal export (about 85 KB, synthetic, nearly all of it about other units, as a system of record's sources are): the seed then has an agent work it through Bond's tools, and keeps the session in `.bond-demo/replays/case-002.json` ([examples/agent_session.py](../examples/agent_session.py)). Every call is a real call through `bond.tools`; only the agent's choices are scripted, so the replay is the same every time. Replay it beside the graph:
+
+```bash
+uv run bond view --home .bond-demo --replay .bond-demo/replays/case-002.json
+```
+
+The viewer opens `case-002` with a panel of the session's tool calls. Step through them with the arrow keys (or a presentation clicker), or **Play**: the agent lists the case, searches the fax, the portal export and the policy and gets back handles instead of reading them, writes an intake review that Bond refuses for one uncited sentence, writes it again, adds a finding with a single edit, writes a JSON determination that cites the review, and traces the decision back to a box on the fax's page. The graph shows only the versions written so far, each step opens what it found or wrote in the drawer, and the handles a step got back open the spans they name. A meter compares the tokens that crossed the tool boundary with what an agent that reads whole files and writes whole files would have spent, estimated at one token per four characters. The folder keeps no old versions, so the review as it was before the edit is kept in the replay itself.
 
 For tables, select `case-001` and open `expense_history_case_001`, a note that cites the client's expense log (`expenses_case_001`, a CSV) by column, row, cell and part of a cell; click a claim to land on what it cites in the table. Then open `expense_rollup_case_001`, a CSV written with citations at every granularity: its header row and line-number column are the writer's own, its cells quote the export's cells, its notes quote and paraphrase parts of the export's notes, and its total rests on the amounts above it in the same table.
 

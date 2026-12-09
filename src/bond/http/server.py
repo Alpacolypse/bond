@@ -50,6 +50,7 @@ SelectedBond = Annotated[Bond, Depends(_workspace)]
 
 def create_app(
     workspaces: WorkspaceProvider, static_dir: str | os.PathLike[str] | None = STATIC, graph_limit: int = GRAPH_LIMIT,
+    replay: str | os.PathLike[str] | None = None,
 ) -> FastAPI:
     """The API over the workspaces a deployment offers, plus the built UI from static_dir.
 
@@ -57,7 +58,8 @@ def create_app(
     it is offered under (?workspace=), defaulting to the first offered. Versions in the workspaces a workspace
     links to are read through it, so the viewer can follow a citation into a policy library. /api/graph refuses
     a store of more than graph_limit versions; the UI browses such a store with /api/documents and
-    /api/neighborhood instead.
+    /api/neighborhood instead. replay is a recorded agent session (examples/agent_session.py) for the UI to replay
+    over its workspace, served as it is from /api/replay, read on each request.
     """
     app = FastAPI(title="Bond viewer API")
     app.state.workspaces = workspaces
@@ -174,6 +176,12 @@ def create_app(
     @app.get("/api/text")
     async def read_text(bond: SelectedBond, version: str, locator: str | None = None) -> viewer.TextView:
         return {"text": await bond.read_text(await _ref(bond, version, locator))}
+
+    @app.get("/api/replay", include_in_schema=False)
+    def read_replay() -> Response:
+        if replay is None:
+            raise HTTPException(404, "no replay is served; pass bond view --replay FILE")
+        return FileResponse(replay, media_type="application/json")
 
     @app.get("/api/{path:path}", include_in_schema=False)
     def no_route(path: str) -> None:

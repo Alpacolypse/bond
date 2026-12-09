@@ -60,6 +60,13 @@ in the browser from a snapshot of the case 001 example, including its claims CSV
   the target, and the graph moves to the new node and briefly traces the edge just followed in
   amber. Markdown has a **source** toggle for the raw text. JSON is a collapsible tree. PDFs show a
   box for every region another document cites; click a box to see and follow the citing claims.
+- **Agent replay**: with `bond view --replay FILE` (a session [examples/agent_session.py](../examples/agent_session.py)
+  recorded; `examples/seed.py` records one for `case-002`), the viewer opens that session's workspace with a panel of
+  its tool calls down the left. **→**/**←** (or a clicker's page keys) step, **space** plays, **Home** starts over.
+  The graph shows only the versions written so far and frames all of it between the panel and the drawer; each step
+  opens what it found or wrote, and the handles it got back open the spans they name. A meter compares the tokens that
+  crossed the tool boundary with an agent that reads and writes whole files. Versions the host no longer keeps (a
+  folder keeps no old ones) are answered from the replay's snapshots.
 - **Add sources** (the MCP app only): pick files and they are added to the workspace as sources (`add_sources`,
   each file sent first in parts with `upload_part`), and the graph or document list reloads. If a name is taken,
   **Add as new versions** adds them as the next versions of those documents. `bond view` only reads: people add
@@ -85,6 +92,8 @@ src/
               MarkedText
   util/       offsets.ts (code point <-> UTF-16), csv.ts (cells as bond reads them), json.ts,
               useElementSize
+  replay/     model.ts (the recorded session, the graph after a step, token totals, the snapshot Backend),
+              ReplayPanel (steps, controls and keys, the token meter, each tool's arguments and result)
   upload/     sources.ts (the add result), AddSources (the button and its status, in the MCP app's viewer)
   app/        the MCP app (app.html): host.ts (the ext-apps App and host context as a store), mcp.ts
               (tool calls, the MCP Backend, add_sources, base64), mode.ts (what a tool result shows),

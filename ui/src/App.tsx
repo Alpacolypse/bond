@@ -10,6 +10,8 @@ import type { Layout } from "./graph/layout";
 import { LayoutSwitch } from "./graph/LayoutSwitch";
 import { Legend } from "./graph/Legend";
 import { NavProvider, useNav } from "./nav/NavContext";
+import { asReplay, graphAt, replayBackend, type Replay } from "./replay/model";
+import { ReplayPanel } from "./replay/ReplayPanel";
 import { AddSourcesButton } from "./upload/AddSources";
 import type { AddSources } from "./upload/sources";
 
@@ -20,14 +22,21 @@ const catalogBackend = httpBackend();
 /** A fresh client and component tree per workspace keeps caches and navigation isolated. */
 export function WorkspaceViewer({ browse }: { browse: boolean }) {
   const stores = useAsync(() => catalogBackend.getJson("/api/workspaces") as Promise<Workspace[]>, []);
+  // A recorded agent session, if `bond view --replay` serves one: replayed over its workspace, which opens first.
+  const replay = useAsync(() => catalogBackend.getJson("/api/replay").then(asReplay, () => null), []);
   const [requested, setRequested] = useState(() => new URLSearchParams(location.search).get("workspace"));
   useEffect(() => {
     const back = () => setRequested(new URLSearchParams(location.search).get("workspace"));
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
   }, []);
-  const selected = stores.data?.find((s) => s.name === requested)?.name ?? stores.data?.[0]?.name;
-  const api = useMemo(() => createApi(httpBackend(fetch, selected)), [selected]);
+  const wanted = requested ?? replay.data?.workspace;
+  const selected = stores.data?.find((s) => s.name === wanted)?.name ?? stores.data?.[0]?.name;
+  const shownReplay = replay.data && replay.data.workspace === selected ? replay.data : undefined;
+  const api = useMemo(() => {
+    const backend = httpBackend(fetch, selected);
+    return createApi(shownReplay ? replayBackend(backend, shownReplay) : backend);
+  }, [selected, shownReplay]);
   const select = (name: string) => {
     const url = new URL(location.href);
     url.searchParams.set("workspace", name);
@@ -35,11 +44,12 @@ export function WorkspaceViewer({ browse }: { browse: boolean }) {
     setRequested(name);
   };
   if (stores.error) return <ServerUnreachable message={stores.error.message} />;
-  if (!stores.data) return <div className="fatal muted">Loading workspaces…</div>;
+  if (!stores.data || replay.loading) return <div className="fatal muted">Loading workspaces…</div>;
   if (!selected) return <div className="fatal">No workspaces available.</div>;
   return (
     <WorkspaceContext.Provider value={{ stores: stores.data, selected, select }}>
-      <App key={selected} api={api} mock={false} browse={browse} />
+      <App key={selected} api={api} mock={false} browse={browse}
+        replay={shownReplay} />
     </WorkspaceContext.Provider>
   );
 }
@@ -49,7 +59,8 @@ export function WorkspaceViewer({ browse }: { browse: boolean }) {
  * browsed: pick a document from the list, and the graph shows the versions around it. `mock` only labels
  * the page as showing demo data. `open` is a version to open in the drawer at once; `addSources`, when
  * given, puts an "Add sources" button in the top bar (and the viewer reloads what it shows after an add);
- * `actions` are more controls for the top bar.
+ * `actions` are more controls for the top bar; `replay` is a recorded agent session over this workspace, to step
+ * through beside the graph.
  */
 export function App({
   api,
@@ -58,6 +69,7 @@ export function App({
   open,
   addSources,
   actions,
+  replay,
 }: {
   api: Api;
   mock: boolean;
@@ -65,6 +77,7 @@ export function App({
   open?: string;
   addSources?: AddSources;
   actions?: ReactNode;
+  replay?: Replay;
 }) {
   // Bumped after sources are added: the overview, graph and document list are fetched again.
   const [epoch, refresh] = useReducer((n: number) => n + 1, 0);
@@ -88,7 +101,7 @@ export function App({
       {browse || o.version_count > o.graph_limit ? (
         <Browse overview={o} mock={mock} top={top} />
       ) : (
-        <Whole workspace={o.workspace.name} mock={mock} top={top} />
+        <Whole workspace={o.workspace.name} mock={mock} top={top} replay={replay} />
       )}
     </ApiProvider>
   );
@@ -159,43 +172,69 @@ const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 // --- the whole store, drawn at once ------------------------------------------------------------
 
-function Whole({ workspace, mock, top }: { workspace: string; mock: boolean; top: Top }) {
+function Whole({ workspace, mock, top, replay }: { workspace: string; mock: boolean; top: Top; replay?: Replay }) {
   const api = useApi();
   const loaded = useAsync(() => api.graph(), [api, top.epoch]);
   const graph = useLatest(loaded.data);
-  const nodes = useMemo(() => new Map((graph?.nodes ?? []).map((n) => [n.version, n])), [graph]);
+  // With a replay, the versions it wrote too, which the host may no longer hold (an edit replaced them).
+  const nodes = useMemo(() => {
+    const recorded = (replay?.steps ?? []).flatMap((step) => step.graph?.nodes ?? []);
+    return new Map([...recorded, ...(graph?.nodes ?? [])].map((n) => [n.version, n]));
+  }, [graph, replay]);
 
   if (loaded.error) return <ServerUnreachable message={loaded.error.message} />;
   if (!graph) return <div className="fatal muted">Loading…</div>;
   return (
     <NavProvider nodes={nodes}>
       <OpenAt version={top.open} />
-      <WholeLayout workspace={workspace} graph={graph} mock={mock} actions={top.actions} />
+      <WholeLayout workspace={workspace} graph={graph} mock={mock} actions={top.actions} replay={replay} />
     </NavProvider>
   );
 }
+
+/** The width of the window's left edge the replay panel covers (.replay's left plus width, and a gap). */
+const REPLAY_INSET = 380;
 
 function WholeLayout({
   workspace,
   graph,
   mock,
   actions,
+  replay,
 }: {
   workspace: string;
   graph: Graph;
   mock: boolean;
   actions: ReactNode;
+  replay?: Replay;
 }) {
-  const [drawerWidth, setDrawerWidth] = useState(defaultDrawerWidth);
+  // Beside the replay's panel the drawer leaves the graph more room.
+  const [drawerWidth, setDrawerWidth] = useState(() => defaultDrawerWidth() * (replay ? 0.75 : 1));
   const [layout, setLayout] = useState<Layout>("rings");
+  // The replay starts before the agent's first call, with only what it found in the workspace; closed, it shows all.
+  const [replaying, setReplaying] = useState(replay !== undefined);
+  const [done, setDone] = useState(0);
+  const shown = useMemo(
+    () => (replay && replaying ? graphAt(graph, replay, done) : graph),
+    [graph, replay, replaying, done],
+  );
+  const replayButton = replay && !replaying && (
+    <button type="button" className="replay-open" onClick={() => setReplaying(true)}>
+      Replay agent session
+    </button>
+  );
   return (
     <div className="app">
-      <GraphView graph={graph} drawerWidth={drawerWidth} layout={layout} />
+      <GraphView graph={shown} drawerWidth={drawerWidth} layout={layout}
+        leftInset={replay && replaying ? REPLAY_INSET : 0} frameAll={replay && replaying} />
       <LayoutSwitch layout={layout} onChange={setLayout} />
-      <Brand workspace={workspace} mock={mock} actions={actions}>
-        {plural(graph.nodes.filter((n) => n.workspace === workspace).length, "document")}
+      <Brand workspace={workspace} mock={mock} actions={<>{actions}{replayButton}</>}>
+        {plural(shown.nodes.filter((n) => n.workspace === workspace).length, "document")}
       </Brand>
-      <Legend />
+      {replay && replaying && (
+        <ReplayPanel replay={replay} done={done} onDone={setDone} onClose={() => setReplaying(false)} />
+      )}
+      {!(replay && replaying) && <Legend />}
       <Drawer width={drawerWidth} onWidthChange={setDrawerWidth} />
     </div>
   );
