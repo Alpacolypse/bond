@@ -125,7 +125,7 @@ async def story(bond: Bond, replay: Record) -> Record:
         "tokens_per": replay["tokens_per"],
         "sources": {
             "fax": {"name": FAX_PDF, "format": "pdf", **fax_page(await raw(bond, FAX_PDF), FAX_PAGE)},
-            "transcript": {"name": agent_session.FAX, "format": "json", "blocks": transcription(parse, FAX_PAGE)},
+            "transcript": {"name": f"{FAX_PDF} (transcription)", "format": "json", "blocks": transcription(parse, FAX_PAGE)},
             "ledger": {"name": agent_session.EXPENSES, "format": "csv",
                        "text": await text(bond, agent_session.EXPENSES)},
             "inspection": {"name": agent_session.INSPECTION, "format": "json",
