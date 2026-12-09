@@ -116,7 +116,8 @@ def entries(rng: random.Random) -> list[tuple[date, str]]:
 def main() -> None:
     body = "\n\n".join(text for _, text in entries(random.Random(SEED)))
     OUT.write_text("# Maple Court Apartments: maintenance portal export, 01/05/2026 to 09/28/2026\n\n"
-                   "Every work order and message in the building's tenant portal, oldest first.\n\n" + body + "\n")
+                   "Every work order and message in the building's tenant portal, oldest first.\n\n" + body + "\n",
+                   encoding="utf-8")
     print(f"wrote {OUT} ({OUT.stat().st_size:,} bytes)")
 
 

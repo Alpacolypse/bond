@@ -165,7 +165,7 @@ async def test_clients_are_isolated_and_only_the_policy_is_shared(seeded, root):
 
 @pytest.fixture(scope="module")
 def replay(root):
-    return json.loads((root / seed.REPLAYS / "case-002.json").read_text())
+    return json.loads((root / seed.REPLAYS / "case-002.json").read_text(encoding="utf-8"))
 
 
 def test_agent_session_is_recorded_for_the_viewer(replay):
