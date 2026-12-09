@@ -31,10 +31,13 @@ const TRAIL_MS = 2600;
 /** Room around the outermost ring for its label and its nodes' labels, in screen pixels. */
 const RING_PADDING = 60;
 
-/** `leftInset` is how much of the window's left edge a panel covers, like the drawer on the right. */
-type Props = { graph: Graph; drawerWidth: number; layout: Layout; leftInset?: number };
+/**
+ * `leftInset` is how much of the window's left edge a panel covers, like the drawer on the right. `frameAll` keeps the
+ * whole graph in view between them, as it grows, rather than following the node selected (the replay's framing).
+ */
+type Props = { graph: Graph; drawerWidth: number; layout: Layout; leftInset?: number; frameAll?: boolean };
 
-export function GraphView({ graph, drawerWidth, layout, leftInset = 0 }: Props) {
+export function GraphView({ graph, drawerWidth, layout, leftInset = 0, frameAll = false }: Props) {
   const nav = useNav();
   const [box, size] = useElementSize<HTMLDivElement>();
   const fg = useRef<ForceGraphMethods<SimNode, SimLink>>(undefined);
@@ -81,6 +84,14 @@ export function GraphView({ graph, drawerWidth, layout, leftInset = 0 }: Props) 
     if (!g || !settled.current) return;
     const n = selected ? byId.get(selected) : undefined;
     const outer = place.radii.at(-1) ?? 0;
+    if (frameAll && layout === "rings" && outer > 0) {
+      // The rings, fitted to the part of the window the panels leave, and centred in it.
+      const right = selected ? drawerWidth : 0;
+      const zoom = Math.max(0.1, (Math.min(size.width - leftInset - right, size.height) / 2 - RING_PADDING) / outer);
+      g.zoom(zoom, ms);
+      g.centerAt((right - leftInset) / 2 / zoom, 0, ms);
+      return;
+    }
     // Centred between the panels: the drawer's width (when open) and the left inset shift the centre.
     const shift = ((selected ? drawerWidth : 0) - leftInset) / 2 / g.zoom();
     if (n?.x !== undefined && n.y !== undefined) g.centerAt(n.x + shift, n.y, ms);
@@ -92,6 +103,9 @@ export function GraphView({ graph, drawerWidth, layout, leftInset = 0 }: Props) 
   };
   useEffect(() => frameView.current(650), [selected, entry?.nonce]);
   useEffect(() => frameView.current(0), [size.width, size.height, drawerWidth, leftInset]);
+  useEffect(() => {
+    if (frameAll) frameView.current(650);
+  }, [frameAll, place]);
 
   const focus = hover ?? selected;
   const lit = useMemo(() => (focus ? new Set([focus, ...(neighbours.get(focus) ?? [])]) : null), [focus, neighbours]);

@@ -83,6 +83,8 @@ Import `TOOLS` and `INSTRUCTIONS` from `bond.tools` to register Bond's document 
 (cd ui && npm install && npm run build)                    # build the viewer UI once (Node 22)
 uv run python examples/seed.py --home .bond-demo           # two synthetic cases and a policies workspace
 uv run bond view --home .bond-demo
+uv run bond view --home .bond-demo --replay .bond-demo/replays/case-002.json   # replay an agent working case 002
+uv run python examples/story.py --home .bond-demo           # the idea on one page: writes bond-story.html
 ```
 
 ## What Bond guarantees, and what it doesn't
@@ -144,7 +146,7 @@ uv run python examples/case_001.py                         # ingest a fax, write
 
 [CI](.github/workflows/ci.yml) runs all of the above on every push and pull request, on Linux and Windows, and also builds the wheel and serves a workspace from it.
 
-All fixture data in [fixtures/](fixtures/) is synthetic; `fixtures/generate.py` regenerates it.
+All fixture data in [fixtures/](fixtures/) is synthetic; `fixtures/generate.py` regenerates it, and `fixtures/generate_portal_log.py` the long maintenance portal export case 002 uses.
 
 ## License
 

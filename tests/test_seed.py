@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import json
 from collections import Counter
 
 import pytest
 import seed
+import story
 
 from bond import ALLOW_UNCOVERED_CONTENT, CitationKind, ContentRef, Format, PdfLocator, WholeVersionLocator, inspection
 from bond.local import LocalWorkspaceRegistry
@@ -149,7 +151,7 @@ async def test_cli_refuses_to_clobber(tmp_path, capsys):
 
 
 async def test_clients_are_isolated_and_only_the_policy_is_shared(seeded, root):
-    a, b, policies = (seeded[name] for name in seed.DEMO_WORKSPACES)
+    a, b, policies = (seeded[name] for name in ("case-001", "case-003", "policies"))
     assert await a.search_text("Jordan Avery") and not await a.search_text("Samuel Okafor")
     assert await b.search_text("Samuel Okafor") and not await b.search_text("Jordan Avery")
     assert [LocalWorkspaceRegistry(root).list_linked_workspace_names(c) for c in ("case-001", "case-003")] == [["policies"], ["policies"]]
@@ -160,3 +162,71 @@ async def test_clients_are_isolated_and_only_the_policy_is_shared(seeded, root):
         assert await bond.find_document("policy_ip112") is None and await inspection.owner(bond, policy) is policies
         assert any([policy in {s.version_id for c in await bond.list_citations(d.version_id) for s in c.evidence_refs} for d in await bond.list_documents()])
         assert all([not await bond.verify_provenance(doc.version_id, policy=ALLOW_UNCOVERED_CONTENT) for doc in await bond.list_documents()])
+
+
+@pytest.fixture(scope="module")
+def replay(root):
+    return json.loads((root / seed.REPLAYS / "case-002.json").read_text(encoding="utf-8"))
+
+
+def test_agent_session_is_recorded_for_the_viewer(replay):
+    steps = replay["steps"]
+    assert replay["format"] == "bond.replay/1" and replay["workspace"] == "case-002"
+    assert [s["tool"] for s in steps] == ["list_documents", "search_text", "write_document", "write_document",
+                                          "search_text", "edit_document", "search_text", "write_document",
+                                          "trace_provenance"]
+    # The first write is refused for its uncited recommendation, and nothing is saved; the second goes through.
+    assert steps[2]["result"]["status"] == "refused" and not steps[2]["created"] and steps[2]["graph"] is None
+    assert "Recommend accepting the case." in steps[2]["result"]["issues"][0]
+    assert all(s["result"]["status"] == "written" and len(s["created"]) == 1 for s in (steps[3], steps[5], steps[7]))
+    # The trace walks the decision back through the review to a region of the fax's page.
+    trace = steps[-1]
+    assert trace["result"]["status"] == "supported"
+    assert trace["refs"][trace["focus"]]["locator"]["type"] == "pdf"
+    for s in steps:
+        assert s["focus"] is None or s["focus"] in s["refs"]
+        assert s["tokens"]["sent"] > 0 and s["tokens"]["received"] > 0
+
+
+def test_searching_a_long_source_costs_far_less_than_reading_it(replay):
+    search = replay["steps"][1]
+    assert "maintenance_portal_case_002" in search["naive"]["what"]
+    assert 5 * (search["tokens"]["sent"] + search["tokens"]["received"]) < search["naive"]["tokens"]
+
+
+def test_an_edit_sends_less_than_the_document_and_keeps_its_citations(replay):
+    edit = replay["steps"][5]
+    [change] = edit["arguments"]["edits"]
+    assert edit["tokens"]["sent"] < edit["naive"]["tokens"]
+    assert "<bond:cite" in change["new"] and "Fresh droppings in 3 rooms." in change["new"]
+
+
+async def test_replay_keeps_what_the_edit_replaced(seeded, replay):
+    """The folder keeps no old versions: the review before the edit lives on in the replay's graph and snapshots."""
+    [before] = replay["steps"][3]["created"]
+    [after] = replay["steps"][5]["created"]
+    now = {v.id for v in await inspection.versions(seeded["case-002"])}
+    assert before not in now and after in now
+    assert before in {n["version"] for n in replay["steps"][3]["graph"]["nodes"]}
+    detail = replay["snapshots"][f"/api/versions/{before}"]
+    assert "Recommend accepting the case." in detail["content"] and "Fresh droppings" not in detail["content"]
+    assert replay["snapshots"][f"/api/versions/{before}/citations"]
+
+
+async def test_story_page_is_built_from_the_recorded_session(root, replay, tmp_path):
+    out = tmp_path / "story.html"
+    await story.build(root, out)
+    page = out.read_text(encoding="utf-8")
+    assert story.DATA_MARK not in page
+    home = LocalWorkspaceRegistry(root)
+    data = await story.story(home.open_workspace("case-002", readable_workspaces=[home.open_workspace("policies")]), replay)
+    assert set(data["sources"]) == {"fax", "transcript", "ledger", "inspection", "log", "policy"}
+    fax = data["sources"]["fax"]
+    assert fax["lines"][0]["text"] == "Housing Clinic Visit - 09/30/2026" and fax["lines"][0]["bold"]
+    assert any("bitten once" in b["text"] and len(b["box"]) == 4 for b in data["sources"]["transcript"]["blocks"])
+    review = data["review"]
+    assert review["refused"]["text"] in review["before"]["content"] and review["refused"]["issue"]
+    assert {t["source"] for c in review["after"]["claims"] for t in c["targets"]} >= set(data["sources"]) - {"fax"}
+    assert "Fresh droppings" in review["after"]["content"] and "Fresh droppings" not in review["before"]["content"]
+    assert data["tokens"]["search"]["bond"] * 3 < data["tokens"]["search"]["naive"]
+    assert data["tokens"]["edit"]["bond"] < data["tokens"]["edit"]["naive"]

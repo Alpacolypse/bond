@@ -23,7 +23,7 @@ from .models import (
     WriteSuccess,
     WriteValidationSuccess,
 )
-from .operations import AGENT_KINDS, AGENT_POLICY
+from .operations import AGENT_KINDS, AGENT_POLICY, resolve_handle
 from .tools import AuthoringTools
 
 __all__ = [
@@ -44,4 +44,5 @@ __all__ = [
     "ToolError",
     "AuthoringTools",
     "WriteSuccess",
+    "resolve_handle",
 ]

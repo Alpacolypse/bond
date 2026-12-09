@@ -273,6 +273,15 @@ workspace, or a different query budget, can change the outcome for the same immu
 enum has reserved structural meanings; application-owned enums and assessment functions can express other
 judgments without redefining those meanings.
 
+### `GET /api/replay`
+
+A recorded agent session to replay over its workspace, as `bond view --replay FILE` was given it, or 404 when none is
+served. Its format (`"bond.replay/1"`) is written by [examples/agent_session.py](../examples/agent_session.py) and read
+by `src/replay/model.ts`: the session's `workspace`, and for each tool call its `arguments`, `result`, estimated
+`tokens`, the `naive` cost of the same step without Bond, the versions it `created`, the `refs` its handles name, the
+`focus` the drawer opens, and after a write the `graph` as it stood. `snapshots` holds, by route, what this API answered
+for each version the session wrote, for a host that no longer keeps it. It is not scoped by `?workspace`.
+
 ### `GET /api/text?version=V&locator=L`
 
 `{"text": str | null}`: the text a ref addresses, for popovers.

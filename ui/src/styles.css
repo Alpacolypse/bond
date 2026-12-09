@@ -789,3 +789,296 @@ button {
   font-size: 12px;
   cursor: pointer;
 }
+
+/* Agent replay: a recorded session's steps, down the left of the graph. */
+.replay-open {
+  padding: 2px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 12px;
+  cursor: pointer;
+}
+.replay {
+  position: absolute;
+  top: 84px; /* below the layout switch */
+  left: 18px;
+  bottom: 16px;
+  width: 350px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 1px 3px rgba(43, 48, 59, 0.1), 0 0 0 1px var(--line);
+  overflow: hidden;
+  font-size: 12.5px;
+}
+.replay-head {
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.replay-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.replay button.link {
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.replay-meter {
+  margin: 8px 0 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.replay-meter-row {
+  display: grid;
+  grid-template-columns: 92px 1fr 42px;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+}
+.replay-meter-label {
+  color: var(--ink-soft);
+}
+.replay-meter-track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--hover);
+  overflow: hidden;
+}
+.replay-meter-bar {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.5s ease;
+}
+.replay-meter-row.bond .replay-meter-bar,
+.replay-cost .bond {
+  background: none;
+  color: var(--cited);
+}
+.replay-meter-row.bond .replay-meter-bar {
+  background: var(--cited);
+}
+.replay-meter-row.naive .replay-meter-bar {
+  background: #b9bec7;
+}
+.replay-cost .naive {
+  color: var(--ink-soft);
+}
+.replay-meter-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.replay-meter-note {
+  font-size: 10.5px;
+}
+.replay-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.replay-controls button {
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 12px;
+  cursor: pointer;
+}
+.replay-controls button.play {
+  min-width: 74px;
+  font-weight: 600;
+}
+.replay-controls button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.replay-controls .muted {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.replay-steps {
+  flex: 1;
+  margin: 0;
+  padding: 6px 6px 12px;
+  list-style: none;
+  overflow-y: auto;
+}
+.replay-step {
+  border-radius: 8px;
+}
+.replay-step.todo {
+  opacity: 0.5;
+}
+.replay-step.current {
+  background: #fbf0dd;
+}
+.replay-step-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  background: none;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.replay-step-n {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--hover);
+  color: var(--ink-soft);
+  font-size: 10.5px;
+  line-height: 18px;
+  text-align: center;
+}
+.replay-step.current .replay-step-n {
+  background: var(--accent);
+  color: white;
+}
+.replay-step-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.replay-tool {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.replay-say {
+  color: var(--ink-soft);
+}
+.replay-outcome {
+  flex: none;
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--hover);
+  color: var(--ink-soft);
+}
+.replay-outcome.ok {
+  background: #e3efe6;
+  color: var(--cited);
+}
+.replay-outcome.refused {
+  background: #f6e1e0;
+  color: var(--uncovered);
+}
+.replay-detail {
+  padding: 0 10px 10px 34px;
+}
+.replay-cost {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.75);
+  font-size: 11.5px;
+  color: var(--ink-soft);
+}
+.replay-label {
+  margin: 8px 0 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.replay-label code {
+  text-transform: none;
+  font-weight: 500;
+}
+.replay-phrases {
+  margin: 0;
+  padding-left: 14px;
+  color: var(--ink-soft);
+}
+.replay-refs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.replay-refs button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  width: 100%;
+  padding: 4px 6px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.replay-refs button:hover,
+.replay-refs button.on {
+  background: rgba(255, 255, 255, 0.85);
+}
+.replay-ref-doc {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.replay-ref-text {
+  grid-column: 1;
+  color: var(--ink);
+}
+.replay-ref-note {
+  grid-row: 1;
+  grid-column: 2;
+  font-size: 10px;
+  color: var(--muted);
+}
+.replay-ref-note.supported {
+  color: var(--cited);
+}
+.replay-draft,
+.replay-edit pre {
+  margin: 0;
+  max-height: 240px;
+  overflow: auto;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.85);
+  font-size: 10.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.replay-tag {
+  color: #a3a9b4;
+}
+.replay-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.replay-edit pre.del {
+  background: #f8e6e5;
+}
+.replay-edit pre.ins {
+  background: #e3efe6;
+}
+.replay-issues {
+  margin: 0;
+  padding-left: 14px;
+  color: var(--uncovered);
+}

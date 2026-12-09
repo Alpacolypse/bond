@@ -76,6 +76,8 @@ def parse(argv: Sequence[str] | None = None) -> argparse.Namespace:
                       help=f"draw workspaces of up to this many versions whole (default: {GRAPH_LIMIT}); browse "
                            "larger ones")
     view.add_argument("--no-browser", action="store_true", help="don't open a browser")
+    view.add_argument("--replay", type=Path, metavar="FILE",
+                      help="a recorded agent session to replay over its workspace (examples/seed.py records one)")
     mcp = commands.add_parser("mcp", help="serve workspaces' authoring tools to an agent over MCP (stdio)",
                               description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     _workspace_arguments(mcp, required=True).add_argument(
@@ -334,7 +336,10 @@ def serve(offered: WorkspaceProvider, args: argparse.Namespace) -> int:
         print(f"bond view: listening on {args.host}, not localhost. The viewer has no authentication: anyone who "
               "can reach it can read every offered workspace.", file=sys.stderr)
     url = f"http://{'localhost' if _is_loopback(args.host) else args.host}:{args.port}"
-    app = create_app(offered, graph_limit=args.graph_limit)
+    replay = args.replay
+    if replay is not None and not replay.is_file():
+        raise BondError(f"no replay at {replay}")
+    app = create_app(offered, graph_limit=args.graph_limit, replay=replay)
     print(f"Bond viewer on {url} (Ctrl-C to stop)")
     if not args.no_browser:
         threading.Timer(0.8, webbrowser.open, (url,)).start()

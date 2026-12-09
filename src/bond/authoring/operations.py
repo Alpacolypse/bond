@@ -498,6 +498,15 @@ def _prefix(version: VersionId) -> str:
     return ref_digest(version)[:HANDLE_PREFIX]
 
 
+async def resolve_handle(bond: Bond, token: str) -> ContentRef:
+    """The span a handle names, in bond or a workspace it links to; a ToolError says why it names none. For a host
+    that shows what an agent cited, such as a viewer replaying its session."""
+    ref = await _resolve(bond, token)
+    if isinstance(ref, Problem):
+        raise ToolError(ref.message)
+    return ref
+
+
 async def _resolve(bond: Bond, token: str) -> ContentRef | Problem:
     """The span a handle names, or why it names none."""
     citation_handle = parse_handle(token)
