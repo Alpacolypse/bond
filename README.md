@@ -2,6 +2,8 @@
 
 **Every claim an agent writes, traceable to the exact span it came from.**
 
+[![An agent reviews a case through Bond: it searches instead of reading, cites exact spans of a PDF, a CSV, JSON and Markdown, is refused an uncited sentence, edits in place, and every sentence traces to its source.](docs/bond-story.gif)](docs/local.md#replaying-an-agents-session)
+
 Bond gives AI agents doing knowledge work token-efficient, provenance-preserving operations over your system of record. Agents search, read and write through Bond's tools, and cite with a single mechanism that works at any precision on every document type: a phrase in a note, a cell in a spreadsheet, a region of a scanned PDF page.
 
 Bond checks every write (each word covered by a citation, each quote matching its source) and records it in a provenance graph, so a human reviewer can trace any claim back to its source.
