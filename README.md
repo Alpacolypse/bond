@@ -6,6 +6,10 @@ Bond gives AI agents doing knowledge work token-efficient, provenance-preserving
 
 Bond checks every write (each word covered by a citation, each quote matching its source) and records it in a provenance graph, so a human reviewer can trace any claim back to its source.
 
+<a href="#see-it"><img src="docs/replay.gif" alt="An agent builds case 002 through Bond's tools: each search, write and edit draws citation edges into the provenance graph, a token meter compares Bond with reading and rewriting whole files, and the final decision is traced back to a box on a faxed page." width="100%"></a>
+
+<sub>An agent works a synthetic case through Bond: its tool calls on the left, the provenance graph in the middle, the cited source on the right. Token counts are estimated, not measured.</sub>
+
 > **Research preview: source available, not licensed for use.** Bond is under active development and testing. The source is published to be read, and run locally to evaluate it; no other use, copying, modification or distribution is licensed (see [LICENSE](LICENSE)). Don't use it with real personal or health data. There is no release, and the manifest format changes without migrations.
 
 ## What it looks like
