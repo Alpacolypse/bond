@@ -304,8 +304,6 @@ async def test_support_is_recomputed_from_workspace_evidence_without_persisting_
     unknown = await bond.check_source_chains(top)
     assert unknown.status is S.UNRESOLVED
     assert await snapshot() == before
-    assert set(unknown.to_dict()) == {"content_ref", "status", "regions", "issues"}
-    assert set(unknown.issues[0].to_dict()) == {"content_ref", "reason", "path"}
 
     bond.set_readable_workspaces([library, external])  # bond can read what top rests on directly
     after_import = await snapshot()

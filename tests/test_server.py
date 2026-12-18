@@ -1,4 +1,5 @@
 import json
+from dataclasses import asdict
 
 import pytest
 from fastapi.testclient import TestClient
@@ -225,7 +226,7 @@ def test_documents_are_listed_by_name_filtered_and_paged(bond, client, docs):
 
 def test_overview_and_the_whole_graph_limit(bond, docs):
     with TestClient(create_app(offered(bond), static_dir=None, graph_limit=3)) as c:
-        assert c.get("/api/overview").json() == {"workspace": bond.workspace.to_dict(), "version_count": 4,
+        assert c.get("/api/overview").json() == {"workspace": asdict(bond.workspace), "version_count": 4,
                                                  "document_count": 4, "unreachable_count": 0, "graph_limit": 3}
         r = c.get("/api/graph")
         assert r.status_code == 400 and "/api/neighborhood" in r.json()["detail"]

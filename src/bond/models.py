@@ -8,7 +8,6 @@ from dataclasses import KW_ONLY, dataclass, field
 from enum import Enum, StrEnum
 from typing import NamedTuple, NewType
 
-from .jsonvalue import JsonObject
 from .locators import Locator
 from .search_types import Context
 
@@ -47,9 +46,6 @@ class ContentRef:
 
     version_id: VersionId
     locator: Locator
-
-    def to_dict(self) -> JsonObject:
-        return {"version_id": self.version_id, "locator": self.locator.to_dict()}
 
 
 @dataclass(frozen=True)
@@ -90,12 +86,6 @@ class StoredCitation:
             [DraftRef(s.locator) if s.version_id == self.version_id else s for s in self.evidence_refs],
         )
 
-    def to_dict(self) -> JsonObject:
-        return {
-            "id": self.id, "version_id": self.version_id, "kind": self.kind.value,
-            "subject": self.subject.to_dict(), "evidence_refs": [s.to_dict() for s in self.evidence_refs],
-        }
-
 
 @dataclass(frozen=True)
 class Version:
@@ -107,10 +97,6 @@ class Version:
     id: VersionId  # the host's ref
     content_hash: str  # sha256 of its bytes
     format: Format
-
-    def to_dict(self) -> JsonObject:
-        # The HTTP viewer adapter retains its existing "version" wire field.
-        return {"version_id": self.id, "content_hash": self.content_hash, "format": self.format.value}
 
 
 @dataclass(frozen=True)
@@ -127,9 +113,6 @@ class DocumentEntry:
     format: Format
     title: str | None = None
 
-    def to_dict(self) -> JsonObject:
-        return {"name": self.name, "title": self.title, "version_id": self.version_id, "format": self.format.value}
-
 
 @dataclass(frozen=True)
 class WorkspaceInfo:
@@ -141,9 +124,6 @@ class WorkspaceInfo:
 
     id: str
     name: str
-
-    def to_dict(self) -> JsonObject:
-        return {"id": self.id, "name": self.name}
 
 
 class SourceChainStatus(StrEnum):
@@ -182,18 +162,11 @@ class CitationCoverage:
     citations: tuple[StoredCitation, ...]
     uncovered: tuple[ContentRef, ...]
 
-    def to_dict(self) -> JsonObject:
-        return {"content_ref": self.content_ref.to_dict(), "citations": [c.to_dict() for c in self.citations],
-                "uncovered": [r.to_dict() for r in self.uncovered]}
-
 
 @dataclass(frozen=True)
 class SourceChainRegion:
     content_ref: ContentRef
     status: SourceChainStatus
-
-    def to_dict(self) -> JsonObject:
-        return {"content_ref": self.content_ref.to_dict(), "status": self.status.value}
 
 
 @dataclass(frozen=True)
@@ -201,10 +174,6 @@ class SourceChainIssue:
     content_ref: ContentRef
     reason: SourceChainReason
     path: tuple[ContentRef, ...]  # one ordered explanatory route, not necessarily the shortest
-
-    def to_dict(self) -> JsonObject:
-        return {"content_ref": self.content_ref.to_dict(), "reason": self.reason.value,
-                "path": [r.to_dict() for r in self.path]}
 
 
 @dataclass(frozen=True)
@@ -221,10 +190,6 @@ class SourceChainReport:
     regions: tuple[SourceChainRegion, ...]
     issues: tuple[SourceChainIssue, ...]
 
-    def to_dict(self) -> JsonObject:
-        return {"content_ref": self.content_ref.to_dict(), "status": self.status.value,
-                "regions": [r.to_dict() for r in self.regions], "issues": [i.to_dict() for i in self.issues]}
-
 
 @dataclass(frozen=True)
 class SearchMatch:
@@ -240,11 +205,6 @@ class SearchMatch:
     def kinds(self) -> frozenset[CitationKind]:
         """All kinds overlapping the match; use declarations for coverage."""
         return frozenset(c.kind for c in self.citation_coverage.citations)
-
-    def to_dict(self) -> JsonObject:
-        return {"content_ref": self.content_ref.to_dict(), "workspace": self.workspace, "document_names": self.document_names,
-                "format": self.format.value, "snippet": self.snippet, "context": self.context.to_dict(),
-                "kinds": sorted(k.value for k in self.kinds), "citation_coverage": self.citation_coverage.to_dict()}
 
 
 @dataclass(frozen=True)

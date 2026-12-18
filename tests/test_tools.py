@@ -121,6 +121,8 @@ async def test_a_json_draft_can_be_the_json_itself(bond):
     ("search_text", {"phrases": ["sensitive-value"], "max_results_per_phrase_per_workspace": 0},
      "max_results_per_phrase_per_workspace: Input should be greater than or equal to 1"),
     ("edit_document", {"edits": [{"old": "sensitive-value"}], "base_version_handle": "base"}, "edits.0.new: Field required"),
+    ("edit_document", {"edits": [{"old": "sensitive-value", "new": "", "replace_al": True}], "base_version_handle": "base"},
+     "edits.0.replace_al: Unexpected keyword argument"),
     ("write_document", {"draft": "sensitive-value", "format": "sensitive-value"},
      "format: Input should be 'markdown', 'json', 'csv', 'tsv' or 'srg'"),
     ("write_document", {"draft": "sensitive-value", "policy": {"allow_uncovered_content": True}},

@@ -1,3 +1,5 @@
+from dataclasses import asdict
+
 import pytest
 
 from bond import (
@@ -43,7 +45,7 @@ async def test_ingesting_the_same_bytes_elsewhere_is_the_same_version(bond):
     first = await ingest(bond, "policy", FIXTURES / "policy_ip112.md")
     copy = await ingest(bond, "copy", FIXTURES / "policy_ip112.md")
     assert first == copy and await bond.verify_provenance(first) == []
-    assert set((await listed(bond, "policy")).to_dict()) == {"name", "title", "version_id", "format"}  # nothing about the file's path
+    assert set(asdict(await listed(bond, "policy"))) == {"name", "title", "version_id", "format"}  # nothing about the file's path
 
 
 async def test_format_inference(bond):

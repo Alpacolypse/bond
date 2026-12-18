@@ -11,7 +11,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
@@ -106,19 +106,17 @@ def create_app(
         return await viewer.graph(bond)
 
     @app.get("/api/neighborhood")
-    async def neighborhood(bond: SelectedBond, version: str, depth: int = 2, limit: int = 200) -> viewer.Neighborhood:
-        if not 0 <= depth <= 5:
-            raise HTTPException(400, "depth must be between 0 and 5")
-        if not 1 <= limit <= 1000:
-            raise HTTPException(400, "limit must be between 1 and 1000")
+    async def neighborhood(
+        bond: SelectedBond, version: str, depth: Annotated[int, Query(ge=0, le=5)] = 2,
+        limit: Annotated[int, Query(ge=1, le=1000)] = 200,
+    ) -> viewer.Neighborhood:
         return await viewer.neighborhood(bond, VersionId(version), depth, limit)
 
     @app.get("/api/documents")
-    async def list_documents(bond: SelectedBond, q: str = "", offset: int = 0, limit: int = 50) -> viewer.DocumentsPage:
-        if offset < 0:
-            raise HTTPException(400, "offset must be non-negative")
-        if not 1 <= limit <= 500:
-            raise HTTPException(400, "limit must be between 1 and 500")
+    async def list_documents(
+        bond: SelectedBond, q: str = "", offset: Annotated[int, Query(ge=0)] = 0,
+        limit: Annotated[int, Query(ge=1, le=500)] = 50,
+    ) -> viewer.DocumentsPage:
         return await viewer.list_documents(bond, q, offset, limit)
 
     @app.get("/api/versions")
@@ -148,17 +146,16 @@ def create_app(
         return await viewer.serialize_citations(bond, await bond.find_citations_to(await _ref(bond, version, locator)))
 
     @app.get("/api/trace")
-    async def trace_provenance(bond: SelectedBond, version: str, locator: str | None = None, max_depth: int | None = None) -> viewer.TraceView:
-        if max_depth is not None and max_depth < 0:
-            raise HTTPException(400, "max_depth must be non-negative")
+    async def trace_provenance(
+        bond: SelectedBond, version: str, locator: str | None = None, max_depth: Annotated[int | None, Query(ge=0)] = None,
+    ) -> viewer.TraceView:
         return await viewer.trace_provenance(bond, await _ref(bond, version, locator), max_depth)
 
     @app.get("/api/search")
-    async def search_text(bond: SelectedBond, q: str, limit: int = 50, documents: str | None = None) -> list[viewer.SearchHitView]:
-        if not q:
-            raise HTTPException(400, "q must not be empty")
-        if limit < 1:
-            raise HTTPException(400, "limit must be at least 1")
+    async def search_text(
+        bond: SelectedBond, q: Annotated[str, Query(min_length=1)], limit: Annotated[int, Query(ge=1)] = 50,
+        documents: str | None = None,
+    ) -> list[viewer.SearchHitView]:
         names = None if documents is None else _split(documents)
         return await viewer.search_hits(bond, await bond.search_text(q, document_names=names, max_results=limit))
 
