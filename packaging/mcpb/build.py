@@ -3,8 +3,8 @@
     uv run python packaging/mcpb/build.py [--out dist]
 
 An .mcpb is a zip with manifest.json at its root. Bond's is a `uv` extension: Claude Desktop installs Python and
-the dependencies itself from the bundle's pyproject.toml, then runs server/main.py. Bond isn't on PyPI, so the
-bundle carries Bond's source (src/bond, with the built viewer and app view) and a pyproject.toml whose
+the dependencies itself from the bundle's pyproject.toml, then runs server/main.py. The bundle
+carries Bond's source (src/bond, with the built viewer and app view) and a pyproject.toml whose
 dependencies include the `mcp` extra's, since a host runs a project without extras. Build the UI first
 (cd ui && npm run build): the extension without its view would be text only.
 """
@@ -41,6 +41,9 @@ def pyproject(source: dict) -> str:
         f"requires = {json.dumps(source['build-system']['requires'])}",
         f'build-backend = "{source["build-system"]["build-backend"]}"',
         "",
+        "[tool.uv.build-backend]",
+        f'module-name = "{source["tool"]["uv"]["build-backend"]["module-name"]}"',
+        "",
     ]
     return "\n".join(lines)
 
@@ -60,6 +63,7 @@ def build(out: Path) -> Path:
         z.writestr("manifest.json", json.dumps(manifest, indent=2) + "\n")
         z.writestr("pyproject.toml", pyproject(source))
         z.write(HERE / "server" / "main.py", "server/main.py")
+        z.write(ROOT / "LICENSE", "LICENSE")
         for path in sorted((ROOT / "src" / "bond").rglob("*")):
             if path.is_file() and "__pycache__" not in path.parts and path.suffix not in (".pyc", ".pyo"):
                 z.write(path, path.relative_to(ROOT).as_posix())

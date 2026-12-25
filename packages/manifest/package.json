@@ -1,7 +1,23 @@
 {
-  "name": "@bond/manifest",
-  "version": "0.0.0",
-  "private": true,
+  "name": "@bondkit/manifest",
+  "version": "0.1.0",
+  "description": "Read Bond v4 manifests: citations, dependency pins and locators.",
+  "license": "Apache-2.0",
+  "author": "Anuj Iravane",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Alpacolypse/bond.git",
+    "directory": "packages/manifest"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "exports": {
     ".": {
@@ -11,7 +27,8 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test test/*.test.mjs"
+    "test": "npm run build && node --test test/*.test.mjs",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "jsonc-parser": "3.3.1"

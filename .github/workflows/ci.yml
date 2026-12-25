@@ -1,5 +1,8 @@
 name: CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
@@ -52,6 +55,7 @@ jobs:
       - name: Wheel
         run: |
           uv build --wheel --out-dir dist
+          test "$(unzip -l dist/*.whl | grep -c 'licenses/.*THIRD_PARTY_LICENSES.md')" = 2   # the views' notices
           uv venv /tmp/wheel
           uv pip install --python /tmp/wheel/bin/python "$(ls dist/*.whl)"
           /tmp/wheel/bin/python -c "import importlib.util; assert all(importlib.util.find_spec(name) is None for name in ('mcp', 'fastapi', 'uvicorn'))"
@@ -62,6 +66,24 @@ jobs:
           curl -fsS --retry 30 --retry-connrefused --retry-delay 1 http://localhost:8123/api/overview
           curl -fsS http://localhost:8123/ | grep -q '<div id="root">'
           kill %1
+
+  # The newest Python Bond says it supports, and the oldest dependencies it says it accepts.
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { python: "3.13", resolution: highest }
+          - { python: "3.12", resolution: lowest-direct }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: |
+          uv sync --python ${{ matrix.python }} --resolution ${{ matrix.resolution }}
+          uv run --no-sync pytest
 
   # The suite on Windows, where Claude Desktop runs Bond's extension: folders, the Bond home, the CLI and the MCP
   # server (the UI isn't built here, so tests that need it skip).

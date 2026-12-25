@@ -327,7 +327,7 @@ def view_workspaces(args: argparse.Namespace) -> FixedWorkspaces:
 
 
 def serve(offered: WorkspaceProvider, args: argparse.Namespace) -> int:
-    uvicorn = _require("uvicorn", "bond[view]")
+    uvicorn = _require("uvicorn", "bondkit[view]")
     from .http.server import create_app
 
     if not _is_loopback(args.host):
@@ -345,7 +345,7 @@ def serve(offered: WorkspaceProvider, args: argparse.Namespace) -> int:
 def run_mcp(args: argparse.Namespace) -> int:
     """bond mcp: serve the authoring tools over stdio, which carries the protocol, so problems go to stderr."""
     try:
-        _require("mcp", "bond[mcp]")
+        _require("mcp", "bondkit[mcp]")
         from .local.grants import GrantedWorkspaces
         from .local.grants import create_server as grant_server
         from .mcp.server import create_server

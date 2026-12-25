@@ -33,6 +33,7 @@ export default defineConfig({
     outDir: "../src/bond/static/app",
     emptyOutDir: true,
     chunkSizeWarningLimit: 4000,
+    license: { fileName: "THIRD_PARTY_LICENSES.md" },
     rollupOptions: { input: "app.html" },
   },
 });

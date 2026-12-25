@@ -7,6 +7,6 @@ export default defineConfig({
     proxy: { "/api": "http://localhost:8000" },
   },
   // Into the Python package, which serves it (bond view) and ships it in the wheel.
-  build: { outDir: "../src/bond/static/viewer", emptyOutDir: true, chunkSizeWarningLimit: 700 },
+  build: { outDir: "../src/bond/static/viewer", emptyOutDir: true, chunkSizeWarningLimit: 700, license: { fileName: "THIRD_PARTY_LICENSES.md" } },
   test: { include: ["src/**/*.test.ts"] },
 });
