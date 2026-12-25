@@ -152,7 +152,13 @@ uv run python examples/case_001.py                         # ingest a fax, write
 
 [CI](https://github.com/Alpacolypse/bond/blob/main/.github/workflows/ci.yml) runs all of the above on every push and pull request, on Linux and Windows, and also builds the wheel and serves a workspace from it.
 
-To release, set the same version everywhere `tests/test_release.py` checks, merge, then push the tag `v<version>`. [The release workflow](https://github.com/Alpacolypse/bond/blob/main/.github/workflows/release.yml) builds and tests that commit and waits for approval, then publishes it to PyPI and makes a GitHub release. The manifest format has its own number, which changes only with the format.
+To release, set the new version everywhere with one command, and merge that:
+
+```bash
+uvx bump-my-version@1.8.8 bump patch                       # or minor, for a breaking change while Bond is 0.x
+```
+
+Then push the tag `v<version>`. [The release workflow](https://github.com/Alpacolypse/bond/blob/main/.github/workflows/release.yml) builds and tests that commit and waits for approval, then publishes it to PyPI and makes a GitHub release. The manifest format has its own number, which changes only with the format.
 
 All fixture data in [fixtures/](https://github.com/Alpacolypse/bond/blob/main/fixtures/) is synthetic; `fixtures/generate.py` regenerates it.
 
