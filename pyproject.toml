@@ -1,5 +1,5 @@
 [project]
-name = "bondkit"  # imported as `bond`; the name bond is taken on PyPI
+name = "bond-provenance"  # imported as `bond`; the name bond is taken on PyPI
 version = "0.1.0"
 description = "An engine that lets agents write documents citing exactly where every word came from."
 readme = "README.md"

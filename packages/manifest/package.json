@@ -1,5 +1,5 @@
 {
-  "name": "@bondkit/manifest",
+  "name": "@bond-provenance/manifest",
   "version": "0.1.0",
   "description": "Read Bond v4 manifests: citations, dependency pins and locators.",
   "license": "Apache-2.0",

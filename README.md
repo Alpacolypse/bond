@@ -8,7 +8,7 @@ Bond gives AI agents doing knowledge work token-efficient, provenance-preserving
 
 Bond checks every write (each word covered by a citation, each quote matching its source) and records it in a provenance graph, so a human reviewer can trace any claim back to its source.
 
-> **Early release (0.x).** The Python API can change between minor versions, so pin one (`bondkit==0.1.*`). [Manifest v4](https://github.com/Alpacolypse/bond/blob/main/spec/manifest.md) is stable: later releases keep reading it. Bond has had no independent security review; before using it with sensitive data, read [where document content ends up](https://github.com/Alpacolypse/bond/blob/main/docs/hosts.md#where-document-content-ends-up).
+> **Early release (0.x).** The Python API can change between minor versions, so pin a version. [Manifest v4](https://github.com/Alpacolypse/bond/blob/main/spec/manifest.md) is stable: later releases keep reading it. Bond has had no independent security review; before using it with sensitive data, read [where document content ends up](https://github.com/Alpacolypse/bond/blob/main/docs/hosts.md#where-document-content-ends-up).
 
 ## What it looks like
 
@@ -32,13 +32,13 @@ Bond turns the tags into citations, checks that every word is covered and every 
 
 ## Quick start
 
-Bond needs Python 3.12+. The package is `bondkit`; you import it as `bond`, and it installs the `bond` command:
+Bond needs Python 3.12+. The package is `bond-provenance`; you import it as `bond`, and it installs the `bond` command. It is on [GitHub releases](https://github.com/Alpacolypse/bond/releases), not yet on PyPI:
 
 ```bash
-uv add bondkit                                             # or: pip install bondkit
+uv add "bond-provenance @ https://github.com/Alpacolypse/bond/releases/download/v0.1.0/bond_provenance-0.1.0-py3-none-any.whl"
 ```
 
-Extras add the MCP server (`bondkit[mcp]`) and the local viewer (`bondkit[view]`). The examples below use the sample files in this repository, so run them from a checkout, with [uv](https://docs.astral.sh/uv/):
+Extras add the MCP server (`bond-provenance[mcp] @ …`) and the local viewer (`bond-provenance[view] @ …`). The examples below use the sample files in this repository, so run them from a checkout, with [uv](https://docs.astral.sh/uv/):
 
 ```bash
 git clone https://github.com/Alpacolypse/bond.git && cd bond
@@ -152,7 +152,7 @@ uv run python examples/case_001.py                         # ingest a fax, write
 
 [CI](https://github.com/Alpacolypse/bond/blob/main/.github/workflows/ci.yml) runs all of the above on every push and pull request, on Linux and Windows, and also builds the wheel and serves a workspace from it.
 
-To release, set the same version everywhere `tests/test_release.py` checks, merge, then push the tag `v<version>`. [The release workflow](https://github.com/Alpacolypse/bond/blob/main/.github/workflows/release.yml) builds and tests that commit and publishes it. The manifest format has its own number, which changes only with the format.
+To release, set the same version everywhere `tests/test_release.py` checks, merge, then push the tag `v<version>`. [The release workflow](https://github.com/Alpacolypse/bond/blob/main/.github/workflows/release.yml) builds and tests that commit and makes a GitHub release of it. The manifest format has its own number, which changes only with the format.
 
 All fixture data in [fixtures/](https://github.com/Alpacolypse/bond/blob/main/fixtures/) is synthetic; `fixtures/generate.py` regenerates it.
 

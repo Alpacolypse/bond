@@ -27,6 +27,12 @@ def test_every_package_has_the_same_version():
     assert len(set(versions.values())) == 1, versions
 
 
+def test_the_readme_installs_this_version():
+    version = _json("ui/package.json")["version"]
+    wheels = re.findall(r"releases/download/(\S+?\.whl)", (ROOT / "README.md").read_text(encoding="utf-8"))
+    assert wheels == [f"v{version}/bond_provenance-{version}-py3-none-any.whl"]
+
+
 def test_the_npm_package_ships_the_same_license():
     assert (ROOT / "packages/manifest/LICENSE").read_bytes() == (ROOT / "LICENSE").read_bytes()
 

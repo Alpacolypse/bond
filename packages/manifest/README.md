@@ -3,7 +3,7 @@
 Read [v4 manifests](https://github.com/Alpacolypse/bond/blob/main/spec/manifest.md) in TypeScript. Run `npm ci && npm test` here with Node 22 to build it and run the shared examples. The digest helpers use Web Crypto.
 
 ```ts
-import { manifestHash, readManifest, resolveCitations } from "@bondkit/manifest";
+import { manifestHash, readManifest, resolveCitations } from "@bond-provenance/manifest";
 
 const manifest = readManifest(bytes);
 const digest = await manifestHash(bytes);

@@ -1,7 +1,8 @@
-# Push the tag v<version> to release that commit: PyPI, then npm and a GitHub release.
-# Run it by hand to rehearse: the same build goes to TestPyPI and nowhere else.
+# Push the tag v<version> to make a GitHub release of that commit. Run it by hand to rehearse: it builds and tests the
+# same files, and publishes nothing.
 #
-# No registry tokens: PyPI, TestPyPI and npm each trust this file by name, and PyPI's also its environment.
+# PyPI and npm are off until the repository variables PYPI_PUBLISH and NPM_PUBLISH are true. Neither needs a token: each
+# trusts this file by name, and PyPI's also its environment.
 name: Release
 
 on:
@@ -60,23 +61,22 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  testpypi:
-    if: github.event_name == 'workflow_dispatch'
+  github:
+    if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
-    environment: testpypi
     permissions:
-      id-token: write
+      contents: write
     steps:
       - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0  # v5
         with: { name: dist, path: dist }
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
-        with:
-          packages-dir: dist/python
-          repository-url: https://test.pypi.org/legacy/
+      - run: gh release create "$GITHUB_REF_NAME" dist/python/* dist/mcpb/* --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
 
   pypi:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: github.event_name == 'push' && vars.PYPI_PUBLISH == 'true'
     needs: build
     runs-on: ubuntu-latest
     environment: pypi  # waits for a person's approval
@@ -89,11 +89,11 @@ jobs:
         with:
           packages-dir: dist/python
 
-  # npm trusts a workflow only for a package that already exists, so the first version is published by hand. Then set
-  # the repository variable NPM_PUBLISH to true. This stages a version; a maintainer approves it on npm with 2FA.
+  # npm trusts a workflow only for a package that already exists, so its first version is published by hand. This stages
+  # a version; a maintainer approves it on npm with 2FA.
   npm:
-    if: vars.NPM_PUBLISH == 'true'
-    needs: pypi
+    if: github.event_name == 'push' && vars.NPM_PUBLISH == 'true'
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -105,16 +105,3 @@ jobs:
       - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0  # v5
         with: { name: dist, path: dist }
       - run: npx -y npm@11.21.3 stage publish ./dist/npm/*.tgz
-
-  github:
-    needs: pypi
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0  # v5
-        with: { name: dist, path: dist }
-      - run: gh release create "$GITHUB_REF_NAME" dist/python/* dist/mcpb/* --verify-tag --generate-notes
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
