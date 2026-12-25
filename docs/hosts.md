@@ -1,0 +1,128 @@
+# Hosts: running Bond on a system of record it doesn't own
+
+Bond is an engine. It checks writes, searches, traces and verifies. It doesn't need to be where documents live. A **host** holds the versions and decides who may read them: a document platform, an agent platform's event log, a case system, an object store, a folder. The host gives Bond one thing, a **workspace backend** over one workspace:
+
+| Method | Gives |
+|---|---|
+| `list_documents()` | what the caller may list and search: each a `DocumentEntry` (a name, the version ID of the version it names, its format, and a title if the host has one) |
+| `read_contents(version_ids)` | the bytes each version ID names, and their format (a `VersionContent`), for the version IDs the caller may read |
+| `read_manifests(version_ids)` | the [manifest](#the-manifest) kept beside each version Bond wrote (a source has none) |
+| `save_version(output)` | keep a version Bond checked (its bytes and manifest), and return its version ID |
+
+```python
+from bond import Bond
+
+bond = Bond(backend, workspace)          # the engine on a host's workspace
+```
+
+Everything else, from `search_text` and `trace_provenance` to the agent tools and the viewer, works the same on every host. The protocol is `bond.backend.WorkspaceBackend`, and the [folder host](#the-folder-host) is the one Bond ships.
+
+## Version IDs
+
+A **version ID** is the host's own name for a version: an artifact version ID, an object key with a version id, a content hash, a row id. Bond asks one thing of it: **a version ID never changes what it names.** Citations rest on version IDs, so a host that rewrites what a version ID names breaks what cites it; Bond catches that (a [pin](#pins) no longer matches), never trusts it.
+
+A host never computes anything for Bond. Content people put in the system of record (a **source**) is whatever the host has, under whatever version ID it has. Content Bond wrote (an agent's output, a transcription) is a `PreparedVersion`, which `save_version` keeps and names. A host whose version IDs are content addresses can use `output.manifest_hash`, the sha256 of the manifest, which commits to the bytes and everything beneath them; a host that mints its own ids (an artifact store, a database) uses those.
+
+## Retained versions
+
+A host that keeps previous versions can implement the optional `bond.backend.VersionIndex` protocol.
+Return every version ID the caller may address by handle from `async def list_version_ids(self)`, including
+sources, current writes and readable history. Bond reads this index once per operation per workspace,
+instead of scanning listings and manifests to discover handle candidates. Without an index, the candidates
+remain listed versions and the versions they directly cite.
+
+Only `list_documents` controls listing and search. A retained version can be traced, cited and used as an edit
+base by handle even when it has no current document name. Enforce access on content and manifest reads too.
+
+## Declaring version kinds
+
+Hosts with a durable record of which versions they created through Bond can implement the optional `bond.backend.VersionMetadata` protocol.
+
+```python
+from collections.abc import Mapping, Sequence
+from bond.models import VersionId, VersionKind
+
+async def version_kinds(self, version_ids: Sequence[VersionId]) -> Mapping[VersionId, VersionKind]:
+    return {row.id: VersionKind(row.kind) for row in await self.lookup_visible_versions(version_ids)}
+```
+
+Store the kind alongside the immutable ID. Return `SOURCE` for original content and `DERIVED` for every Bond write, including a write with no citations. Omit unavailable IDs. A listed ID must have a kind.
+
+A host can implement either optional protocol or both. With both, return a kind for every readable ID in the [version index](#retained-versions), including older versions that no longer appear in `list_documents`. Otherwise a retained handle can be found but its evidence cannot be read.
+
+The lookup is authoritative, so a source skips manifest reads and a derived version with no manifest raises `UnreadableVersion` when read. Document summaries need only the kinds. Without this method, Bond infers the kind from manifest presence and cannot distinguish a lost manifest from an original source.
+
+See [resolving direct evidence](python-api.md#resolving-direct-evidence) for querying a version's pins and citations.
+
+## No filing
+
+Bond keeps **no filing**: it never says what a name holds now or held before, and a write moves no name. What a host lists under which name is the host's alone.
+
+- **A write is a new version.** `save_version` gets the output and returns a version ID. Nothing in Bond replaces, advances or supersedes anything.
+- **The writer's words are passed on.** `output.document_name` is what the writer called it and `output.base_version_id` the version it started from, if it changed one. A host that lists versions under writers' names (a folder: the file of that name) uses them, and may refuse a write that would replace something other than what the writer started from (`WriteError` with `stale_base` or `name_taken`). A host that keeps every version as its own (an event log of artifacts) ignores them: each write is listed under a name the host gives it.
+- **Concurrent writers can't race in Bond.** There is nothing shared to race on. Two agents writing from one base get two versions; which one counts is the host's question, or a person's.
+- **Retries are safe.** The same write gives the same output (bytes and manifest), so a host that re-runs a step can keep it once.
+
+## What Bond reads, and when
+
+Every lookup but `list_documents` takes a batch and answers for what the host has, leaving the rest out, so a host answers each with one query (one `SELECT … WHERE id IN`, one `BatchGetItem`, one gather of object reads). What the host leaves out can't be found or cited: that is its access control.
+
+- **Within one operation, each thing is asked of the host once.** An operation is one `Bond` method or one agent tool call (`bond.tools`, `bond.authoring`), however many lookups it makes. A write reads the versions it cites together: their manifests, then their bytes. A support walk or trace reads one batch per level of the chain. A tool call that writes reads again after the host keeps the version, since what the host has may have changed with it.
+- **A write never reads the catalog.** Bond reads it only to list or search the workspace, to find a document by name, to say which names a version is listed under, and, in an agent tool call, to resolve the handles it was given.
+- **A source's record follows from its bytes**, so Bond reads a source's bytes to know its content hash, and only of the sources an operation needs. Resolving a handle without a version index or finding what transcribes a PDF reads listings and manifests, and search reads no bytes of a version whose listed format has no text to search. Bond checks every written version's bytes against the content hash its manifest records, so a host that returns the wrong bytes is caught.
+- **Everything is async.** Every method is a coroutine; a host whose store is local (a folder, an in-memory map) just writes them as `async def`.
+
+**Durability is the host's.** Citations point at version IDs, so content that disappears leaves what rests on it unverifiable. Bond never keeps a copy to prevent that; it reports it (`verify_provenance` says `unreachable` or `blob_missing`, a support check says `unknown`). A host that keeps every version (an event log, S3 versioning, git) stays verifiable; a plain folder keeps current files verifiable, and what cites an edited or deleted one becomes unverifiable.
+
+**What Bond keeps in memory.** A version's parse, and the normalized text search derives from it, depend on its bytes alone, so Bond keeps them for every engine in the process, by the bytes' sha256 (`bond.parse_cache`). The record read from a manifest is kept the same way, by the manifest's sha256 and its version ID; a manifest holds no document text. Bond still asks the host for a version's bytes and manifest each time an operation first needs them, so content the host no longer has is missing, whatever was derived from it. `bond.parse_cache.clear()` drops everything at once; `bond.parse_cache.set_budget(n)` bounds parses by `n` bytes of content and records by `n` bytes of manifests (64 MiB each by default).
+
+## Writers
+
+Everything a host writes through Bond takes the same path: an agent's draft through the agent tools, and a pipeline's output (an OCR parse, a transcription) through `bond.write` with the citations its code computes. Each is checked the same way, and `save_version` keeps each the same way. Two things are the host's:
+
+- **What each writer may claim:** the policy it writes under. The kinds that rest on a region of a page (`transcription`, `classification`, `description`) are declared and can't be checked against the page, so give them to the writers you trust to read pages, such as your OCR pipeline, not to your agents.
+- **Who wrote each version.** Bond records no author: a citation is its kind, claim and supports. If you need it, record the writer (the agent, the task, the person) beside the manifest when `save_version` keeps it.
+
+Running a producer (Reducto, an OCR service) is the host's too. `bond.importers` has functions that cite the outputs Bond knows ([python-api.md](python-api.md#transcriptions)), and a host writes its own for its own formats. For a JSON output, that is a list of what each value rests on, by JSON Pointer: `cite_json(output, [JsonCitation(kind, pointer, supports), ...])` cites those and everything else `unsourced`.
+
+A host that checks what it keeps (an artifact schema, a name it can list a write under) implements `bond.backend.WriteValidator`: `validate_write(prepared_version) -> Sequence[Issue]`. `Bond.prepare_version` asks it, and returns its issues with Bond's own, so a dry run sees everything `save_version` would refuse for; `save_version` still refuses whatever changed in between. The folder checks names there (`invalid_name`, `name_taken`, `stale_base`).
+
+A host that adds sources through Bond's own tools (`bond add-sources`, the app view) implements `bond.backend.SourceWriter` (`add_source(name, data, format, replace=False)`); the folder does. Most hosts get sources their own way, and an agent never adds one.
+
+## The manifest
+
+[Manifest v4](../spec/manifest.md) defines the exact bytes, locator rules and compatibility contract. Keep the bytes returned by `prepare_version` unchanged. Each external dependency records its kind and the digest of the source bytes or the derived manifest. The host chooses immutable version IDs and records authorship and workflow history separately.
+
+`verify_provenance` checks every version against today's rules and the policy its caller passes. CitationPolicy is chosen at write time by whoever writes (the agent tools use theirs), and isn't recorded.
+
+## The folder host
+
+`bond.folder.FolderBackend` is the host Bond ships, on the plainest system of record there is: a folder of files, which people read and edit with their own tools (an editor, a synced drive, git). `bond.local` makes each workspace one.
+
+```python
+from bond.folder import FolderBackend
+
+case = FolderBackend("./case-001").open_workspace()          # the folder's files are its documents; writes land there as files
+```
+
+```
+case-001/policies/ip112.md                  a source a person put there: Bond stores nothing for it
+case-001/notes/summary.md                   an output an agent wrote: a plain file, for people
+case-001/.bond/workspace.json               the workspace's id
+case-001/.bond/manifests/<version-id>.json         per version Bond wrote: its manifest
+case-001/.bond/names.json                   by path: the version ID of the version Bond wrote there, a title for people
+                                            (retitle), the format of a source added without a suffix
+```
+
+- **Refs are content addresses.** A source's version ID is the sha256 of its bytes; a version Bond wrote is the sha256 of its manifest (`PreparedVersion.manifest_hash`). So the same bytes are one source wherever they are, read in the format they were first listed in.
+- **The folder files by path.** A write goes in the file it names, and the folder refuses one that would replace a file other than the version the writer started from (`stale_base`), or replace one without saying so (`name_taken`). Its lock is a file, so it orders writers on one machine only.
+- **No copies.** The folder's files are the only bytes there are. A folder keeps no old versions, so once a cited source is edited or deleted, what cites it is reported unverifiable, never quietly trusted.
+- **Outputs never pass for sources.** If a person edits an output's file, the version Bond wrote can't be read any more, and Bond never takes the edit for a source: `drift()` names the document, search skips it, and an agent reading it is told it was changed outside Bond, until the next write to it.
+- **Names stay inside the folder.** A name with `..`, a leading `/`, a dot-directory, or a path through a file is refused with `invalid_name`.
+
+### Where document content ends up
+
+- **Manifests** hold no content, and every file Bond names in `.bond` is named by a hash, never by a document's name.
+- **`.bond/names.json`** holds documents' names and titles, which may be anything a person or agent typed.
+- **Nothing else.** Bond keeps no copy of any document's bytes, so deleting a file from the folder removes its content entirely.
+- **Anything that can write the folder can add a source.** Keep workspace folders outside what agents can write ([Running Bond locally](local.md#only-people-add-sources)).

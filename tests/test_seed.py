@@ -1,0 +1,162 @@
+from __future__ import annotations
+
+from collections import Counter
+
+import pytest
+import seed
+
+from bond import ALLOW_UNCOVERED_CONTENT, CitationKind, ContentRef, Format, PdfLocator, WholeVersionLocator, inspection
+from bond.local import LocalWorkspaceRegistry
+from bond.locators import TableLocator
+
+
+@pytest.fixture(scope="module")
+async def root(tmp_path_factory: pytest.TempPathFactory):
+    home = tmp_path_factory.mktemp("seed")
+    await seed.build(home)
+    return home
+
+
+@pytest.fixture(scope="module")
+def seeded(root):
+    home = LocalWorkspaceRegistry(root)
+    policies = home.open_workspace("policies")
+    cases = {name: home.open_workspace(name, readable_workspaces=[policies]) for name in seed.DEMO_WORKSPACES if name != "policies"}
+    return {**cases, "policies": policies}
+
+
+async def case_data(seeded, case="001"):
+    bond = seeded[f"case-{case}"]
+    docs = {"policy_112": (await seeded["policies"].resolve_version_id("policy_ip112"))}
+    for doc in await bond.list_documents():
+        if doc.name.endswith(".reducto"):
+            docs[f"fax_{case}"] = doc.version_id
+        elif doc.name == f"fax_case_{case}":
+            docs[f"pdf_{case}"] = doc.version_id
+        elif "_case_" in doc.name:
+            docs[doc.name.replace("_case_", "_")] = doc.version_id
+    return bond, docs
+
+
+@pytest.mark.parametrize("case, count", [("001", 7), ("003", 6)])
+async def test_store_shape(seeded, case, count):
+    bond, docs = await case_data(seeded, case)
+    versions = {await inspection.get_version(bond, v) for v in docs.values()}
+    assert len(versions) == count
+    kinds = Counter([c.kind for version in versions for c in await bond.list_citations(version.id)])
+    assert set(kinds) == set(CitationKind) - {CitationKind.DESCRIPTION}  # the demo's faxes have no figures
+    # One document per version, for a legible demo.
+    assert all([len(await inspection.list_document_names(bond, version.id)) == 1 for version in versions])
+
+
+async def gaps(bond, version):
+    """The undeclared spans of a whole version: what a policy that allows gaps left uncovered."""
+    return list((await bond.get_citation_coverage(ContentRef(version, WholeVersionLocator()))).uncovered)
+
+
+async def test_draft_has_a_gap(seeded):
+    bond, docs = await case_data(seeded, "003")
+    [gap] = await gaps(bond, docs["reconsideration_003"])
+    assert await bond.read_text(gap) == "Recommend accepting the case."
+    # The rollup is left out here: see test_a_range_over_a_whole_cell_declares_it.
+    assert all([await gaps(bond, v) == [] for k, v in docs.items()
+               if k not in ("reconsideration_003", "expense_rollup_001") and (await inspection.get_version(bond, v)).format is not Format.PDF])
+
+
+async def test_self_supports_and_mixed_sources(seeded):
+    bond, docs = await case_data(seeded, "003")
+    review = await bond.list_citations(docs["review_003"])
+    assert any(s.version_id == docs["review_003"] for c in review for s in c.evidence_refs)
+    determination = await bond.list_citations(docs["determination_003"])
+    assert {CitationKind.SOURCE, CitationKind.UNSOURCED, CitationKind.QUOTE, CitationKind.PARAPHRASE} <= {
+        c.kind for c in determination}
+    # The reconsideration review records the reviewer's own finding, and quotes the decision it answers.
+    [own] = await bond.search_text("follow-up call", within=ContentRef(docs["reconsideration_003"], WholeVersionLocator()))
+    [quoted] = await bond.search_text("the city inspection is still pending", within=ContentRef(docs["reconsideration_003"], WholeVersionLocator()))
+    assert own.kinds == {CitationKind.SOURCE} and CitationKind.QUOTE in quoted.kinds
+
+
+async def test_the_reconsideration_traces_through_the_review_to_the_page(seeded):
+    bond, docs = await case_data(seeded, "003")
+    [hit] = await bond.search_text("is worsening", within=ContentRef(docs["reconsideration_003"], WholeVersionLocator()))
+    pages = [n for n in (await bond.trace_provenance(hit.content_ref)).nodes if isinstance(n.locator, PdfLocator)]
+    assert pages and {n for p in pages for n in await inspection.list_document_names(bond, p.version_id)} == {"fax_case_003"}
+
+
+@pytest.mark.parametrize("case", ["001", "003"])
+async def test_each_case_is_a_connected_graph(seeded, case):
+    """Connected through what it cites in the policies it links to, too."""
+    bond, _ = await case_data(seeded, case)
+    graph: dict[str, set[str]] = {v.id: set() for v in await inspection.versions(bond)}
+    graph |= {v.id: set() for v in await inspection.versions(seeded["policies"])}
+    for v in graph:
+        for c in await bond.list_citations(v):
+            for s in c.evidence_refs:
+                if s.version_id != v:
+                    graph[v].add(s.version_id)
+                    graph[s.version_id].add(v)
+    start = next(iter(graph))
+    seen, stack = {start}, [start]
+    while stack:
+        for n in graph[stack.pop()] - seen:
+            seen.add(n)
+            stack.append(n)
+    assert seen == set(graph)
+
+
+async def test_the_expense_history_cites_a_csv_by_cell_row_and_column(seeded):
+    bond, docs = await case_data(seeded)
+    assert (await inspection.get_version(bond, docs["expenses_001"])).format is Format.CSV
+    trace = await bond.trace_provenance(ContentRef(docs["expense_history_001"], WholeVersionLocator()))
+    reached = [n.locator for n in trace.nodes if n.version_id == docs["expenses_001"]]
+    assert all(isinstance(loc, TableLocator) for loc in reached)
+    assert {"cell", "range", "row", "column"} == {
+        "range" if loc.span else "cell" if loc.is_cell else "row" if loc.row is not None else "column"
+        for loc in reached if isinstance(loc, TableLocator)}
+    assert await gaps(bond, docs["expense_history_001"]) == []
+
+
+async def test_the_claims_rollup_is_a_table_cited_at_every_granularity(seeded):
+    bond, docs = await case_data(seeded)
+    rollup = docs["expense_rollup_001"]
+    claims = [c.subject for c in await bond.list_citations(rollup) if isinstance(c.subject, TableLocator)]
+    assert TableLocator(row=0) in claims and TableLocator(column=0) in claims
+    assert any(c.is_cell and c.span is None for c in claims) and any(c.span for c in claims)
+    # The total rests on cells of the same table.
+    [total] = [c for c in await bond.list_citations(rollup) if c.subject == TableLocator(4, 3)]
+    assert {s.version_id for s in total.evidence_refs} == {rollup}
+
+
+async def test_a_range_over_a_whole_cell_declares_it(seeded):
+    bond, docs = await case_data(seeded)
+    assert await gaps(bond, docs["expense_rollup_001"]) == []
+
+
+async def test_cli_refuses_to_clobber(tmp_path, capsys):
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "notes.txt").write_text("keep me")
+    with pytest.raises(SystemExit, match="is not a demo Bond home"):
+        await seed.main(["--home", str(other), "--force"])
+    assert (other / "notes.txt").exists()
+
+    store = tmp_path / "store"
+    assert await seed.main(["--home", str(store)]) == 0
+    with pytest.raises(SystemExit, match="is not empty; pass --force to replace it"):
+        await seed.main(["--home", str(store)])
+    assert await seed.main(["--home", str(store), "--force"]) == 0
+    assert "7 versions" in capsys.readouterr().out
+
+
+async def test_clients_are_isolated_and_only_the_policy_is_shared(seeded, root):
+    a, b, policies = (seeded[name] for name in seed.DEMO_WORKSPACES)
+    assert await a.search_text("Jordan Avery") and not await a.search_text("Samuel Okafor")
+    assert await b.search_text("Samuel Okafor") and not await b.search_text("Jordan Avery")
+    assert [LocalWorkspaceRegistry(root).list_linked_workspace_names(c) for c in ("case-001", "case-003")] == [["policies"], ["policies"]]
+    assert not {v.id for v in await inspection.versions(a)} & {v.id for v in await inspection.versions(b)}  # nothing copied
+    policy = await policies.resolve_version_id("policy_ip112")
+    assert len(await policies.list_documents()) == 1
+    for bond in (a, b):
+        assert await bond.find_document("policy_ip112") is None and await inspection.owner(bond, policy) is policies
+        assert any([policy in {s.version_id for c in await bond.list_citations(d.version_id) for s in c.evidence_refs} for d in await bond.list_documents()])
+        assert all([not await bond.verify_provenance(doc.version_id, policy=ALLOW_UNCOVERED_CONTENT) for doc in await bond.list_documents()])

@@ -1,0 +1,28 @@
+{
+  "valid": [
+    {"type": "text", "start": 0, "end": 4},
+    {"type": "json", "path": []},
+    {"type": "json", "path": [1, 0], "start": 1, "end": 2},
+    {"type": "csv", "row": 1},
+    {"type": "csv", "column": 0},
+    {"type": "csv", "row": 0, "column": 2, "start": 0, "end": 3},
+    {"type": "pdf", "page": 1, "bbox": [0.0, 0.25, 0.75, 1.0]},
+    {"type": "version"}
+  ],
+  "malformed": [
+    {"type": "text", "start": 4, "end": 4},
+    {"type": "text", "start": true, "end": 3},
+    {"type": "json", "path": [0, -1]},
+    {"type": "json", "path": [], "start": 2},
+    {"type": "json", "pointer": "/a"},
+    {"type": "csv"},
+    {"type": "csv", "row": 2, "start": 0, "end": 2},
+    {"type": "pdf", "page": -1, "bbox": [0, 0, 1, 1]},
+    {"type": "pdf", "page": 1, "bbox": [1, 0, 1, 1]},
+    {"type": "pdf", "page": 1, "bbox": [0, 0, 2, 1]},
+    {"type": "version", "extra": true}
+  ],
+  "unsupported_feature": [
+    {"type": "future"}
+  ]
+}

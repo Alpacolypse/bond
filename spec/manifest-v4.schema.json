@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Alpacolypse/bond/main/spec/manifest-v4.schema.json",
+  "title": "Bond manifest v4",
+  "description": "Citations and dependency pins for one written version. The manifest digest covers its exact uncompressed bytes.",
+  "type": "object",
+  "required": ["bond_manifest", "format", "content_hash", "citations", "dependencies"],
+  "properties": {
+    "bond_manifest": {
+      "description": "Version of the manifest format, independent of the library release.",
+      "const": 4
+    },
+    "format": {
+      "description": "Format of the content that the claims address.",
+      "enum": ["markdown", "json", "csv", "tsv", "srg", "pdf"]
+    },
+    "content_hash": {
+      "description": "Digest of the original content bytes.",
+      "$ref": "#/$defs/Digest"
+    },
+    "citations": {
+      "description": "One entry per citation ID, sorted by ID. An uncited version has an empty array.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/Citation"}
+    },
+    "dependencies": {
+      "description": "One pin per distinct external version ID used as evidence. The reserved ID 'self' refers to this version.",
+      "type": "object",
+      "propertyNames": {"minLength": 1, "not": {"const": "self"}},
+      "additionalProperties": {"$ref": "#/$defs/DependencyPin"}
+    }
+  },
+  "$defs": {
+    "Citation": {
+      "description": "A claim in this version and the evidence that supports it.",
+      "type": "object",
+      "required": ["id", "kind", "claim", "supports"],
+      "properties": {
+        "id": {
+          "description": "Digest of the v4 citation prefix and the canonical encoding of kind, claim and supports.",
+          "$ref": "#/$defs/Digest"
+        },
+        "kind": {
+          "description": "How the claim relates to its evidence.",
+          "enum": ["transcription", "quote", "paraphrase", "unsourced", "source", "classification", "assessment", "description"]
+        },
+        "claim": {
+          "description": "Location in the content of this version.",
+          "$ref": "#/$defs/Locator"
+        },
+        "supports": {
+          "description": "Pairs of version ID and locator, sorted by canonical JSON. Each locator addresses the version named in its pair.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "prefixItems": [
+              {"type": "string", "minLength": 1, "description": "An external version ID or 'self'."},
+              {"$ref": "#/$defs/Locator"}
+            ]
+          }
+        }
+      }
+    },
+    "DependencyPin": {
+      "description": "A source pins its original content bytes. A derived version pins its exact uncompressed manifest bytes.",
+      "type": "object",
+      "required": ["kind", "hash"],
+      "properties": {
+        "kind": {"enum": ["source", "derived"]},
+        "hash": {"$ref": "#/$defs/Digest"}
+      }
+    },
+    "Digest": {
+      "description": "SHA-256 digest encoded as 64 lowercase hexadecimal characters.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "maxLength": 64
+    },
+    "Index": {
+      "description": "Zero-based position.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "Locator": {
+      "description": "A selection within one version. Text ranges count Unicode code points from start inclusive to end exclusive.",
+      "oneOf": [
+        {"$ref": "#/$defs/VersionLocator"},
+        {"$ref": "#/$defs/TextLocator"},
+        {"$ref": "#/$defs/JsonLocator"},
+        {"$ref": "#/$defs/TableLocator"},
+        {"$ref": "#/$defs/PdfLocator"}
+      ]
+    },
+    "VersionLocator": {
+      "description": "The entire referenced version in any format.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {"const": "version"}
+      }
+    },
+    "TextLocator": {
+      "description": "A nonempty range in decoded Markdown or SRG text.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "start", "end"],
+      "properties": {
+        "type": {"const": "text"},
+        "start": {"$ref": "#/$defs/Index"},
+        "end": {"$ref": "#/$defs/Index"}
+      }
+    },
+    "JsonLocator": {
+      "description": "A JSON value or a range within a decoded string.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "path"],
+      "properties": {
+        "type": {"const": "json"},
+        "path": {
+          "description": "Each index selects an array item or an object member in the order encoded in the original bytes. An empty path selects the root.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/Index"}
+        },
+        "start": {"$ref": "#/$defs/Index"},
+        "end": {"$ref": "#/$defs/Index"}
+      },
+      "dependentRequired": {"start": ["end"], "end": ["start"]}
+    },
+    "TableLocator": {
+      "description": "A row, column or cell in CSV or TSV. Only a cell can carry a text range.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {"const": "csv"},
+        "row": {"$ref": "#/$defs/Index"},
+        "column": {"$ref": "#/$defs/Index"},
+        "start": {"$ref": "#/$defs/Index"},
+        "end": {"$ref": "#/$defs/Index"}
+      },
+      "anyOf": [{"required": ["row"]}, {"required": ["column"]}],
+      "dependentRequired": {"start": ["end", "row", "column"], "end": ["start"]}
+    },
+    "PdfLocator": {
+      "description": "A rectangular region on one PDF page.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "page", "bbox"],
+      "properties": {
+        "type": {"const": "pdf"},
+        "page": {"$ref": "#/$defs/Index", "description": "Zero-based page number."},
+        "bbox": {
+          "description": "Normalized [left, top, right, bottom] measured from the top left. The box must have positive width and height.",
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {"type": "number", "minimum": 0, "maximum": 1}
+        }
+      }
+    }
+  }
+}

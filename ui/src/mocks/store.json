@@ -1,0 +1,5396 @@
+{
+ "versions": [
+  {
+   "version": "a4cdef3e478df636c0b013196c47f3a4bcb981a05d970a190e86bee57fe5c4ca",
+   "content_hash": "cf353903aacdadfc5da558bc26e83c7a6017739cc5bdd5615fdce527688fc1a5",
+   "name": "expense_history_case_001",
+   "title": "Expense history: Jordan Avery",
+   "documents": [
+    "expense_history_case_001"
+   ],
+   "format": "markdown",
+   "content": "# Expense history: Jordan Avery\n\n- Four expenses were logged between 2026-08-05 and 2026-09-30, for $2,665.00 in all.\n- A dehumidifier and a plumber visit in August were paid; the plumber notes \"no response\" from the landlord.\n- The ceiling repair is awaiting the landlord: Ceiling repair, bathroom.\n- Mold cleanup supplies bought for the repair were refused.\n",
+   "units": [
+    {
+     "locator": {
+      "type": "text",
+      "start": 2,
+      "end": 31
+     },
+     "text": "Expense history: Jordan Avery"
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 35,
+      "end": 117
+     },
+     "text": "Four expenses were logged between 2026-08-05 and 2026-09-30, for $2,665.00 in all."
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 120,
+      "end": 226
+     },
+     "text": "A dehumidifier and a plumber visit in August were paid; the plumber notes \"no response\" from the landlord."
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 229,
+      "end": 299
+     },
+     "text": "The ceiling repair is awaiting the landlord: Ceiling repair, bathroom."
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 302,
+      "end": 359
+     },
+     "text": "Mold cleanup supplies bought for the repair were refused."
+    }
+   ],
+   "gaps": []
+  },
+  {
+   "version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "content_hash": "07ab593989b3ab67e608290dc439bb320b38bf0ab49341f1baa288945b49c4a7",
+   "name": "expense_rollup_case_001",
+   "title": "Expense rollup: Jordan Avery",
+   "documents": [
+    "expense_rollup_case_001"
+   ],
+   "format": "csv",
+   "content": "line,code,description,amount,status,note\n1,R100,Dehumidifier rental,960.00,paid,Rented for the leak\n2,R200,\"Plumber visit, leak diagnosis\",145.00,paid,\"Plumber notes \"\"no response\"\" from the landlord\"\n3,R300,\"Ceiling repair, bathroom\",1250.00,pending,Awaiting landlord response\n,TOTAL,,2355.00,,Sum of the amounts above\n",
+   "units": [
+    {
+     "locator": {
+      "type": "csv",
+      "row": 0,
+      "column": 0
+     },
+     "text": "line"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 0,
+      "column": 1
+     },
+     "text": "code"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 0,
+      "column": 2
+     },
+     "text": "description"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 0,
+      "column": 3
+     },
+     "text": "amount"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 0,
+      "column": 4
+     },
+     "text": "status"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 0,
+      "column": 5
+     },
+     "text": "note"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 1,
+      "column": 0
+     },
+     "text": "1"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 1,
+      "column": 1
+     },
+     "text": "R100"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 1,
+      "column": 2
+     },
+     "text": "Dehumidifier rental"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 1,
+      "column": 3
+     },
+     "text": "960.00"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 1,
+      "column": 4
+     },
+     "text": "paid"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 1,
+      "column": 5
+     },
+     "text": "Rented for the leak"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 0
+     },
+     "text": "2"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 1
+     },
+     "text": "R200"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 2
+     },
+     "text": "Plumber visit, leak diagnosis"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 3
+     },
+     "text": "145.00"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 4
+     },
+     "text": "paid"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 5
+     },
+     "text": "Plumber notes \"no response\" from the landlord"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 0
+     },
+     "text": "3"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 1
+     },
+     "text": "R300"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 2
+     },
+     "text": "Ceiling repair, bathroom"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 3
+     },
+     "text": "1250.00"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 4
+     },
+     "text": "pending"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 5
+     },
+     "text": "Awaiting landlord response"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 4,
+      "column": 1
+     },
+     "text": "TOTAL"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 4,
+      "column": 3
+     },
+     "text": "2355.00"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 4,
+      "column": 5
+     },
+     "text": "Sum of the amounts above"
+    }
+   ],
+   "gaps": []
+  },
+  {
+   "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+   "content_hash": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+   "name": "expenses_case_001",
+   "title": "Expense log: Jordan Avery",
+   "documents": [
+    "expenses_case_001"
+   ],
+   "format": "csv",
+   "content": "﻿expense_id,matter_id,client_name,date,code,description,units,amount,status,notes\r\nEXP-2026-0805-01,NWL-4471902,\"Avery, Jordan\",2026-08-05,R100,Dehumidifier rental,12,960.00,paid,\r\nEXP-2026-0805-02,NWL-4471902,\"Avery, Jordan\",2026-08-05,R200,\"Plumber visit, leak diagnosis\",1,145.00,paid,\"Leak traced to the unit above; \"\"no response\"\" from landlord\"\r\nEXP-2026-0930-01,NWL-4471902,\"Avery, Jordan\",2026-09-30,R300,\"Ceiling repair, bathroom\",1,1250.00,pending,\"Repair and deduct requested.\nAwaiting landlord response.\"\r\nEXP-2026-0930-02,NWL-4471902,\"Avery, Jordan\",2026-09-30,,Mold cleanup supplies,1,310.00,denied\r\n",
+   "units": [
+    {
+     "locator": {
+      "type": "csv",
+      "row": 0,
+      "column": 0
+     },
+     "text": "expense_id"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 0,
+      "column": 1
+     },
+     "text": "matter_id"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 0,
+      "column": 2
+     },
+     "text": "client_name"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 0,
+      "column": 3
+     },
+     "text": "date"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 0,
+      "column": 4
+     },
+     "text": "code"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 0,
+      "column": 5
+     },
+     "text": "description"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 0,
+      "column": 6
+     },
+     "text": "units"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 0,
+      "column": 7
+     },
+     "text": "amount"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 0,
+      "column": 8
+     },
+     "text": "status"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 0,
+      "column": 9
+     },
+     "text": "notes"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 1,
+      "column": 0
+     },
+     "text": "EXP-2026-0805-01"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 1,
+      "column": 1
+     },
+     "text": "NWL-4471902"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 1,
+      "column": 2
+     },
+     "text": "Avery, Jordan"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 1,
+      "column": 3
+     },
+     "text": "2026-08-05"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 1,
+      "column": 4
+     },
+     "text": "R100"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 1,
+      "column": 5
+     },
+     "text": "Dehumidifier rental"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 1,
+      "column": 6
+     },
+     "text": "12"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 1,
+      "column": 7
+     },
+     "text": "960.00"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 1,
+      "column": 8
+     },
+     "text": "paid"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 0
+     },
+     "text": "EXP-2026-0805-02"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 1
+     },
+     "text": "NWL-4471902"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 2
+     },
+     "text": "Avery, Jordan"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 3
+     },
+     "text": "2026-08-05"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 4
+     },
+     "text": "R200"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 5
+     },
+     "text": "Plumber visit, leak diagnosis"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 6
+     },
+     "text": "1"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 7
+     },
+     "text": "145.00"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 8
+     },
+     "text": "paid"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 9
+     },
+     "text": "Leak traced to the unit above; \"no response\" from landlord"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 0
+     },
+     "text": "EXP-2026-0930-01"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 1
+     },
+     "text": "NWL-4471902"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 2
+     },
+     "text": "Avery, Jordan"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 3
+     },
+     "text": "2026-09-30"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 4
+     },
+     "text": "R300"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 5
+     },
+     "text": "Ceiling repair, bathroom"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 6
+     },
+     "text": "1"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 7
+     },
+     "text": "1250.00"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 8
+     },
+     "text": "pending"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 9
+     },
+     "text": "Repair and deduct requested.\nAwaiting landlord response."
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 4,
+      "column": 0
+     },
+     "text": "EXP-2026-0930-02"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 4,
+      "column": 1
+     },
+     "text": "NWL-4471902"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 4,
+      "column": 2
+     },
+     "text": "Avery, Jordan"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 4,
+      "column": 3
+     },
+     "text": "2026-09-30"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 4,
+      "column": 5
+     },
+     "text": "Mold cleanup supplies"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 4,
+      "column": 6
+     },
+     "text": "1"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 4,
+      "column": 7
+     },
+     "text": "310.00"
+    },
+    {
+     "locator": {
+      "type": "csv",
+      "row": 4,
+      "column": 8
+     },
+     "text": "denied"
+    }
+   ],
+   "gaps": []
+  },
+  {
+   "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+   "content_hash": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+   "name": "fax_case_001",
+   "title": "Referral fax: Jordan Avery",
+   "documents": [
+    "fax_case_001"
+   ],
+   "format": "pdf",
+   "content": null,
+   "units": [],
+   "gaps": []
+  },
+  {
+   "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "content_hash": "96c6be925c26bf06697077b9c6a259a8d4913f3d70c219524883538b545a070a",
+   "name": "fax_case_001.reducto",
+   "title": "Fax OCR: Jordan Avery",
+   "documents": [
+    "fax_case_001.reducto"
+   ],
+   "format": "json",
+   "content": "{\n  \"job_id\": \"synthetic-0001\",\n  \"duration\": 2.81,\n  \"result\": {\n    \"type\": \"full\",\n    \"chunks\": [\n      {\n        \"content\": \"FAX COVER SHEET\\n\\nTo: Intake Unit, Northwind Legal Aid\\n\\nFrom: Riverside Tenants Union, Elena Marsh\\n\\nDate: 09/28/2026    Pages: 2\\n\\nRE: Request for representation, repair and deduct for a\\nbathroom ceiling leak (HC 12.4)\\n\\nClient: Jordan Avery    Unit: 4B    Matter ID: NWL-4471902\\n\\nCONFIDENTIAL: This fax contains privileged information intended\\nonly for the recipient named above.\",\n        \"embed\": \"FAX COVER SHEET\\n\\nTo: Intake Unit, Northwind Legal Aid\\n\\nFrom: Riverside Tenants Union, Elena Marsh\\n\\nDate: 09/28/2026    Pages: 2\\n\\nRE: Request for representation, repair and deduct for a\\nbathroom ceiling leak (HC 12.4)\\n\\nClient: Jordan Avery    Unit: 4B    Matter ID: NWL-4471902\\n\\nCONFIDENTIAL: This fax contains privileged information intended\\nonly for the recipient named above.\",\n        \"enriched\": null,\n        \"blocks\": [\n          {\n            \"type\": \"Title\",\n            \"bbox\": {\n              \"left\": 0.1144,\n              \"top\": 0.0909,\n              \"width\": 0.2844,\n              \"height\": 0.0364,\n              \"page\": 1,\n              \"original_page\": 1\n            },\n            \"content\": \"FAX COVER SHEET\",\n            \"confidence\": \"high\"\n          },\n          {\n            \"type\": \"Key Value\",\n            \"bbox\": {\n              \"left\": 0.1144,\n              \"top\": 0.1409,\n              \"width\": 0.2942,\n              \"height\": 0.0222,\n              \"page\": 1,\n              \"original_page\": 1\n            },\n            \"content\": \"To: Intake Unit, Northwind Legal Aid\",\n            \"confidence\": \"high\"\n          },\n          {\n            \"type\": \"Key Value\",\n            \"bbox\": {\n              \"left\": 0.1144,\n              \"top\": 0.1715,\n              \"width\": 0.3661,\n              \"height\": 0.0222,\n              \"page\": 1,\n              \"original_page\": 1\n            },\n            \"content\": \"From: Riverside Tenants Union, Elena Marsh\",\n            \"confidence\": \"high\"\n          },\n          {\n            \"type\": \"Key Value\",\n            \"bbox\": {\n              \"left\": 0.1144,\n              \"top\": 0.202,\n              \"width\": 0.2354,\n              \"height\": 0.0222,\n              \"page\": 1,\n              \"original_page\": 1\n            },\n            \"content\": \"Date: 09/28/2026    Pages: 2\",\n            \"confidence\": \"high\"\n          },\n          {\n            \"type\": \"Key Value\",\n            \"bbox\": {\n              \"left\": 0.1144,\n              \"top\": 0.2326,\n              \"width\": 0.4451,\n              \"height\": 0.0403,\n              \"page\": 1,\n              \"original_page\": 1\n            },\n            \"content\": \"RE: Request for representation, repair and deduct for a\\nbathroom ceiling leak (HC 12.4)\",\n            \"confidence\": \"high\"\n          },\n          {\n            \"type\": \"Key Value\",\n            \"bbox\": {\n              \"left\": 0.1144,\n              \"top\": 0.2812,\n              \"width\": 0.472,\n              \"height\": 0.0222,\n              \"page\": 1,\n              \"original_page\": 1\n            },\n            \"content\": \"Client: Jordan Avery    Unit: 4B    Matter ID: NWL-4471902\",\n            \"confidence\": \"high\"\n          },\n          {\n            \"type\": \"Text\",\n            \"bbox\": {\n              \"left\": 0.1144,\n              \"top\": 0.3117,\n              \"width\": 0.4372,\n              \"height\": 0.033,\n              \"page\": 1,\n              \"original_page\": 1\n            },\n            \"content\": \"CONFIDENTIAL: This fax contains privileged information intended\\nonly for the recipient named above.\",\n            \"confidence\": \"high\"\n          }\n        ]\n      },\n      {\n        \"content\": \"Intake Note - 09/26/2026\\n\\nProblem: Water leaking through the bathroom ceiling for 8 weeks.\\n\\nHistory: Tenant reports a progressive ceil-\\ning leak in the bathroom with mold spreading over the wall\\nbehind the toilet. The leak began after a storm on 08/01/2026.\\n\\nNotice given: Sent 6 weeks of written notice to the landlord\\n(3 letters) and called the management office twice a week, with\\n“no response.”\\n\\nInspection: Active drip from the bathroom ceiling light fixture.\\nBlack mold over 4 square feet of the wall (photo 4/5). Floor\\ndry. No signiﬁcant damage to other rooms.\\n\\nEmergencies: None. No gas leak, no sewage backup, no exposed\\nwiring, no loss of heat.\\n\\nAssessment: Habitability defect, water intrusion (HC 12.4), not\\nrepaired after written notice.\\n\\nPlan: Repair and deduct for the ceiling leak, or a demand letter\\nto the landlord before filing in housing court.\\n\\nElectronically signed: Elena Marsh, Tenant Organizer\",\n        \"embed\": \"Intake Note - 09/26/2026\\n\\nProblem: Water leaking through the bathroom ceiling for 8 weeks.\\n\\nHistory: Tenant reports a progressive ceil-\\ning leak in the bathroom with mold spreading over the wall\\nbehind the toilet. The leak began after a storm on 08/01/2026.\\n\\nNotice given: Sent 6 weeks of written notice to the landlord\\n(3 letters) and called the management office twice a week, with\\n“no response.”\\n\\nInspection: Active drip from the bathroom ceiling light fixture.\\nBlack mold over 4 square feet of the wall (photo 4/5). Floor\\ndry. No signiﬁcant damage to other rooms.\\n\\nEmergencies: None. No gas leak, no sewage backup, no exposed\\nwiring, no loss of heat.\\n\\nAssessment: Habitability defect, water intrusion (HC 12.4), not\\nrepaired after written notice.\\n\\nPlan: Repair and deduct for the ceiling leak, or a demand letter\\nto the landlord before filing in housing court.\\n\\nElectronically signed: Elena Marsh, Tenant Organizer\",\n        \"enriched\": null,\n        \"blocks\": [\n          {\n            \"type\": \"Title\",\n            \"bbox\": {\n              \"left\": 0.1144,\n              \"top\": 0.0909,\n              \"width\": 0.2646,\n              \"height\": 0.0283,\n              \"page\": 2,\n              \"original_page\": 2\n            },\n            \"content\": \"Intake Note - 09/26/2026\",\n            \"confidence\": \"high\"\n          },\n          {\n            \"type\": \"Text\",\n            \"bbox\": {\n              \"left\": 0.1144,\n              \"top\": 0.1298,\n              \"width\": 0.528,\n              \"height\": 0.0222,\n              \"page\": 2,\n              \"original_page\": 2\n            },\n            \"content\": \"Problem: Water leaking through the bathroom ceiling for 8 weeks.\",\n            \"confidence\": \"high\"\n          },\n          {\n            \"type\": \"Text\",\n            \"bbox\": {\n              \"left\": 0.1144,\n              \"top\": 0.1604,\n              \"width\": 0.4981,\n              \"height\": 0.0583,\n              \"page\": 2,\n              \"original_page\": 2\n            },\n            \"content\": \"History: Tenant reports a progressive ceil-\\ning leak in the bathroom with mold spreading over the wall\\nbehind the toilet. The leak began after a storm on 08/01/2026.\",\n            \"confidence\": \"high\"\n          },\n          {\n            \"type\": \"Text\",\n            \"bbox\": {\n              \"left\": 0.1144,\n              \"top\": 0.227,\n              \"width\": 0.507,\n              \"height\": 0.0583,\n              \"page\": 2,\n              \"original_page\": 2\n            },\n            \"content\": \"Notice given: Sent 6 weeks of written notice to the landlord\\n(3 letters) and called the management office twice a week, with\\n“no response.”\",\n            \"confidence\": \"high\"\n          },\n          {\n            \"type\": \"Text\",\n            \"bbox\": {\n              \"left\": 0.1144,\n              \"top\": 0.2937,\n              \"width\": 0.487,\n              \"height\": 0.0583,\n              \"page\": 2,\n              \"original_page\": 2\n            },\n            \"content\": \"Inspection: Active drip from the bathroom ceiling light fixture.\\nBlack mold over 4 square feet of the wall (photo 4/5). Floor\\ndry. No signiﬁcant damage to other rooms.\",\n            \"confidence\": \"high\"\n          },\n          {\n            \"type\": \"Text\",\n            \"bbox\": {\n              \"left\": 0.1144,\n              \"top\": 0.3604,\n              \"width\": 0.532,\n              \"height\": 0.0403,\n              \"page\": 2,\n              \"original_page\": 2\n            },\n            \"content\": \"Emergencies: None. No gas leak, no sewage backup, no exposed\\nwiring, no loss of heat.\",\n            \"confidence\": \"high\"\n          },\n          {\n            \"type\": \"Text\",\n            \"bbox\": {\n              \"left\": 0.1144,\n              \"top\": 0.409,\n              \"width\": 0.501,\n              \"height\": 0.0403,\n              \"page\": 2,\n              \"original_page\": 2\n            },\n            \"content\": \"Assessment: Habitability defect, water intrusion (HC 12.4), not\\nrepaired after written notice.\",\n            \"confidence\": \"high\"\n          },\n          {\n            \"type\": \"Text\",\n            \"bbox\": {\n              \"left\": 0.1144,\n              \"top\": 0.4576,\n              \"width\": 0.5051,\n              \"height\": 0.0403,\n              \"page\": 2,\n              \"original_page\": 2\n            },\n            \"content\": \"Plan: Repair and deduct for the ceiling leak, or a demand letter\\nto the landlord before filing in housing court.\",\n            \"confidence\": \"high\"\n          },\n          {\n            \"type\": \"Text\",\n            \"bbox\": {\n              \"left\": 0.1144,\n              \"top\": 0.5062,\n              \"width\": 0.3925,\n              \"height\": 0.0202,\n              \"page\": 2,\n              \"original_page\": 2\n            },\n            \"content\": \"Electronically signed: Elena Marsh, Tenant Organizer\",\n            \"confidence\": \"high\"\n          }\n        ]\n      }\n    ]\n  },\n  \"usage\": {\n    \"num_pages\": 2,\n    \"credits\": 2\n  }\n}\n",
+   "units": [
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/job_id"
+     },
+     "text": "synthetic-0001"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/duration"
+     },
+     "text": "2.81"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/type"
+     },
+     "text": "full"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/content"
+     },
+     "text": "FAX COVER SHEET\n\nTo: Intake Unit, Northwind Legal Aid\n\nFrom: Riverside Tenants Union, Elena Marsh\n\nDate: 09/28/2026    Pages: 2\n\nRE: Request for representation, repair and deduct for a\nbathroom ceiling leak (HC 12.4)\n\nClient: Jordan Avery    Unit: 4B    Matter ID: NWL-4471902\n\nCONFIDENTIAL: This fax contains privileged information intended\nonly for the recipient named above."
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/embed"
+     },
+     "text": "FAX COVER SHEET\n\nTo: Intake Unit, Northwind Legal Aid\n\nFrom: Riverside Tenants Union, Elena Marsh\n\nDate: 09/28/2026    Pages: 2\n\nRE: Request for representation, repair and deduct for a\nbathroom ceiling leak (HC 12.4)\n\nClient: Jordan Avery    Unit: 4B    Matter ID: NWL-4471902\n\nCONFIDENTIAL: This fax contains privileged information intended\nonly for the recipient named above."
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/0/type"
+     },
+     "text": "Title"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/0/bbox/left"
+     },
+     "text": "0.1144"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/0/bbox/top"
+     },
+     "text": "0.0909"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/0/bbox/width"
+     },
+     "text": "0.2844"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/0/bbox/height"
+     },
+     "text": "0.0364"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/0/bbox/page"
+     },
+     "text": "1"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/0/bbox/original_page"
+     },
+     "text": "1"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/0/content"
+     },
+     "text": "FAX COVER SHEET"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/0/confidence"
+     },
+     "text": "high"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/1/type"
+     },
+     "text": "Key Value"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/1/bbox/left"
+     },
+     "text": "0.1144"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/1/bbox/top"
+     },
+     "text": "0.1409"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/1/bbox/width"
+     },
+     "text": "0.2942"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/1/bbox/height"
+     },
+     "text": "0.0222"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/1/bbox/page"
+     },
+     "text": "1"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/1/bbox/original_page"
+     },
+     "text": "1"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/1/content"
+     },
+     "text": "To: Intake Unit, Northwind Legal Aid"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/1/confidence"
+     },
+     "text": "high"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/2/type"
+     },
+     "text": "Key Value"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/2/bbox/left"
+     },
+     "text": "0.1144"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/2/bbox/top"
+     },
+     "text": "0.1715"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/2/bbox/width"
+     },
+     "text": "0.3661"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/2/bbox/height"
+     },
+     "text": "0.0222"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/2/bbox/page"
+     },
+     "text": "1"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/2/bbox/original_page"
+     },
+     "text": "1"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/2/content"
+     },
+     "text": "From: Riverside Tenants Union, Elena Marsh"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/2/confidence"
+     },
+     "text": "high"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/3/type"
+     },
+     "text": "Key Value"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/3/bbox/left"
+     },
+     "text": "0.1144"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/3/bbox/top"
+     },
+     "text": "0.202"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/3/bbox/width"
+     },
+     "text": "0.2354"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/3/bbox/height"
+     },
+     "text": "0.0222"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/3/bbox/page"
+     },
+     "text": "1"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/3/bbox/original_page"
+     },
+     "text": "1"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/3/content"
+     },
+     "text": "Date: 09/28/2026    Pages: 2"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/3/confidence"
+     },
+     "text": "high"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/4/type"
+     },
+     "text": "Key Value"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/4/bbox/left"
+     },
+     "text": "0.1144"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/4/bbox/top"
+     },
+     "text": "0.2326"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/4/bbox/width"
+     },
+     "text": "0.4451"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/4/bbox/height"
+     },
+     "text": "0.0403"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/4/bbox/page"
+     },
+     "text": "1"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/4/bbox/original_page"
+     },
+     "text": "1"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/4/content"
+     },
+     "text": "RE: Request for representation, repair and deduct for a\nbathroom ceiling leak (HC 12.4)"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/4/confidence"
+     },
+     "text": "high"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/5/type"
+     },
+     "text": "Key Value"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/5/bbox/left"
+     },
+     "text": "0.1144"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/5/bbox/top"
+     },
+     "text": "0.2812"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/5/bbox/width"
+     },
+     "text": "0.472"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/5/bbox/height"
+     },
+     "text": "0.0222"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/5/bbox/page"
+     },
+     "text": "1"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/5/bbox/original_page"
+     },
+     "text": "1"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/5/content"
+     },
+     "text": "Client: Jordan Avery    Unit: 4B    Matter ID: NWL-4471902"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/5/confidence"
+     },
+     "text": "high"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/6/type"
+     },
+     "text": "Text"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/6/bbox/left"
+     },
+     "text": "0.1144"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/6/bbox/top"
+     },
+     "text": "0.3117"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/6/bbox/width"
+     },
+     "text": "0.4372"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/6/bbox/height"
+     },
+     "text": "0.033"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/6/bbox/page"
+     },
+     "text": "1"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/6/bbox/original_page"
+     },
+     "text": "1"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/6/content"
+     },
+     "text": "CONFIDENTIAL: This fax contains privileged information intended\nonly for the recipient named above."
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/6/confidence"
+     },
+     "text": "high"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/content"
+     },
+     "text": "Intake Note - 09/26/2026\n\nProblem: Water leaking through the bathroom ceiling for 8 weeks.\n\nHistory: Tenant reports a progressive ceil-\ning leak in the bathroom with mold spreading over the wall\nbehind the toilet. The leak began after a storm on 08/01/2026.\n\nNotice given: Sent 6 weeks of written notice to the landlord\n(3 letters) and called the management office twice a week, with\n“no response.”\n\nInspection: Active drip from the bathroom ceiling light fixture.\nBlack mold over 4 square feet of the wall (photo 4/5). Floor\ndry. No signiﬁcant damage to other rooms.\n\nEmergencies: None. No gas leak, no sewage backup, no exposed\nwiring, no loss of heat.\n\nAssessment: Habitability defect, water intrusion (HC 12.4), not\nrepaired after written notice.\n\nPlan: Repair and deduct for the ceiling leak, or a demand letter\nto the landlord before filing in housing court.\n\nElectronically signed: Elena Marsh, Tenant Organizer"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/embed"
+     },
+     "text": "Intake Note - 09/26/2026\n\nProblem: Water leaking through the bathroom ceiling for 8 weeks.\n\nHistory: Tenant reports a progressive ceil-\ning leak in the bathroom with mold spreading over the wall\nbehind the toilet. The leak began after a storm on 08/01/2026.\n\nNotice given: Sent 6 weeks of written notice to the landlord\n(3 letters) and called the management office twice a week, with\n“no response.”\n\nInspection: Active drip from the bathroom ceiling light fixture.\nBlack mold over 4 square feet of the wall (photo 4/5). Floor\ndry. No signiﬁcant damage to other rooms.\n\nEmergencies: None. No gas leak, no sewage backup, no exposed\nwiring, no loss of heat.\n\nAssessment: Habitability defect, water intrusion (HC 12.4), not\nrepaired after written notice.\n\nPlan: Repair and deduct for the ceiling leak, or a demand letter\nto the landlord before filing in housing court.\n\nElectronically signed: Elena Marsh, Tenant Organizer"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/0/type"
+     },
+     "text": "Title"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/0/bbox/left"
+     },
+     "text": "0.1144"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/0/bbox/top"
+     },
+     "text": "0.0909"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/0/bbox/width"
+     },
+     "text": "0.2646"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/0/bbox/height"
+     },
+     "text": "0.0283"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/0/bbox/page"
+     },
+     "text": "2"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/0/bbox/original_page"
+     },
+     "text": "2"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/0/content"
+     },
+     "text": "Intake Note - 09/26/2026"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/0/confidence"
+     },
+     "text": "high"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/1/type"
+     },
+     "text": "Text"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/1/bbox/left"
+     },
+     "text": "0.1144"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/1/bbox/top"
+     },
+     "text": "0.1298"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/1/bbox/width"
+     },
+     "text": "0.528"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/1/bbox/height"
+     },
+     "text": "0.0222"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/1/bbox/page"
+     },
+     "text": "2"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/1/bbox/original_page"
+     },
+     "text": "2"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/1/content"
+     },
+     "text": "Problem: Water leaking through the bathroom ceiling for 8 weeks."
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/1/confidence"
+     },
+     "text": "high"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/2/type"
+     },
+     "text": "Text"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/2/bbox/left"
+     },
+     "text": "0.1144"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/2/bbox/top"
+     },
+     "text": "0.1604"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/2/bbox/width"
+     },
+     "text": "0.4981"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/2/bbox/height"
+     },
+     "text": "0.0583"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/2/bbox/page"
+     },
+     "text": "2"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/2/bbox/original_page"
+     },
+     "text": "2"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/2/content"
+     },
+     "text": "History: Tenant reports a progressive ceil-\ning leak in the bathroom with mold spreading over the wall\nbehind the toilet. The leak began after a storm on 08/01/2026."
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/2/confidence"
+     },
+     "text": "high"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/3/type"
+     },
+     "text": "Text"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/3/bbox/left"
+     },
+     "text": "0.1144"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/3/bbox/top"
+     },
+     "text": "0.227"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/3/bbox/width"
+     },
+     "text": "0.507"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/3/bbox/height"
+     },
+     "text": "0.0583"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/3/bbox/page"
+     },
+     "text": "2"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/3/bbox/original_page"
+     },
+     "text": "2"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/3/content"
+     },
+     "text": "Notice given: Sent 6 weeks of written notice to the landlord\n(3 letters) and called the management office twice a week, with\n“no response.”"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/3/confidence"
+     },
+     "text": "high"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/4/type"
+     },
+     "text": "Text"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/4/bbox/left"
+     },
+     "text": "0.1144"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/4/bbox/top"
+     },
+     "text": "0.2937"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/4/bbox/width"
+     },
+     "text": "0.487"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/4/bbox/height"
+     },
+     "text": "0.0583"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/4/bbox/page"
+     },
+     "text": "2"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/4/bbox/original_page"
+     },
+     "text": "2"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/4/content"
+     },
+     "text": "Inspection: Active drip from the bathroom ceiling light fixture.\nBlack mold over 4 square feet of the wall (photo 4/5). Floor\ndry. No signiﬁcant damage to other rooms."
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/4/confidence"
+     },
+     "text": "high"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/5/type"
+     },
+     "text": "Text"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/5/bbox/left"
+     },
+     "text": "0.1144"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/5/bbox/top"
+     },
+     "text": "0.3604"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/5/bbox/width"
+     },
+     "text": "0.532"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/5/bbox/height"
+     },
+     "text": "0.0403"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/5/bbox/page"
+     },
+     "text": "2"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/5/bbox/original_page"
+     },
+     "text": "2"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/5/content"
+     },
+     "text": "Emergencies: None. No gas leak, no sewage backup, no exposed\nwiring, no loss of heat."
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/5/confidence"
+     },
+     "text": "high"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/6/type"
+     },
+     "text": "Text"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/6/bbox/left"
+     },
+     "text": "0.1144"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/6/bbox/top"
+     },
+     "text": "0.409"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/6/bbox/width"
+     },
+     "text": "0.501"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/6/bbox/height"
+     },
+     "text": "0.0403"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/6/bbox/page"
+     },
+     "text": "2"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/6/bbox/original_page"
+     },
+     "text": "2"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/6/content"
+     },
+     "text": "Assessment: Habitability defect, water intrusion (HC 12.4), not\nrepaired after written notice."
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/6/confidence"
+     },
+     "text": "high"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/7/type"
+     },
+     "text": "Text"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/7/bbox/left"
+     },
+     "text": "0.1144"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/7/bbox/top"
+     },
+     "text": "0.4576"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/7/bbox/width"
+     },
+     "text": "0.5051"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/7/bbox/height"
+     },
+     "text": "0.0403"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/7/bbox/page"
+     },
+     "text": "2"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/7/bbox/original_page"
+     },
+     "text": "2"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/7/content"
+     },
+     "text": "Plan: Repair and deduct for the ceiling leak, or a demand letter\nto the landlord before filing in housing court."
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/7/confidence"
+     },
+     "text": "high"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/8/type"
+     },
+     "text": "Text"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/8/bbox/left"
+     },
+     "text": "0.1144"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/8/bbox/top"
+     },
+     "text": "0.5062"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/8/bbox/width"
+     },
+     "text": "0.3925"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/8/bbox/height"
+     },
+     "text": "0.0202"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/8/bbox/page"
+     },
+     "text": "2"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/8/bbox/original_page"
+     },
+     "text": "2"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/8/content"
+     },
+     "text": "Electronically signed: Elena Marsh, Tenant Organizer"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/8/confidence"
+     },
+     "text": "high"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/usage/num_pages"
+     },
+     "text": "2"
+    },
+    {
+     "locator": {
+      "type": "json",
+      "pointer": "/usage/credits"
+     },
+     "text": "2"
+    }
+   ],
+   "gaps": []
+  },
+  {
+   "version": "4a5a1bb5900aa29766ce2a91c5ed6837a512325ff5597f6e1180f3dad48f57a3",
+   "content_hash": "4a5a1bb5900aa29766ce2a91c5ed6837a512325ff5597f6e1180f3dad48f57a3",
+   "name": "policy_ip112",
+   "title": "Policy IP-112: Repair and deduct",
+   "documents": [
+    "policy_ip112"
+   ],
+   "format": "markdown",
+   "content": "# Northwind Legal Aid: Intake Policy IP-112\n\n## Repair and Deduct Cases\n\n### Criteria\n\nWe accept a tenant's repair and deduct case for full representation when any of the following criteria are met:\n\n1. Emergency conditions, such as a gas leak, sewage backup, exposed wiring, or no heat in freezing weather.\n2. A needed repair still not made after at least 6 weeks of written notice to the landlord.\n3. Worsening conditions or a serious threat to health or safety.\n\n### Definitions\n\nWritten notice includes a letter, an email, or a message through a tenant portal, sent to the landlord or the landlord's agent.\n\nEmergency conditions include a gas leak, sewage backup, and no heat when the outside temperature is below freezing.\n",
+   "units": [
+    {
+     "locator": {
+      "type": "text",
+      "start": 2,
+      "end": 43
+     },
+     "text": "Northwind Legal Aid: Intake Policy IP-112"
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 48,
+      "end": 71
+     },
+     "text": "Repair and Deduct Cases"
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 77,
+      "end": 85
+     },
+     "text": "Criteria"
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 87,
+      "end": 198
+     },
+     "text": "We accept a tenant's repair and deduct case for full representation when any of the following criteria are met:"
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 203,
+      "end": 307
+     },
+     "text": "Emergency conditions, such as a gas leak, sewage backup, exposed wiring, or no heat in freezing weather."
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 311,
+      "end": 399
+     },
+     "text": "A needed repair still not made after at least 6 weeks of written notice to the landlord."
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 403,
+      "end": 464
+     },
+     "text": "Worsening conditions or a serious threat to health or safety."
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 470,
+      "end": 481
+     },
+     "text": "Definitions"
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 483,
+      "end": 610
+     },
+     "text": "Written notice includes a letter, an email, or a message through a tenant portal, sent to the landlord or the landlord's agent."
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 612,
+      "end": 727
+     },
+     "text": "Emergency conditions include a gas leak, sewage backup, and no heat when the outside temperature is below freezing."
+    }
+   ],
+   "gaps": []
+  },
+  {
+   "version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
+   "content_hash": "857ea523397506b3bb0445b73d2183dc1313fd23f804672f1f04647408b656f8",
+   "name": "summary_case_001",
+   "title": "Intake summary: Jordan Avery",
+   "documents": [
+    "summary_case_001"
+   ],
+   "format": "markdown",
+   "content": "# Intake summary: Jordan Avery\n\nRequest: repair and deduct for a bathroom ceiling leak (HC 12.4), referred by Riverside Tenants Union.\n\n## Findings\n\n- Water leaking through the bathroom ceiling for 8 weeks.\n- The tenant reports a \"progressive ceiling leak in the bathroom\" with mold spreading over the wall behind the toilet.\n- Active drip from the bathroom ceiling light fixture.\n- No significant damage to other rooms.\n\n## Criteria check\n\n| Criterion | Evidence |\n|---|---|\n| Repair not made | Habitability defect, water intrusion (HC 12.4) |\n| At least 6 weeks of written notice | Six weeks of letters and calls, with no response |\n| No emergency | No gas leak, no sewage backup, no exposed wiring, no loss of heat. |\n\nPolicy IP-112 accepts a case when a needed repair is still not made after at least 6 weeks of written notice, and letters and emails both count as written notice.\n",
+   "units": [
+    {
+     "locator": {
+      "type": "text",
+      "start": 2,
+      "end": 30
+     },
+     "text": "Intake summary: Jordan Avery"
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 32,
+      "end": 134
+     },
+     "text": "Request: repair and deduct for a bathroom ceiling leak (HC 12.4), referred by Riverside Tenants Union."
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 139,
+      "end": 147
+     },
+     "text": "Findings"
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 151,
+      "end": 206
+     },
+     "text": "Water leaking through the bathroom ceiling for 8 weeks."
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 209,
+      "end": 325
+     },
+     "text": "The tenant reports a \"progressive ceiling leak in the bathroom\" with mold spreading over the wall behind the toilet."
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 328,
+      "end": 380
+     },
+     "text": "Active drip from the bathroom ceiling light fixture."
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 383,
+      "end": 420
+     },
+     "text": "No significant damage to other rooms."
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 425,
+      "end": 439
+     },
+     "text": "Criteria check"
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 441,
+      "end": 465
+     },
+     "text": "| Criterion | Evidence |"
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 476,
+      "end": 544
+     },
+     "text": "| Repair not made | Habitability defect, water intrusion (HC 12.4) |"
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 545,
+      "end": 634
+     },
+     "text": "| At least 6 weeks of written notice | Six weeks of letters and calls, with no response |"
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 635,
+      "end": 720
+     },
+     "text": "| No emergency | No gas leak, no sewage backup, no exposed wiring, no loss of heat. |"
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 722,
+      "end": 884
+     },
+     "text": "Policy IP-112 accepts a case when a needed repair is still not made after at least 6 weeks of written notice, and letters and emails both count as written notice."
+    }
+   ],
+   "gaps": []
+  },
+  {
+   "version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+   "content_hash": "394820dcaf7c548b09cd583214a35da84534856e9931f069eb5576f2c4628b45",
+   "name": "summary_case_001_reviewed",
+   "title": "Intake summary, reviewed: Jordan Avery",
+   "documents": [
+    "summary_case_001_reviewed"
+   ],
+   "format": "markdown",
+   "content": "# 📄 Intake summary: Jordan Avery\n\nRequest: repair and deduct for a bathroom ceiling leak (HC 12.4), referred by Riverside Tenants Union.\n\n## Findings\n\n- Water leaking through the bathroom ceiling for 8 weeks.\n- The tenant reports a \"progressive ceiling leak in the bathroom\" with mold spreading over the wall behind the toilet.\n- Active drip from the bathroom ceiling light fixture.\n- No significant damage to other rooms.\n\n## Criteria check\n\n| Criterion | Evidence |\n|---|---|\n| Repair not made | Habitability defect, water intrusion (HC 12.4) |\n| At least 6 weeks of written notice | Six weeks of letters and calls, with no response |\n| No emergency | No gas leak, no sewage backup, no exposed wiring, no loss of heat. |\n\nPolicy IP-112 accepts a case when a needed repair is still not made after at least 6 weeks of written notice, and letters and emails both count as written notice.\n\n## Decision\n\nAll three criteria are met. Reviewer note: repair and deduct is reasonable given the ongoing leak.\n\nFollow-up call with the landlord is pending.\n",
+   "units": [
+    {
+     "locator": {
+      "type": "text",
+      "start": 2,
+      "end": 32
+     },
+     "text": "📄 Intake summary: Jordan Avery"
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 34,
+      "end": 136
+     },
+     "text": "Request: repair and deduct for a bathroom ceiling leak (HC 12.4), referred by Riverside Tenants Union."
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 141,
+      "end": 149
+     },
+     "text": "Findings"
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 153,
+      "end": 208
+     },
+     "text": "Water leaking through the bathroom ceiling for 8 weeks."
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 211,
+      "end": 327
+     },
+     "text": "The tenant reports a \"progressive ceiling leak in the bathroom\" with mold spreading over the wall behind the toilet."
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 330,
+      "end": 382
+     },
+     "text": "Active drip from the bathroom ceiling light fixture."
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 385,
+      "end": 422
+     },
+     "text": "No significant damage to other rooms."
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 427,
+      "end": 441
+     },
+     "text": "Criteria check"
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 443,
+      "end": 467
+     },
+     "text": "| Criterion | Evidence |"
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 478,
+      "end": 546
+     },
+     "text": "| Repair not made | Habitability defect, water intrusion (HC 12.4) |"
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 547,
+      "end": 636
+     },
+     "text": "| At least 6 weeks of written notice | Six weeks of letters and calls, with no response |"
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 637,
+      "end": 722
+     },
+     "text": "| No emergency | No gas leak, no sewage backup, no exposed wiring, no loss of heat. |"
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 724,
+      "end": 886
+     },
+     "text": "Policy IP-112 accepts a case when a needed repair is still not made after at least 6 weeks of written notice, and letters and emails both count as written notice."
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 891,
+      "end": 899
+     },
+     "text": "Decision"
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 901,
+      "end": 999
+     },
+     "text": "All three criteria are met. Reviewer note: repair and deduct is reasonable given the ongoing leak."
+    },
+    {
+     "locator": {
+      "type": "text",
+      "start": 1001,
+      "end": 1045
+     },
+     "text": "Follow-up call with the landlord is pending."
+    }
+   ],
+   "gaps": [
+    {
+     "type": "text",
+     "start": 1001,
+     "end": 1045
+    }
+   ]
+  }
+ ],
+ "citations": [
+  {
+   "id": "7cf3798b3b8f0ff815dd04b2a8c7757a9d2cbef7921c5eb6acb7db1a021c2f53",
+   "owner_version": "a4cdef3e478df636c0b013196c47f3a4bcb981a05d970a190e86bee57fe5c4ca",
+   "kind": "unsourced",
+   "claim": {
+    "type": "text",
+    "start": 2,
+    "end": 31
+   },
+   "claim_text": "Expense history: Jordan Avery",
+   "supports": []
+  },
+  {
+   "id": "0c2dbfc5fcde9d9d1b5ab5e3f6416fa1832a40484b0cd631ceff107c078d7323",
+   "owner_version": "a4cdef3e478df636c0b013196c47f3a4bcb981a05d970a190e86bee57fe5c4ca",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 35,
+    "end": 117
+   },
+   "claim_text": "Four expenses were logged between 2026-08-05 and 2026-09-30, for $2,665.00 in all.",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "column": 3
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": null,
+     "unreachable": false
+    },
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "column": 7
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "9cef9324d2dc3159f31321d99f21aa1f277de09406a4e46cad95599c3ae101cf",
+   "owner_version": "a4cdef3e478df636c0b013196c47f3a4bcb981a05d970a190e86bee57fe5c4ca",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 120,
+    "end": 193
+   },
+   "claim_text": "A dehumidifier and a plumber visit in August were paid; the plumber notes",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 1
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": null,
+     "unreachable": false
+    },
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 2
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "8de8e4b180d40b7d2a80891b1c8cef0d6c2be5a8d99e7ba6f2bfea414a99cf9b",
+   "owner_version": "a4cdef3e478df636c0b013196c47f3a4bcb981a05d970a190e86bee57fe5c4ca",
+   "kind": "quote",
+   "claim": {
+    "type": "text",
+    "start": 195,
+    "end": 206
+   },
+   "claim_text": "no response",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 9,
+      "start": 32,
+      "end": 43
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": "no response",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "96709d394e4e0042fd0c9f43dcdcdbf0f9ff69c9fa9e8af6ad8c340653d4c142",
+   "owner_version": "a4cdef3e478df636c0b013196c47f3a4bcb981a05d970a190e86bee57fe5c4ca",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 208,
+    "end": 226
+   },
+   "claim_text": "from the landlord.",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 9
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": "Leak traced to the unit above; \"no response\" from landlord",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "4f8bd74c3127e6fc8c9275472c63d9755f668cd734c9766b35a3bba7272bd344",
+   "owner_version": "a4cdef3e478df636c0b013196c47f3a4bcb981a05d970a190e86bee57fe5c4ca",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 229,
+    "end": 272
+   },
+   "claim_text": "The ceiling repair is awaiting the landlord",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 3
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "446623913d1e10600de77523deb8e7f0e2349d69a318a0d4ef82c9086feee8d8",
+   "owner_version": "a4cdef3e478df636c0b013196c47f3a4bcb981a05d970a190e86bee57fe5c4ca",
+   "kind": "quote",
+   "claim": {
+    "type": "text",
+    "start": 274,
+    "end": 298
+   },
+   "claim_text": "Ceiling repair, bathroom",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 5
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": "Ceiling repair, bathroom",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "f0571ea9021a0ea3ae28a15ef328f864a144cd91102be4eac47470d9575061f7",
+   "owner_version": "a4cdef3e478df636c0b013196c47f3a4bcb981a05d970a190e86bee57fe5c4ca",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 302,
+    "end": 359
+   },
+   "claim_text": "Mold cleanup supplies bought for the repair were refused.",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 4
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "89074270c31b7311a5827c84f2b98709ecb14d14ae339eab0b100942bcde6693",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "unsourced",
+   "claim": {
+    "type": "csv",
+    "column": 0
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "5eec0e9cf731fe482fdfb597d7d4b39c4df78c3e0490e6eebe17ab461e637dac",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "unsourced",
+   "claim": {
+    "type": "csv",
+    "row": 0
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "512b9a2996aa8cc4685d7012d1275d5ff9e94e7215f45634e80824cfbaea80bb",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "quote",
+   "claim": {
+    "type": "csv",
+    "row": 1,
+    "column": 1
+   },
+   "claim_text": "R100",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 1,
+      "column": 4
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": "R100",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "989647aea0945dda2b5267c1646a8f44cf41818aafc7607284860c6b8e5c0835",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "quote",
+   "claim": {
+    "type": "csv",
+    "row": 1,
+    "column": 2
+   },
+   "claim_text": "Dehumidifier rental",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 1,
+      "column": 5
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": "Dehumidifier rental",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "089bce333f022ff9fbdfe9c16b3f9a4dea4bccf26c38b94c5174d14b8c6ed90a",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "quote",
+   "claim": {
+    "type": "csv",
+    "row": 1,
+    "column": 3
+   },
+   "claim_text": "960.00",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 1,
+      "column": 7
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": "960.00",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "fcc86d4f71f99ecb041a4034837b608b85c334fed953adc6406dd6dfc3922eb2",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "quote",
+   "claim": {
+    "type": "csv",
+    "row": 1,
+    "column": 4
+   },
+   "claim_text": "paid",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 1,
+      "column": 8
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": "paid",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "8fb5104e3d7acb3a8ffafea7b41438a7cdf2a35027cf3ef5940c3c8b5a605972",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "csv",
+    "row": 1,
+    "column": 5
+   },
+   "claim_text": "Rented for the leak",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 1
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "a4adeaad56f4e54ba17540179840e24b1f7ca7368f70a722552298a95185a93e",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "quote",
+   "claim": {
+    "type": "csv",
+    "row": 2,
+    "column": 1
+   },
+   "claim_text": "R200",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 4
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": "R200",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "5b5f4447cc8d841d6b753dcf8ce49f5c59c3c388c53904a79b88dbd2a3f70899",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "quote",
+   "claim": {
+    "type": "csv",
+    "row": 2,
+    "column": 2
+   },
+   "claim_text": "Plumber visit, leak diagnosis",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 5
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": "Plumber visit, leak diagnosis",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "216dda498a5f7f377cb8e594ff3e73f6f33d5d1ee766964b968d5e60126d2e82",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "quote",
+   "claim": {
+    "type": "csv",
+    "row": 2,
+    "column": 3
+   },
+   "claim_text": "145.00",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 7
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": "145.00",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "0abe9b3eeaaeadf62dfb56b31308774840996118f4d91a741cc0f591a20300c5",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "quote",
+   "claim": {
+    "type": "csv",
+    "row": 2,
+    "column": 4
+   },
+   "claim_text": "paid",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 8
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": "paid",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "4aebc3289adffacb8d782f57c38fd4f2bff6d1602ffdc4e17e4b0452cd6bc40a",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "csv",
+    "row": 2,
+    "column": 5,
+    "start": 0,
+    "end": 13
+   },
+   "claim_text": "Plumber notes",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 9
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": "Leak traced to the unit above; \"no response\" from landlord",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "42a476b64e5221617f6a7c927f788c7c37b1598d9e8b273c05a255994cc58749",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "quote",
+   "claim": {
+    "type": "csv",
+    "row": 2,
+    "column": 5,
+    "start": 15,
+    "end": 26
+   },
+   "claim_text": "no response",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 9,
+      "start": 32,
+      "end": 43
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": "no response",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "d68e6040b884829c88bd20e5ac29ffeb0a6627af7c223426645c6687c63a2c86",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "csv",
+    "row": 2,
+    "column": 5,
+    "start": 28,
+    "end": 45
+   },
+   "claim_text": "from the landlord",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 9,
+      "start": 45,
+      "end": 58
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": "from landlord",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "b191c4923a3b0413d3bd1ef6b9626e9191b1f891fb68e7cc341e9a337787fdc4",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "quote",
+   "claim": {
+    "type": "csv",
+    "row": 3,
+    "column": 1
+   },
+   "claim_text": "R300",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 4
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": "R300",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "6eaff282258597f11c4103f2046126b76cb92818357a983146925aca75e70ce2",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "quote",
+   "claim": {
+    "type": "csv",
+    "row": 3,
+    "column": 2
+   },
+   "claim_text": "Ceiling repair, bathroom",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 5
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": "Ceiling repair, bathroom",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "dec3bfba0a692361b7c84f6cfcaaef8dc215c79782e524a50a4ec78fd1a33ef5",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "quote",
+   "claim": {
+    "type": "csv",
+    "row": 3,
+    "column": 3
+   },
+   "claim_text": "1250.00",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 7
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": "1250.00",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "7bc515e6eac3f7d592e9193b8e57cd28c6c03aa2fc3ba52793c2a012788cb820",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "quote",
+   "claim": {
+    "type": "csv",
+    "row": 3,
+    "column": 4
+   },
+   "claim_text": "pending",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 8
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": "pending",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "09aaeb00fa887c0c709abf65f35139d8baa22267076b77f42b038945c9687221",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "quote",
+   "claim": {
+    "type": "csv",
+    "row": 3,
+    "column": 5,
+    "start": 0,
+    "end": 26
+   },
+   "claim_text": "Awaiting landlord response",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 9,
+      "start": 29,
+      "end": 55
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": "Awaiting landlord response",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "2a3259899d074477de272757d6fe1fedefd147edbbc58b6fb0db7c04ea5528eb",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "unsourced",
+   "claim": {
+    "type": "csv",
+    "row": 4,
+    "column": 1
+   },
+   "claim_text": "TOTAL",
+   "supports": []
+  },
+  {
+   "id": "2ee77d0c184b43550cd7524d902093deeaae77f757ed144e356c393a4a335051",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "csv",
+    "row": 4,
+    "column": 3
+   },
+   "claim_text": "2355.00",
+   "supports": [
+    {
+     "version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+     "locator": {
+      "type": "csv",
+      "row": 1,
+      "column": 3
+     },
+     "name": "expense_rollup_case_001",
+     "format": "csv",
+     "text": "960.00",
+     "unreachable": false
+    },
+    {
+     "version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+     "locator": {
+      "type": "csv",
+      "row": 2,
+      "column": 3
+     },
+     "name": "expense_rollup_case_001",
+     "format": "csv",
+     "text": "145.00",
+     "unreachable": false
+    },
+    {
+     "version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+     "locator": {
+      "type": "csv",
+      "row": 3,
+      "column": 3
+     },
+     "name": "expense_rollup_case_001",
+     "format": "csv",
+     "text": "1250.00",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "e590c7429c9123f4fe8f88b93db1d99ba42a45d46c6e2672870373c6e547f5b2",
+   "owner_version": "22e990977013108f85484beca94ac628fbf99e44b3a5cab08716f27f4f5de292",
+   "kind": "unsourced",
+   "claim": {
+    "type": "csv",
+    "row": 4,
+    "column": 5
+   },
+   "claim_text": "Sum of the amounts above",
+   "supports": []
+  },
+  {
+   "id": "a2571245e05f11d22cdba4acd377e6a740235580effef096b201b0da837260da",
+   "owner_version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+   "kind": "source",
+   "claim": {
+    "type": "version"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "a2571245e05f11d22cdba4acd377e6a740235580effef096b201b0da837260da",
+   "owner_version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+   "kind": "source",
+   "claim": {
+    "type": "version"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "f702e4434d324f2efe85ec90447587567a4f83b1b9de96da064fa81e774bcfa8",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/job_id"
+   },
+   "claim_text": "synthetic-0001",
+   "supports": []
+  },
+  {
+   "id": "be1f796f068c800ecc074260730d5372fdc6b117551b6985bb19a57b3b87017e",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/duration"
+   },
+   "claim_text": "2.81",
+   "supports": []
+  },
+  {
+   "id": "fb86fc5871715de147c3852ab379edc034977dadcfd7d9e6cf3c73e36d79d310",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/type"
+   },
+   "claim_text": "full",
+   "supports": []
+  },
+  {
+   "id": "ae9729bddec6e897e3c4903ff748f0073d67e58b8514a9281a30910cda42359b",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/content"
+   },
+   "claim_text": "FAX COVER SHEET\n\nTo: Intake Unit, Northwind Legal Aid\n\nFrom: Riverside Tenants Union, Elena Marsh\n\nDate: 09/28/2026    Pages: 2\n\nRE: Request for representation, repair and deduct for a\nbathroom ceiling leak (HC 12.4)\n\nClient: Jordan Avery    Unit: 4B    Matter ID: NWL-4471902\n\nCONFIDENTIAL: This fax contains privileged information intended\nonly for the recipient named above.",
+   "supports": []
+  },
+  {
+   "id": "18512313fa0d610c0b1861b270a0d0546e0ef485b1783cfa4ad75b0cfce50433",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/embed"
+   },
+   "claim_text": "FAX COVER SHEET\n\nTo: Intake Unit, Northwind Legal Aid\n\nFrom: Riverside Tenants Union, Elena Marsh\n\nDate: 09/28/2026    Pages: 2\n\nRE: Request for representation, repair and deduct for a\nbathroom ceiling leak (HC 12.4)\n\nClient: Jordan Avery    Unit: 4B    Matter ID: NWL-4471902\n\nCONFIDENTIAL: This fax contains privileged information intended\nonly for the recipient named above.",
+   "supports": []
+  },
+  {
+   "id": "3de724d43be86b4a509ee4744e9d4c0c4420a9e3f728c6a227705ae79e5f3ca6",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/enriched"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "779247e34712a4c0e5f2677042194f351bb61f9f8a1341f09786e424a3618650",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "classification",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/0/type"
+   },
+   "claim_text": "Title",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 0,
+      "bbox": [
+       0.1144,
+       0.0909,
+       0.3988,
+       0.1273
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "7dd5a8bec93fe33a68cf7c25c19012da146916d00b5fd4266f3b32aa0c4f9eca",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/0/bbox"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "8a0f8bb006c608bc280be9452d839b06691a8910deba4f71c69b18ffba149c89",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "transcription",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/0/content"
+   },
+   "claim_text": "FAX COVER SHEET",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 0,
+      "bbox": [
+       0.1144,
+       0.0909,
+       0.3988,
+       0.1273
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "f67b5b934723f14eb73c3e2beff16f80a1b268e6f1c0f2231ed1446835fc7469",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "assessment",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/0/confidence"
+   },
+   "claim_text": "high",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/0/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "FAX COVER SHEET",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "fb164ab8edba3e8e332ba445c1f02848f5909b36b4683c370e3aa464086893e8",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "classification",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/1/type"
+   },
+   "claim_text": "Key Value",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 0,
+      "bbox": [
+       0.1144,
+       0.1409,
+       0.4086,
+       0.1631
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "91d11a6ce4151f9c70a875b9c4e4eb8aa0f15ef3f45faa260b6ffe0154bda2cc",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/1/bbox"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "e3b6ce896c1d73a6d1f9b10f8d9b2f990caec258669fe3bcc3dc5f6430a8744c",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "transcription",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/1/content"
+   },
+   "claim_text": "To: Intake Unit, Northwind Legal Aid",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 0,
+      "bbox": [
+       0.1144,
+       0.1409,
+       0.4086,
+       0.1631
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "bd140f2317d99a6d7fd6eb6c391803f28e9696957e11165bbea67e069b8c2c75",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "assessment",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/1/confidence"
+   },
+   "claim_text": "high",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/1/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "To: Intake Unit, Northwind Legal Aid",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "7f1eef62a7f00b1b3467baaa3507fe24708f6fd266818878146d099d82f743f3",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "classification",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/2/type"
+   },
+   "claim_text": "Key Value",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 0,
+      "bbox": [
+       0.1144,
+       0.1715,
+       0.4805,
+       0.1937
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "6f398905ebf53bc16e7e97d005f92918fa10c57582d0c7553d49d6564f527331",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/2/bbox"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "9a15bd601aa80d94eb1d2b3217c35f0e1531d0eeae966f39d4fb415989937f7e",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "transcription",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/2/content"
+   },
+   "claim_text": "From: Riverside Tenants Union, Elena Marsh",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 0,
+      "bbox": [
+       0.1144,
+       0.1715,
+       0.4805,
+       0.1937
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "c96a1971345fbfa123e29baab2a4ad4878881c3ec3282f1f200b6a2f4e25b69d",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "assessment",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/2/confidence"
+   },
+   "claim_text": "high",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/2/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "From: Riverside Tenants Union, Elena Marsh",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "a21a3c882b3be1f5b1ea52f0bf8d6fbe8fce9469723682164bcc6df84712687f",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "classification",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/3/type"
+   },
+   "claim_text": "Key Value",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 0,
+      "bbox": [
+       0.1144,
+       0.202,
+       0.3498,
+       0.2242
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "964125c8b6d32fb7888dea37e6cdd6935adade00b90fe414372d1549c946c328",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/3/bbox"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "1b9123f83527ab841a51d52c622c6d3c546c4608e9e7eaa52eea7eeccf349e4f",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "transcription",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/3/content"
+   },
+   "claim_text": "Date: 09/28/2026    Pages: 2",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 0,
+      "bbox": [
+       0.1144,
+       0.202,
+       0.3498,
+       0.2242
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "91da7c9bda5c1e2f1abc0eaa4c9ebca2b4216901024126bf673f297cc77e6006",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "assessment",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/3/confidence"
+   },
+   "claim_text": "high",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/3/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "Date: 09/28/2026    Pages: 2",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "824a74493af98e8a1246e6bb62df82f3b7e7b7f406fcca576514d84f96557aef",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "classification",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/4/type"
+   },
+   "claim_text": "Key Value",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 0,
+      "bbox": [
+       0.1144,
+       0.2326,
+       0.5595,
+       0.27290000000000003
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "0e2dfe54297dc037f8538015cbb75fb77f3bf4348b35d6f3def683f098d3ce64",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/4/bbox"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "38498b22dd962fb8a1426be695f8499c81f1776925770a9b926c6b70e4d38648",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "transcription",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/4/content"
+   },
+   "claim_text": "RE: Request for representation, repair and deduct for a\nbathroom ceiling leak (HC 12.4)",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 0,
+      "bbox": [
+       0.1144,
+       0.2326,
+       0.5595,
+       0.27290000000000003
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "984fb99a39e7529faa5fc53c3f97b353af098598b9a39f59cd45988f891668d3",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "assessment",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/4/confidence"
+   },
+   "claim_text": "high",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/4/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "RE: Request for representation, repair and deduct for a\nbathroom ceiling leak (HC 12.4)",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "45174449673e5f5c34a5b776f82b5a350e7a1b60e4c6d28cbad1dc3d7df00e73",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "classification",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/5/type"
+   },
+   "claim_text": "Key Value",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 0,
+      "bbox": [
+       0.1144,
+       0.2812,
+       0.5864,
+       0.3034
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "7f0cf9b1501b7ec50086eca2e25aa0325e5f832fc736e3fa44c952cb5648bb72",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/5/bbox"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "071ae928ec2f0842713d1bc9cd6cd10838d097db8eb160dc7d4a7a8f82eac751",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "transcription",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/5/content"
+   },
+   "claim_text": "Client: Jordan Avery    Unit: 4B    Matter ID: NWL-4471902",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 0,
+      "bbox": [
+       0.1144,
+       0.2812,
+       0.5864,
+       0.3034
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "ac2cc70886057d089e617eb740da19ebf651f641e4fc61bef083f1aeb1e1e1ff",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "assessment",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/5/confidence"
+   },
+   "claim_text": "high",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/5/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "Client: Jordan Avery    Unit: 4B    Matter ID: NWL-4471902",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "ada22bdbd610400d9b5beb51b0b58fce4d224ac4f0bbff6aab4ebb32ad95737e",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "classification",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/6/type"
+   },
+   "claim_text": "Text",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 0,
+      "bbox": [
+       0.1144,
+       0.3117,
+       0.5516,
+       0.3447
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "3a478e758deef9e08a7efaa9b4be99d352a04d979917deecded7bd2301900ed3",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/6/bbox"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "5df43de50e70f76085e4b47a76d1cf8e4cea1d5b6986f330abcbc257a46f3778",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "transcription",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/6/content"
+   },
+   "claim_text": "CONFIDENTIAL: This fax contains privileged information intended\nonly for the recipient named above.",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 0,
+      "bbox": [
+       0.1144,
+       0.3117,
+       0.5516,
+       0.3447
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "bbb469a40eb8d4eb9bbf1ddd93b70250211fb6d8d5ef8bd749e6360965e46641",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "assessment",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/0/blocks/6/confidence"
+   },
+   "claim_text": "high",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/6/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "CONFIDENTIAL: This fax contains privileged information intended\nonly for the recipient named above.",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "ad3f8d32b15cb379e7a5d6cd3fe7fbe7fffc52fe27c23dcf2500cc681e524de8",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/content"
+   },
+   "claim_text": "Intake Note - 09/26/2026\n\nProblem: Water leaking through the bathroom ceiling for 8 weeks.\n\nHistory: Tenant reports a progressive ceil-\ning leak in the bathroom with mold spreading over the wall\nbehind the toilet. The leak began after a storm on 08/01/2026.\n\nNotice given: Sent 6 weeks of written notice to the landlord\n(3 letters) and called the management office twice a week, with\n“no response.”\n\nInspection: Active drip from the bathroom ceiling light fixture.\nBlack mold over 4 square feet of the wall (photo 4/5). Floor\ndry. No signiﬁcant damage to other rooms.\n\nEmergencies: None. No gas leak, no sewage backup, no exposed\nwiring, no loss of heat.\n\nAssessment: Habitability defect, water intrusion (HC 12.4), not\nrepaired after written notice.\n\nPlan: Repair and deduct for the ceiling leak, or a demand letter\nto the landlord before filing in housing court.\n\nElectronically signed: Elena Marsh, Tenant Organizer",
+   "supports": []
+  },
+  {
+   "id": "52c1751b3380643fbd100bb5724d9db5e581eb0929f9b599ea1384af6d1f97f3",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/embed"
+   },
+   "claim_text": "Intake Note - 09/26/2026\n\nProblem: Water leaking through the bathroom ceiling for 8 weeks.\n\nHistory: Tenant reports a progressive ceil-\ning leak in the bathroom with mold spreading over the wall\nbehind the toilet. The leak began after a storm on 08/01/2026.\n\nNotice given: Sent 6 weeks of written notice to the landlord\n(3 letters) and called the management office twice a week, with\n“no response.”\n\nInspection: Active drip from the bathroom ceiling light fixture.\nBlack mold over 4 square feet of the wall (photo 4/5). Floor\ndry. No signiﬁcant damage to other rooms.\n\nEmergencies: None. No gas leak, no sewage backup, no exposed\nwiring, no loss of heat.\n\nAssessment: Habitability defect, water intrusion (HC 12.4), not\nrepaired after written notice.\n\nPlan: Repair and deduct for the ceiling leak, or a demand letter\nto the landlord before filing in housing court.\n\nElectronically signed: Elena Marsh, Tenant Organizer",
+   "supports": []
+  },
+  {
+   "id": "650b3a4e57f7b9e542ac87be5feee728a0ffd51106e93f1892a427e5e8da2670",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/enriched"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "31674ac648a7c48d1063ba37d82054d22dffe4bf6af6e02030a172390eddbf84",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "classification",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/0/type"
+   },
+   "claim_text": "Title",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 1,
+      "bbox": [
+       0.1144,
+       0.0909,
+       0.379,
+       0.1192
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "fd4741dc4276fb619c584ada5fc8d966a7d469418eafceb50a17f81d2ae4a0a1",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/0/bbox"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "5ce3d436b4175a826739d11f6ff3cd3f571dd6682f276991c0d572f4ad8b4804",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "transcription",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/0/content"
+   },
+   "claim_text": "Intake Note - 09/26/2026",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 1,
+      "bbox": [
+       0.1144,
+       0.0909,
+       0.379,
+       0.1192
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "b5cba2577dd13dc502161ccd88471b8aa1bb7c2f1301ecc4e6337217fe504e4f",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "assessment",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/0/confidence"
+   },
+   "claim_text": "high",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/0/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "Intake Note - 09/26/2026",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "9e892713978a620b56ad7d38e6af6288f7337aa7510ca0cc4c96298d09f1228c",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "classification",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/1/type"
+   },
+   "claim_text": "Text",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 1,
+      "bbox": [
+       0.1144,
+       0.1298,
+       0.6424000000000001,
+       0.152
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "3367600fc8cd26f41cedca83f65fbda102c4ec85acc62ace3a423dfc29a6ef11",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/1/bbox"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "45dcc309c5e95d20d4f5e727f417b8a019fcd5fbb8a8bbaa97ae6fe41f2360a0",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "transcription",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/1/content"
+   },
+   "claim_text": "Problem: Water leaking through the bathroom ceiling for 8 weeks.",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 1,
+      "bbox": [
+       0.1144,
+       0.1298,
+       0.6424000000000001,
+       0.152
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "cdf3af7613627b34dcd3e96adbfe4a36c2983e8b1549b4527754fb415ded08a3",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "assessment",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/1/confidence"
+   },
+   "claim_text": "high",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/1/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "Problem: Water leaking through the bathroom ceiling for 8 weeks.",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "cb8110461e5b749f1a52f4cd3f30028c358c4d41b553ac2eb50b3885cb6d578c",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "classification",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/2/type"
+   },
+   "claim_text": "Text",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 1,
+      "bbox": [
+       0.1144,
+       0.1604,
+       0.6125,
+       0.21869999999999998
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "fe624b50c1028efc48d67ed84a291845abbf8003a30276359b0b5c65893e984e",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/2/bbox"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "f6d3d514cad0aeb5c10e820a39292ebf53372d5500a4b2557ee5728db164fd9b",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "transcription",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/2/content"
+   },
+   "claim_text": "History: Tenant reports a progressive ceil-\ning leak in the bathroom with mold spreading over the wall\nbehind the toilet. The leak began after a storm on 08/01/2026.",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 1,
+      "bbox": [
+       0.1144,
+       0.1604,
+       0.6125,
+       0.21869999999999998
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "ba1a065a611786918f847108cad4bff78fbd5161faa60e1473e415782b61eb83",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "assessment",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/2/confidence"
+   },
+   "claim_text": "high",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/2/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "History: Tenant reports a progressive ceil-\ning leak in the bathroom with mold spreading over the wall\nbehind the toilet. The leak began after a storm on 08/01/2026.",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "3f7ff5fc89c89e696e1b1b629eb6835f2b14453df0acbb99dfaf10a404db6b99",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "classification",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/3/type"
+   },
+   "claim_text": "Text",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 1,
+      "bbox": [
+       0.1144,
+       0.227,
+       0.6214,
+       0.2853
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "579168298b6ba16ea79209a012fbfb32923a62997f0a067764d3c9533a325b2f",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/3/bbox"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "28d81b7c61b3005e67a0dce571be5db14dde015e3e8ca0d73ad17f697cc06c70",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "transcription",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/3/content"
+   },
+   "claim_text": "Notice given: Sent 6 weeks of written notice to the landlord\n(3 letters) and called the management office twice a week, with\n“no response.”",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 1,
+      "bbox": [
+       0.1144,
+       0.227,
+       0.6214,
+       0.2853
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "643f1ad2d45231c9308e7e93c656c37fae40767998664da7c59643e7dc51e49c",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "assessment",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/3/confidence"
+   },
+   "claim_text": "high",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/3/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "Notice given: Sent 6 weeks of written notice to the landlord\n(3 letters) and called the management office twice a week, with\n“no response.”",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "6c3bf9293a49611086734f5325a00c427bee2e7497a9b8ac38348d886c2c265f",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "classification",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/4/type"
+   },
+   "claim_text": "Text",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 1,
+      "bbox": [
+       0.1144,
+       0.2937,
+       0.6013999999999999,
+       0.35200000000000004
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "d379c9620984bd2f426b5d23b5c2a374ed57be715def1fe63633e565014a48c2",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/4/bbox"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "e06242e592046e87ab7362ef76e2acd0b498048b67f5b19ac9db07b2d1e59ad2",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "transcription",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/4/content"
+   },
+   "claim_text": "Inspection: Active drip from the bathroom ceiling light fixture.\nBlack mold over 4 square feet of the wall (photo 4/5). Floor\ndry. No signiﬁcant damage to other rooms.",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 1,
+      "bbox": [
+       0.1144,
+       0.2937,
+       0.6013999999999999,
+       0.35200000000000004
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "5bbdc9cdc8b1fff06f8f8d72e8208df5bfdcb3dfa6ee8dfb16d33fb1788205ed",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "assessment",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/4/confidence"
+   },
+   "claim_text": "high",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/4/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "Inspection: Active drip from the bathroom ceiling light fixture.\nBlack mold over 4 square feet of the wall (photo 4/5). Floor\ndry. No signiﬁcant damage to other rooms.",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "ce5e73e2e2d5cf2c98b6b53daef8f30341d8bb13763390bf31e3bc86ceb84041",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "classification",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/5/type"
+   },
+   "claim_text": "Text",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 1,
+      "bbox": [
+       0.1144,
+       0.3604,
+       0.6464000000000001,
+       0.4007
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "a0282a82efae078b7f3755f034fff63fc9a6c4712992ff9673c63920faa6bdb2",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/5/bbox"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "66485d508ddbc835349454c49a5e5faf2bc8b6054cfd16b14cb32d0fc5feb4f5",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "transcription",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/5/content"
+   },
+   "claim_text": "Emergencies: None. No gas leak, no sewage backup, no exposed\nwiring, no loss of heat.",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 1,
+      "bbox": [
+       0.1144,
+       0.3604,
+       0.6464000000000001,
+       0.4007
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "6b759a1fed74660d7a03ea4b87424ea9b994821186653ea343bb8a8914ae0d20",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "assessment",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/5/confidence"
+   },
+   "claim_text": "high",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/5/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "Emergencies: None. No gas leak, no sewage backup, no exposed\nwiring, no loss of heat.",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "985088e93ca93b5033c3c93a2f1c1dd197b8b9d336b7f0293d7a49abc9a2311b",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "classification",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/6/type"
+   },
+   "claim_text": "Text",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 1,
+      "bbox": [
+       0.1144,
+       0.409,
+       0.6154,
+       0.4493
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "1adc896d30fe2a48f123d2332703cb4552364e7c22099b6d488b72f3eb6a8cf6",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/6/bbox"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "508cf049fd15ed5179570015e97d22c4c55dab929a9d525124afeff15279198a",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "transcription",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/6/content"
+   },
+   "claim_text": "Assessment: Habitability defect, water intrusion (HC 12.4), not\nrepaired after written notice.",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 1,
+      "bbox": [
+       0.1144,
+       0.409,
+       0.6154,
+       0.4493
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "ceb01896e8f50996cc6a493677da7cbebb3b5254e03fbb712c9e628124fe32af",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "assessment",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/6/confidence"
+   },
+   "claim_text": "high",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/6/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "Assessment: Habitability defect, water intrusion (HC 12.4), not\nrepaired after written notice.",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "4b41da89784e664b41629ab93e68a8d7e0d22dc93981f4a78ff9dd2e1325835a",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "classification",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/7/type"
+   },
+   "claim_text": "Text",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 1,
+      "bbox": [
+       0.1144,
+       0.4576,
+       0.6194999999999999,
+       0.4979
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "c633fe3aa29944f995db28199f381982df3127d2b40e71dcb2637588498f8f0a",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/7/bbox"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "a38ff55625886e3bffb58fefb8aa28aad87f1e0fb8ccd67d27302a4094abc3af",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "transcription",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/7/content"
+   },
+   "claim_text": "Plan: Repair and deduct for the ceiling leak, or a demand letter\nto the landlord before filing in housing court.",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 1,
+      "bbox": [
+       0.1144,
+       0.4576,
+       0.6194999999999999,
+       0.4979
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "c00f5e2a66f7f97a58b31864e1474f67ce39ac07c4d1b5a29d9c87157949c7ed",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "assessment",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/7/confidence"
+   },
+   "claim_text": "high",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/7/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "Plan: Repair and deduct for the ceiling leak, or a demand letter\nto the landlord before filing in housing court.",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "d55bbbf122727058e97c507e7312be1808b0d0c2deb6969a1d833fc108921b47",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "classification",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/8/type"
+   },
+   "claim_text": "Text",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 1,
+      "bbox": [
+       0.1144,
+       0.5062,
+       0.5069,
+       0.5264
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "2bf77e9f7fa9c2dce103f4ab280fb31fa37af12ddcacbf22cef3fb119060c22b",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/8/bbox"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "823561f2bda33ed9a7af17e4553c8735f3ed86f7df2efb3b92588ca8636abae1",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "transcription",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/8/content"
+   },
+   "claim_text": "Electronically signed: Elena Marsh, Tenant Organizer",
+   "supports": [
+    {
+     "version": "5551bad5fed7a1e9c6edf34e28200390d1d082aa697cc0343f30bb0c9977aaea",
+     "locator": {
+      "type": "pdf",
+      "page": 1,
+      "bbox": [
+       0.1144,
+       0.5062,
+       0.5069,
+       0.5264
+      ]
+     },
+     "name": "fax_case_001",
+     "format": "pdf",
+     "text": null,
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "ad522d869260a1631f3acad75c73c58f446ca0ee07f6f8c53f96a8519d8ea012",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "assessment",
+   "claim": {
+    "type": "json",
+    "pointer": "/result/chunks/1/blocks/8/confidence"
+   },
+   "claim_text": "high",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/8/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "Electronically signed: Elena Marsh, Tenant Organizer",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "803acdc8227da33199f7e8dfc084cca31c505468aba315c882eae538aa695ab7",
+   "owner_version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+   "kind": "unsourced",
+   "claim": {
+    "type": "json",
+    "pointer": "/usage"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "a2571245e05f11d22cdba4acd377e6a740235580effef096b201b0da837260da",
+   "owner_version": "4a5a1bb5900aa29766ce2a91c5ed6837a512325ff5597f6e1180f3dad48f57a3",
+   "kind": "source",
+   "claim": {
+    "type": "version"
+   },
+   "claim_text": null,
+   "supports": []
+  },
+  {
+   "id": "a7ad30d945fe88a97dff330d6a53a34d585fecb21b51e385d8bb295573db6426",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 2,
+    "end": 30
+   },
+   "claim_text": "Intake summary: Jordan Avery",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/5/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "Client: Jordan Avery    Unit: 4B    Matter ID: NWL-4471902",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "8169874a4fb8ec67f057771705cdfd5246e478fe7c2a13de5ffc46730031efe4",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 32,
+    "end": 134
+   },
+   "claim_text": "Request: repair and deduct for a bathroom ceiling leak (HC 12.4), referred by Riverside Tenants Union.",
+   "supports": [
+    {
+     "version": "32128e08eb7143f7201bdf909545581e068823e96123b654e2cdf7c720c777b1",
+     "locator": {
+      "type": "csv",
+      "row": 3
+     },
+     "name": "expenses_case_001",
+     "format": "csv",
+     "text": null,
+     "unreachable": false
+    },
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/2/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "From: Riverside Tenants Union, Elena Marsh",
+     "unreachable": false
+    },
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/4/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "RE: Request for representation, repair and deduct for a\nbathroom ceiling leak (HC 12.4)",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "ddd7d91f0d81c3e185e722b087aa865202278b2f2ecd6c3595bb198d9a32f66b",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
+   "kind": "unsourced",
+   "claim": {
+    "type": "text",
+    "start": 139,
+    "end": 147
+   },
+   "claim_text": "Findings",
+   "supports": []
+  },
+  {
+   "id": "58ceb2b74f3b79f829535b3aba051fe353413955706575e0daa108c712b42c02",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
+   "kind": "quote",
+   "claim": {
+    "type": "text",
+    "start": 151,
+    "end": 206
+   },
+   "claim_text": "Water leaking through the bathroom ceiling for 8 weeks.",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/1/content",
+      "start": 9,
+      "end": 64
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "Water leaking through the bathroom ceiling for 8 weeks.",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "4797af6b8ab7493c1e0779aac94e7f08e179dc1c9ca24b0d3fd8b0d6b7ce4ecb",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 209,
+    "end": 325
+   },
+   "claim_text": "The tenant reports a \"progressive ceiling leak in the bathroom\" with mold spreading over the wall behind the toilet.",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/2/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "History: Tenant reports a progressive ceil-\ning leak in the bathroom with mold spreading over the wall\nbehind the toilet. The leak began after a storm on 08/01/2026.",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "b0c1ac5877f0a8a883910425f1b17be0785d83ad168688f0e33f821d5ab48e17",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
+   "kind": "quote",
+   "claim": {
+    "type": "text",
+    "start": 231,
+    "end": 271
+   },
+   "claim_text": "progressive ceiling leak in the bathroom",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/2/content",
+      "start": 26,
+      "end": 68
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "progressive ceil-\ning leak in the bathroom",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "2f4e9046ff87aad78235404f3980b0875ce01212428868daca59617915b1ae4d",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
+   "kind": "quote",
+   "claim": {
+    "type": "text",
+    "start": 328,
+    "end": 380
+   },
+   "claim_text": "Active drip from the bathroom ceiling light fixture.",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/4/content",
+      "start": 12,
+      "end": 64
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "Active drip from the bathroom ceiling light fixture.",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "bdbdc54d5d0956238dfc842318a2c7b3795f9e3591aaec6db80af10ee20640b2",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
+   "kind": "quote",
+   "claim": {
+    "type": "text",
+    "start": 383,
+    "end": 420
+   },
+   "claim_text": "No significant damage to other rooms.",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/4/content",
+      "start": 131,
+      "end": 167
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "No signiﬁcant damage to other rooms.",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "5a4321997622486257f0d73df3bf36e426d818e1a66e1f205a26d5efc7a90f55",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
+   "kind": "unsourced",
+   "claim": {
+    "type": "text",
+    "start": 425,
+    "end": 439
+   },
+   "claim_text": "Criteria check",
+   "supports": []
+  },
+  {
+   "id": "753b6480b53e0f4c22553da7073039e0584ca9d487059cb3a4ccb5ed5e9bd6c4",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
+   "kind": "unsourced",
+   "claim": {
+    "type": "text",
+    "start": 443,
+    "end": 463
+   },
+   "claim_text": "Criterion | Evidence",
+   "supports": []
+  },
+  {
+   "id": "0bfa356d2a6ea3ca05cd799fe14501c7b14c2f6dcbd11204483f0be283eb3740",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 476,
+    "end": 495
+   },
+   "claim_text": "| Repair not made |",
+   "supports": [
+    {
+     "version": "4a5a1bb5900aa29766ce2a91c5ed6837a512325ff5597f6e1180f3dad48f57a3",
+     "locator": {
+      "type": "text",
+      "start": 311,
+      "end": 341
+     },
+     "name": "policy_ip112",
+     "format": "markdown",
+     "text": "A needed repair still not made",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "d8378abe1cfe9751d1e115ed2b3fd35b1bf49964d118d4e41e0c772a7df9d583",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
+   "kind": "quote",
+   "claim": {
+    "type": "text",
+    "start": 496,
+    "end": 542
+   },
+   "claim_text": "Habitability defect, water intrusion (HC 12.4)",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/6/content",
+      "start": 12,
+      "end": 58
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "Habitability defect, water intrusion (HC 12.4)",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "fc9a3b213f2c030c7dd077a84bacfe09f8c35cbb0be618864aa7f7ee3283d170",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 547,
+    "end": 581
+   },
+   "claim_text": "At least 6 weeks of written notice",
+   "supports": [
+    {
+     "version": "4a5a1bb5900aa29766ce2a91c5ed6837a512325ff5597f6e1180f3dad48f57a3",
+     "locator": {
+      "type": "text",
+      "start": 342,
+      "end": 382
+     },
+     "name": "policy_ip112",
+     "format": "markdown",
+     "text": "after at least 6 weeks of written notice",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "4e702d8e27c102d80e7e0f9e84462c0bd29cad614d490061f7c9dba8520fb372",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 584,
+    "end": 632
+   },
+   "claim_text": "Six weeks of letters and calls, with no response",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/3/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "Notice given: Sent 6 weeks of written notice to the landlord\n(3 letters) and called the management office twice a week, with\n“no response.”",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "7eaeae2b3455c40ca03f48e5c4b53836ef8629bffca4898c954cea6db47128e4",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 637,
+    "end": 649
+   },
+   "claim_text": "No emergency",
+   "supports": [
+    {
+     "version": "4a5a1bb5900aa29766ce2a91c5ed6837a512325ff5597f6e1180f3dad48f57a3",
+     "locator": {
+      "type": "text",
+      "start": 612,
+      "end": 727
+     },
+     "name": "policy_ip112",
+     "format": "markdown",
+     "text": "Emergency conditions include a gas leak, sewage backup, and no heat when the outside temperature is below freezing.",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "ccc3e8a61a0d0ef29b80754c98230a1fdabb161ab6824d4aee285e29089df976",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
+   "kind": "quote",
+   "claim": {
+    "type": "text",
+    "start": 652,
+    "end": 718
+   },
+   "claim_text": "No gas leak, no sewage backup, no exposed wiring, no loss of heat.",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/5/content",
+      "start": 19,
+      "end": 85
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "No gas leak, no sewage backup, no exposed\nwiring, no loss of heat.",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "c638883126b1f3d4d72acffbb011ed21f6d3c98a2a450ef625571d500ef7fef2",
+   "owner_version": "c9c17b111adbcda6d6c84dd09c49935637a38fe1ae832caeb10c2ac83e843fe6",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 722,
+    "end": 884
+   },
+   "claim_text": "Policy IP-112 accepts a case when a needed repair is still not made after at least 6 weeks of written notice, and letters and emails both count as written notice.",
+   "supports": [
+    {
+     "version": "4a5a1bb5900aa29766ce2a91c5ed6837a512325ff5597f6e1180f3dad48f57a3",
+     "locator": {
+      "type": "text",
+      "start": 311,
+      "end": 399
+     },
+     "name": "policy_ip112",
+     "format": "markdown",
+     "text": "A needed repair still not made after at least 6 weeks of written notice to the landlord.",
+     "unreachable": false
+    },
+    {
+     "version": "4a5a1bb5900aa29766ce2a91c5ed6837a512325ff5597f6e1180f3dad48f57a3",
+     "locator": {
+      "type": "text",
+      "start": 483,
+      "end": 563
+     },
+     "name": "policy_ip112",
+     "format": "markdown",
+     "text": "Written notice includes a letter, an email, or a message through a tenant portal",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "39b1b26d731f74d5bd92a4f9d2c4865eeba7c44ce3337daae93d7c6eaddf8214",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 4,
+    "end": 32
+   },
+   "claim_text": "Intake summary: Jordan Avery",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/5/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "Client: Jordan Avery    Unit: 4B    Matter ID: NWL-4471902",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "3bcc6960f7c7a1970816259310bf0c1fd62306760abb43215235d89b33770d29",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 34,
+    "end": 136
+   },
+   "claim_text": "Request: repair and deduct for a bathroom ceiling leak (HC 12.4), referred by Riverside Tenants Union.",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/2/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "From: Riverside Tenants Union, Elena Marsh",
+     "unreachable": false
+    },
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/0/blocks/4/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "RE: Request for representation, repair and deduct for a\nbathroom ceiling leak (HC 12.4)",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "2be10387f8b20d678a227a8996fa3203c126d5f9ffc096f29f835c173a85ca4f",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+   "kind": "unsourced",
+   "claim": {
+    "type": "text",
+    "start": 141,
+    "end": 149
+   },
+   "claim_text": "Findings",
+   "supports": []
+  },
+  {
+   "id": "4fd06ab3df1669da6ea5f3546c50ca77234b4b21524454332fa0736d42c8f299",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+   "kind": "quote",
+   "claim": {
+    "type": "text",
+    "start": 153,
+    "end": 208
+   },
+   "claim_text": "Water leaking through the bathroom ceiling for 8 weeks.",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/1/content",
+      "start": 9,
+      "end": 64
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "Water leaking through the bathroom ceiling for 8 weeks.",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "34b0237e3d458d19a4ebe3b55c5464b17f81546d05d637ca2548116bbb7ed27a",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 211,
+    "end": 327
+   },
+   "claim_text": "The tenant reports a \"progressive ceiling leak in the bathroom\" with mold spreading over the wall behind the toilet.",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/2/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "History: Tenant reports a progressive ceil-\ning leak in the bathroom with mold spreading over the wall\nbehind the toilet. The leak began after a storm on 08/01/2026.",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "2ba27a75128f86d9d31444e7895c123aadb71c2d07001eb5dca5d096c91c2358",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+   "kind": "quote",
+   "claim": {
+    "type": "text",
+    "start": 233,
+    "end": 273
+   },
+   "claim_text": "progressive ceiling leak in the bathroom",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/2/content",
+      "start": 26,
+      "end": 68
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "progressive ceil-\ning leak in the bathroom",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "84abdb1b15a3b2c3b484404eeb704d83ce117a9edec762f060ab2974c4853d6c",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+   "kind": "quote",
+   "claim": {
+    "type": "text",
+    "start": 330,
+    "end": 382
+   },
+   "claim_text": "Active drip from the bathroom ceiling light fixture.",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/4/content",
+      "start": 12,
+      "end": 64
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "Active drip from the bathroom ceiling light fixture.",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "c26f586459fec506afa70a2d83fa37683a12afe1cd100770ef94d6db8903a6f5",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+   "kind": "quote",
+   "claim": {
+    "type": "text",
+    "start": 385,
+    "end": 422
+   },
+   "claim_text": "No significant damage to other rooms.",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/4/content",
+      "start": 131,
+      "end": 167
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "No signiﬁcant damage to other rooms.",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "a67bd4898cced5e3c48fb3fc0fbdd2b3636bcb41c7cd1f552ab106449857cf25",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+   "kind": "unsourced",
+   "claim": {
+    "type": "text",
+    "start": 427,
+    "end": 441
+   },
+   "claim_text": "Criteria check",
+   "supports": []
+  },
+  {
+   "id": "102fe9993507e495d7e081ac2ce6a35f8a393387b7603fc200e395b3cec2044e",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+   "kind": "unsourced",
+   "claim": {
+    "type": "text",
+    "start": 445,
+    "end": 465
+   },
+   "claim_text": "Criterion | Evidence",
+   "supports": []
+  },
+  {
+   "id": "738e580a705542cc0fefbe0db8a5bc67a4b3a32095f5596784039fb1ded777d7",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 478,
+    "end": 497
+   },
+   "claim_text": "| Repair not made |",
+   "supports": [
+    {
+     "version": "4a5a1bb5900aa29766ce2a91c5ed6837a512325ff5597f6e1180f3dad48f57a3",
+     "locator": {
+      "type": "text",
+      "start": 311,
+      "end": 341
+     },
+     "name": "policy_ip112",
+     "format": "markdown",
+     "text": "A needed repair still not made",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "0f662ad8862c50882ce1cd85bf28046110e2d7c2c9f8558f97c49b2519fed522",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+   "kind": "quote",
+   "claim": {
+    "type": "text",
+    "start": 498,
+    "end": 544
+   },
+   "claim_text": "Habitability defect, water intrusion (HC 12.4)",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/6/content",
+      "start": 12,
+      "end": 58
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "Habitability defect, water intrusion (HC 12.4)",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "d8f16763a1651ae0659518ba7fb42a8c7813685806982abf3ba75d5f42dc2d5f",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 549,
+    "end": 583
+   },
+   "claim_text": "At least 6 weeks of written notice",
+   "supports": [
+    {
+     "version": "4a5a1bb5900aa29766ce2a91c5ed6837a512325ff5597f6e1180f3dad48f57a3",
+     "locator": {
+      "type": "text",
+      "start": 342,
+      "end": 382
+     },
+     "name": "policy_ip112",
+     "format": "markdown",
+     "text": "after at least 6 weeks of written notice",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "4575a3c21ef8c4274d87dd3475c199e5e4f63c6c96b9df31dc3862fd61fbf90d",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 586,
+    "end": 634
+   },
+   "claim_text": "Six weeks of letters and calls, with no response",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/3/content"
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "Notice given: Sent 6 weeks of written notice to the landlord\n(3 letters) and called the management office twice a week, with\n“no response.”",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "b3cc6412ded8a5b39d2f96342279256c7fc86e0c9a10b738cb98f61de5bc5197",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 639,
+    "end": 651
+   },
+   "claim_text": "No emergency",
+   "supports": [
+    {
+     "version": "4a5a1bb5900aa29766ce2a91c5ed6837a512325ff5597f6e1180f3dad48f57a3",
+     "locator": {
+      "type": "text",
+      "start": 612,
+      "end": 727
+     },
+     "name": "policy_ip112",
+     "format": "markdown",
+     "text": "Emergency conditions include a gas leak, sewage backup, and no heat when the outside temperature is below freezing.",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "7c371370250ee7516241eaa0e2bbaac543df4a6f98b88ae8fba62c1e5dc744a1",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+   "kind": "quote",
+   "claim": {
+    "type": "text",
+    "start": 654,
+    "end": 720
+   },
+   "claim_text": "No gas leak, no sewage backup, no exposed wiring, no loss of heat.",
+   "supports": [
+    {
+     "version": "a4ff79edb81a5aff999bdf4737514704d62f1d25f5a8524cf68305b61fad17ad",
+     "locator": {
+      "type": "json",
+      "pointer": "/result/chunks/1/blocks/5/content",
+      "start": 19,
+      "end": 85
+     },
+     "name": "fax_case_001.reducto",
+     "format": "json",
+     "text": "No gas leak, no sewage backup, no exposed\nwiring, no loss of heat.",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "eaac65c0d7a949c0c6e5e009d32dd4711985eefc2e3e65674c8feb5ec6208243",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 724,
+    "end": 886
+   },
+   "claim_text": "Policy IP-112 accepts a case when a needed repair is still not made after at least 6 weeks of written notice, and letters and emails both count as written notice.",
+   "supports": [
+    {
+     "version": "4a5a1bb5900aa29766ce2a91c5ed6837a512325ff5597f6e1180f3dad48f57a3",
+     "locator": {
+      "type": "text",
+      "start": 311,
+      "end": 399
+     },
+     "name": "policy_ip112",
+     "format": "markdown",
+     "text": "A needed repair still not made after at least 6 weeks of written notice to the landlord.",
+     "unreachable": false
+    },
+    {
+     "version": "4a5a1bb5900aa29766ce2a91c5ed6837a512325ff5597f6e1180f3dad48f57a3",
+     "locator": {
+      "type": "text",
+      "start": 483,
+      "end": 563
+     },
+     "name": "policy_ip112",
+     "format": "markdown",
+     "text": "Written notice includes a letter, an email, or a message through a tenant portal",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "1dda79b8ba9fe292496b8d04cdd0b057eb33225c6d90a0627e01018adcab03d7",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+   "kind": "unsourced",
+   "claim": {
+    "type": "text",
+    "start": 891,
+    "end": 899
+   },
+   "claim_text": "Decision",
+   "supports": []
+  },
+  {
+   "id": "51006e1943fd191c462236a8bc7605e3e54b91bc0b305b56b896c82d4928d19e",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+   "kind": "paraphrase",
+   "claim": {
+    "type": "text",
+    "start": 901,
+    "end": 928
+   },
+   "claim_text": "All three criteria are met.",
+   "supports": [
+    {
+     "version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+     "locator": {
+      "type": "text",
+      "start": 478,
+      "end": 497
+     },
+     "name": "summary_case_001_reviewed",
+     "format": "markdown",
+     "text": "| Repair not made |",
+     "unreachable": false
+    },
+    {
+     "version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+     "locator": {
+      "type": "text",
+      "start": 547,
+      "end": 585
+     },
+     "name": "summary_case_001_reviewed",
+     "format": "markdown",
+     "text": "| At least 6 weeks of written notice |",
+     "unreachable": false
+    },
+    {
+     "version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+     "locator": {
+      "type": "text",
+      "start": 637,
+      "end": 653
+     },
+     "name": "summary_case_001_reviewed",
+     "format": "markdown",
+     "text": "| No emergency |",
+     "unreachable": false
+    }
+   ]
+  },
+  {
+   "id": "c59685224547bc4b5c4615e94eafaca8c9a3100781808d51cf9e238ab69cd6f9",
+   "owner_version": "ac360014bbecfeb18a8e06bda00ecacbb3bf840d8cdf2cafbc9ad84ff94b6fa6",
+   "kind": "source",
+   "claim": {
+    "type": "text",
+    "start": 929,
+    "end": 999
+   },
+   "claim_text": "Reviewer note: repair and deduct is reasonable given the ongoing leak.",
+   "supports": []
+  }
+ ]
+}

@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      # First, because the Python tests serve the built UI and the wheel ships it.
+      - name: UI
+        working-directory: ui
+        run: |
+          npm ci
+          npm test
+          npm run build  # type-checks, then builds into src/bond/static/viewer
+
+      - name: Manifest reader
+        working-directory: packages/manifest
+        run: |
+          npm ci
+          npm test
+
+      - name: Python
+        run: |
+          uv sync --locked
+          uv run ruff check
+          uv run ty check
+          uv run pytest
+          uv run python examples/case_001.py
+          uv run python examples/workspaces.py --root /tmp/workspaces
+          uv run python packaging/mcpb/build.py --out /tmp/mcpb   # the Claude Desktop extension, with the views
+          npx -y @anthropic-ai/mcpb validate packaging/mcpb/manifest.json   # as Claude Desktop checks it
+
+      # The wheel as a user gets it: installed on its own, serving a workspace with the UI it ships.
+      - name: Wheel
+        run: |
+          uv build --wheel --out-dir dist
+          uv venv /tmp/wheel
+          uv pip install --python /tmp/wheel/bin/python "$(ls dist/*.whl)"
+          /tmp/wheel/bin/python -c "import importlib.util; assert all(importlib.util.find_spec(name) is None for name in ('mcp', 'fastapi', 'uvicorn'))"
+          /tmp/wheel/bin/python examples/agent_tools.py
+          uv pip install --python /tmp/wheel/bin/python "$(ls dist/*.whl)[view]"
+          uv run python examples/seed.py --home /tmp/home
+          /tmp/wheel/bin/bond view --home /tmp/home --port 8123 --no-browser &
+          curl -fsS --retry 30 --retry-connrefused --retry-delay 1 http://localhost:8123/api/overview
+          curl -fsS http://localhost:8123/ | grep -q '<div id="root">'
+          kill %1
+
+  # The suite on Windows, where Claude Desktop runs Bond's extension: folders, the Bond home, the CLI and the MCP
+  # server (the UI isn't built here, so tests that need it skip).
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Python
+        run: |
+          uv sync --locked
+          uv run pytest
