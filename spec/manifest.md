@@ -4,7 +4,7 @@ The [standalone JSON Schema](manifest-v4.schema.json) describes the shape of a w
 
 ## Schema layout
 
-Edit [manifest-v4.schema.json](manifest-v4.schema.json) directly. It is the complete JSON Schema for v4. Its `$id` identifies the schema so a host can register a local copy and reference it offline. All references within the schema resolve to its own `$defs`. The schema file and its identifier do not participate in the manifest hash.
+Edit [manifest-v4.schema.json](manifest-v4.schema.json) directly. It is the complete JSON Schema for v4. Its `$id` identifies the schema so a host can register a local copy and reference it offline; it is an address under the tag `manifest-v4`, which never moves. All references within the schema resolve to its own `$defs`. The schema file and its identifier do not participate in the manifest hash.
 
 Each `Citation` selects a claim in the owning version and lists its evidence. Each external version used as evidence has a `DependencyPin`. The claim and each support use the same `Locator` union, but can address different formats.
 

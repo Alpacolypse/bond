@@ -2,13 +2,13 @@
 
 **Every claim an agent writes, traceable to the exact span it came from.**
 
-[![An agent reviews a case through Bond: it searches instead of reading, cites exact spans of a PDF, a CSV, JSON and Markdown, is refused an uncited sentence, edits in place, and every sentence traces to its source.](docs/bond-story.gif)](docs/local.md#the-viewer)
+[![An agent reviews a case through Bond: it searches instead of reading, cites exact spans of a PDF, a CSV, JSON and Markdown, is refused an uncited sentence, edits in place, and every sentence traces to its source.](https://raw.githubusercontent.com/Alpacolypse/bond/main/docs/bond-story.gif)](https://github.com/Alpacolypse/bond/blob/main/docs/local.md#the-viewer)
 
 Bond gives AI agents doing knowledge work token-efficient, provenance-preserving operations over your system of record. Agents search, read and write through Bond's tools, and cite with a single mechanism that works at any precision on every document type: a phrase in a note, a cell in a spreadsheet, a region of a scanned PDF page.
 
 Bond checks every write (each word covered by a citation, each quote matching its source) and records it in a provenance graph, so a human reviewer can trace any claim back to its source.
 
-> **Research preview: source available, not licensed for use.** Bond is under active development and testing. The source is published to be read, and run locally to evaluate it; no other use, copying, modification or distribution is licensed (see [LICENSE](LICENSE)). Don't use it with real personal or health data. There is no release. [Manifest v4](spec/manifest.md) starts the compatibility contract. Earlier preview manifests are unsupported.
+> **Early release (0.x).** The Python API can change between minor versions, so pin one (`bond-provenance==0.1.*`). [Manifest v4](https://github.com/Alpacolypse/bond/blob/main/spec/manifest.md) is stable: later releases keep reading it. Bond has had no independent security review; before using it with sensitive data, read [where document content ends up](https://github.com/Alpacolypse/bond/blob/main/docs/hosts.md#where-document-content-ends-up).
 
 ## What it looks like
 
@@ -32,7 +32,13 @@ Bond turns the tags into citations, checks that every word is covered and every 
 
 ## Quick start
 
-Bond needs Python 3.12+ and [uv](https://docs.astral.sh/uv/). Install it from a checkout:
+Bond needs Python 3.12+. The package is `bond-provenance`; you import it as `bond`, and it installs the `bond` command:
+
+```bash
+uv add bond-provenance                                     # or: pip install bond-provenance
+```
+
+Extras add the MCP server (`bond-provenance[mcp]`) and the local viewer (`bond-provenance[view]`). The examples below use the sample files in this repository, so run them from a checkout, with [uv](https://docs.astral.sh/uv/):
 
 ```bash
 git clone https://github.com/Alpacolypse/bond.git && cd bond
@@ -47,7 +53,7 @@ cp fixtures/policy_ip112.md fixtures/expenses_case_001.csv ~/Cases/case-001/    
 claude mcp add bond -- uv run --directory "$PWD" --extra mcp bond mcp --workspace case-001
 ```
 
-The agent gets the authoring tools (`list_documents`, `read_document`, `search_text`, `trace_provenance`, `write_document` and `edit_document`) and instructions on how to cite. It can reach only the workspaces its server was given, and its tools can't add sources: only people do, by putting files in the folder (or with `bond add-sources`). What it writes lands in the folder as plain files, and Bond keeps their citations beside them in `.bond/`. `bond mcp` speaks MCP over stdio, so any MCP client works the same way. Before you give an agent a shell, read [Running Bond locally](docs/local.md#only-people-add-sources).
+The agent gets the authoring tools (`list_documents`, `read_document`, `search_text`, `trace_provenance`, `write_document` and `edit_document`) and instructions on how to cite. It can reach only the workspaces its server was given, and its tools can't add sources: only people do, by putting files in the folder (or with `bond add-sources`). What it writes lands in the folder as plain files, and Bond keeps their citations beside them in `.bond/`. `bond mcp` speaks MCP over stdio, so any MCP client works the same way. Before you give an agent a shell, read [Running Bond locally](https://github.com/Alpacolypse/bond/blob/main/docs/local.md#only-people-add-sources).
 
 ### Use it from Python
 
@@ -77,7 +83,7 @@ asyncio.run(main())
 
 ### Use with agents
 
-Import `TOOLS` and `INSTRUCTIONS` from `bond.tools` to register Bond's document tools with any agent framework. Each definition includes input/output JSON schemas, behavioral hints, validated workspace binding, and JSON result serialization. The base package supports this integration without MCP or web server dependencies. See [the agent guide](docs/agents.md#use-with-any-agent-framework) and the runnable [agent tools example](examples/agent_tools.py).
+Import `TOOLS` and `INSTRUCTIONS` from `bond.tools` to register Bond's document tools with any agent framework. Each definition includes input/output JSON schemas, behavioral hints, validated workspace binding, and JSON result serialization. The base package supports this integration without MCP or web server dependencies. See [the agent guide](https://github.com/Alpacolypse/bond/blob/main/docs/agents.md#use-with-any-agent-framework) and the runnable [agent tools example](https://github.com/Alpacolypse/bond/blob/main/examples/agent_tools.py).
 
 ### See it
 
@@ -100,7 +106,7 @@ Bond checks structure, not meaning. It validates that every reference points at 
 | `REQUIRE_CITATION_COVERAGE` (default policy) | Every required word has a declaration, including explicit `unsourced` ones. |
 | `verify_provenance(version)` | Recomputes hashes and pins and re-runs the write checks down the chain, and reports missing dependencies explicitly. |
 
-[tests/test_provenance.py](tests/test_provenance.py) exercises these boundaries, including structurally valid contradictory paraphrases and entirely unsourced drafts.
+[tests/test_provenance.py](https://github.com/Alpacolypse/bond/blob/main/tests/test_provenance.py) exercises these boundaries, including structurally valid contradictory paraphrases and entirely unsourced drafts.
 
 ## Concepts
 
@@ -110,7 +116,7 @@ Bond checks structure, not meaning. It validates that every reference points at 
 - **Locator**: the address of a span in its version's format: a character range, a JSON value, a table cell, or a region of a PDF page.
 - **Workspace**: a world of documents, such as one case. Writes cite what is in it, or in the workspaces it links to (a shared policy library, say), where they are.
 
-[docs/concepts.md](docs/concepts.md) defines each precisely, with citation kinds, locators, policies, identity, trace and support.
+[docs/concepts.md](https://github.com/Alpacolypse/bond/blob/main/docs/concepts.md) defines each precisely, with citation kinds, locators, policies, identity, trace and support.
 
 ## How it fits together
 
@@ -120,19 +126,19 @@ Bond is a **core**, two **APIs** over it, and **deployments** that decide where 
 - **`bond.mcp`** is the API for agents: authoring tools over MCP, plus an in-chat view of the document. **`bond.http`** is the read-only JSON API behind the viewer.
 - **`bond.local`** is one deployment: one person's computer, with workspaces in a Bond home and the person granting access. Another deployment implements the `WorkspaceProvider` protocol over its own stores and access control and leaves `bond.local` out.
 
-Bond isn't the system of record. A **host application** keeps the versions and decides who may read them, and gives Bond a **workspace backend**: its named document entries, bytes and manifests by version ID, and `save_version` (keep a checked version, return its ref). Refs are the host's own, and must never change what they name; sources need nothing from Bond. For what Bond writes, the host keeps the bytes and a small [manifest](docs/hosts.md#the-manifest) beside them, which pins everything it cites. Bond keeps no filing: a write is a new version, and what the host lists under which name is the host's. `bond.folder` is the host Bond ships: a plain folder of files, with Bond's manifests beside them in `.bond/`.
+Bond isn't the system of record. A **host application** keeps the versions and decides who may read them, and gives Bond a **workspace backend**: its named document entries, bytes and manifests by version ID, and `save_version` (keep a checked version, return its ref). Refs are the host's own, and must never change what they name; sources need nothing from Bond. For what Bond writes, the host keeps the bytes and a small [manifest](https://github.com/Alpacolypse/bond/blob/main/docs/hosts.md#the-manifest) beside them, which pins everything it cites. Bond keeps no filing: a write is a new version, and what the host lists under which name is the host's. `bond.folder` is the host Bond ships: a plain folder of files, with Bond's manifests beside them in `.bond/`.
 
 ## Documentation
 
 | Doc | Covers |
 |---|---|
-| [Concepts](docs/concepts.md) | Versions, citations, kinds, locators, policies, identity, trace, support, invariants |
-| [Python API](docs/python-api.md) | `Bond`'s methods, workspaces and links, formats, transcriptions of PDFs |
-| [Agents](docs/agents.md) | The authoring tools, inline citation markup, handles, the MCP server and its app view |
-| [Running Bond locally](docs/local.md) | The Bond home, the `bond` CLI, grants, the viewer, the Claude Desktop extension |
-| [Hosts](docs/hosts.md) | Running Bond on a system of record it doesn't own: the corpus, refs, no filing, the manifest and pins, the folder host, and where document content can end up |
-| [Architecture](docs/architecture.md) | Layering rules and the source layout, for contributors |
-| [Viewer API](ui/API.md), [UI development](ui/README.md) | The viewer's JSON API and its React front end |
+| [Concepts](https://github.com/Alpacolypse/bond/blob/main/docs/concepts.md) | Versions, citations, kinds, locators, policies, identity, trace, support, invariants |
+| [Python API](https://github.com/Alpacolypse/bond/blob/main/docs/python-api.md) | `Bond`'s methods, workspaces and links, formats, transcriptions of PDFs |
+| [Agents](https://github.com/Alpacolypse/bond/blob/main/docs/agents.md) | The authoring tools, inline citation markup, handles, the MCP server and its app view |
+| [Running Bond locally](https://github.com/Alpacolypse/bond/blob/main/docs/local.md) | The Bond home, the `bond` CLI, grants, the viewer, the Claude Desktop extension |
+| [Hosts](https://github.com/Alpacolypse/bond/blob/main/docs/hosts.md) | Running Bond on a system of record it doesn't own: the corpus, refs, no filing, the manifest and pins, the folder host, and where document content can end up |
+| [Architecture](https://github.com/Alpacolypse/bond/blob/main/docs/architecture.md) | Layering rules and the source layout, for contributors |
+| [Viewer API](https://github.com/Alpacolypse/bond/blob/main/ui/API.md), [UI development](https://github.com/Alpacolypse/bond/blob/main/ui/README.md) | The viewer's JSON API and its React front end |
 
 ## Development
 
@@ -144,10 +150,12 @@ uv run python examples/case_001.py                         # ingest a fax, write
 (cd ui && npm ci && npm test && npm run build)             # the viewer UI
 ```
 
-[CI](.github/workflows/ci.yml) runs all of the above on every push and pull request, on Linux and Windows, and also builds the wheel and serves a workspace from it.
+[CI](https://github.com/Alpacolypse/bond/blob/main/.github/workflows/ci.yml) runs all of the above on every push and pull request, on Linux and Windows, and also builds the wheel and serves a workspace from it.
 
-All fixture data in [fixtures/](fixtures/) is synthetic; `fixtures/generate.py` regenerates it.
+To release, set the same version everywhere `tests/test_release.py` checks, merge, then push the tag `v<version>`. [The release workflow](https://github.com/Alpacolypse/bond/blob/main/.github/workflows/release.yml) builds and tests that commit and waits for approval, then publishes it to PyPI and makes a GitHub release. The manifest format has its own number, which changes only with the format.
+
+All fixture data in [fixtures/](https://github.com/Alpacolypse/bond/blob/main/fixtures/) is synthetic; `fixtures/generate.py` regenerates it.
 
 ## License
 
-Copyright © 2026 Anuj Iravane. All rights reserved. Bond is a research preview, published for reading and evaluation only; see [LICENSE](LICENSE). It isn't accepting contributions yet.
+Bond is licensed under the [Apache License 2.0](https://github.com/Alpacolypse/bond/blob/main/LICENSE). The built viewer bundles third-party JavaScript, whose licenses ship beside it in the package. To report a vulnerability, see [SECURITY.md](https://github.com/Alpacolypse/bond/blob/main/SECURITY.md). Bond isn't accepting code contributions yet.

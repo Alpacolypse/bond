@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/Alpacolypse/bond/main/spec/manifest-v4.schema.json",
+  "$id": "https://raw.githubusercontent.com/Alpacolypse/bond/manifest-v4/spec/manifest-v4.schema.json",
   "title": "Bond manifest v4",
   "description": "Citations and dependency pins for one written version. The manifest digest covers its exact uncompressed bytes.",
   "type": "object",

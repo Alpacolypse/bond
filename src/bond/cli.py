@@ -327,7 +327,7 @@ def view_workspaces(args: argparse.Namespace) -> FixedWorkspaces:
 
 
 def serve(offered: WorkspaceProvider, args: argparse.Namespace) -> int:
-    uvicorn = _require("uvicorn", "bond[view]")
+    uvicorn = _require("uvicorn", "view")
     from .http.server import create_app
 
     if not _is_loopback(args.host):
@@ -345,7 +345,7 @@ def serve(offered: WorkspaceProvider, args: argparse.Namespace) -> int:
 def run_mcp(args: argparse.Namespace) -> int:
     """bond mcp: serve the authoring tools over stdio, which carries the protocol, so problems go to stderr."""
     try:
-        _require("mcp", "bond[mcp]")
+        _require("mcp", "mcp")
         from .local.grants import GrantedWorkspaces
         from .local.grants import create_server as grant_server
         from .mcp.server import create_server
@@ -402,12 +402,12 @@ def home_opener(home: LocalWorkspaceRegistry) -> Callable[..., Bond]:
     return open_once
 
 
-def _require(module: str, package: str) -> ModuleType:
+def _require(module: str, extra: str) -> ModuleType:
     """Import a module that only some commands need, or say what to install."""
     try:
         return importlib.import_module(module)
     except ImportError:
-        raise ImportError(f"this needs {module}; install it with: pip install '{package}'") from None
+        raise ImportError(f"this needs {module}; install it with: pip install 'bond-provenance[{extra}]'") from None
 
 
 def _is_loopback(host: str) -> bool:

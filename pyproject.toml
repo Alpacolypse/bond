@@ -1,14 +1,24 @@
 [project]
-name = "bond"
+name = "bond-provenance"  # imported as `bond`; the name bond is taken on PyPI
 version = "0.1.0"
 description = "An engine that lets agents write documents citing exactly where every word came from."
 readme = "README.md"
-license = "LicenseRef-Proprietary"
-license-files = ["LICENSE"]
+license = "Apache-2.0"
+# the second covers the JavaScript bundled into the built views; `npm run build` in ui/ writes it
+license-files = ["LICENSE", "src/bond/static/*/THIRD_PARTY_LICENSES.md"]
 authors = [
     { name = "Anuj Iravane" }
 ]
 requires-python = ">=3.12"
+keywords = ["agents", "citations", "documents", "mcp", "provenance"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
 dependencies = [
     "markdown-it-py>=4.2.0",
     "pydantic>=2.10",
@@ -29,12 +39,21 @@ mcp = [
     "mcp>=2.3.0",
 ]
 
+[project.urls]
+Repository = "https://github.com/Alpacolypse/bond"
+Documentation = "https://github.com/Alpacolypse/bond/tree/main/docs"
+Issues = "https://github.com/Alpacolypse/bond/issues"
+Releases = "https://github.com/Alpacolypse/bond/releases"
+
 [project.scripts]
 bond = "bond.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.8.15,<0.9.0"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "bond"
 
 [dependency-groups]
 dev = [

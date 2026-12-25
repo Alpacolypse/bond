@@ -9,7 +9,7 @@ from jsonschema.protocols import Validator
 from referencing import Registry, Resource
 
 SCHEMA = Path(__file__).parents[1] / "spec" / "manifest-v4.schema.json"
-SCHEMA_ID = "https://raw.githubusercontent.com/Alpacolypse/bond/main/spec/manifest-v4.schema.json"
+SCHEMA_ID = "https://raw.githubusercontent.com/Alpacolypse/bond/manifest-v4/spec/manifest-v4.schema.json"
 VECTOR = json.loads((Path(__file__).parent / "fixtures" / "manifest_v4.json").read_bytes())
 
 

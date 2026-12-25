@@ -1,0 +1,107 @@
+# Push the tag v<version> to release that commit to PyPI and as a GitHub release, once a person approves it. Run it by
+# hand to rehearse: it builds and tests the same files, and publishes nothing.
+#
+# There are no registry tokens: PyPI trusts this file and its environment by name. npm would too; it's off until the
+# repository variable NPM_PUBLISH is true.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  # Everything that runs dependencies' code happens here, without the right to publish. Nothing is cached, so another
+  # run can't leave something behind for a release to pick up.
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444  # v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
+        with:
+          enable-cache: false
+      - name: The tag names the version
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(uv version --short)"
+      - name: UI
+        working-directory: ui
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Python
+        run: |
+          uv sync --locked
+          uv run pytest
+          uv build --out-dir dist/python
+          uv run python packaging/mcpb/build.py --out dist/mcpb
+      - name: Manifest reader
+        working-directory: packages/manifest
+        run: |
+          npm ci
+          npm test
+          mkdir -p ../../dist/npm
+          npm pack --pack-destination ../../dist/npm
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  pypi:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi  # waits for a person's approval
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0  # v5
+        with: { name: dist, path: dist }
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1, which also signs
+        with:
+          packages-dir: dist/python
+
+  github:
+    if: github.event_name == 'push'
+    needs: pypi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0  # v5
+        with: { name: dist, path: dist }
+      - run: gh release create "$GITHUB_REF_NAME" dist/python/* dist/mcpb/* --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
+  # npm trusts a workflow only for a package that already exists, so its first version is published by hand. This stages
+  # a version; a maintainer approves it on npm with 2FA.
+  npm:
+    if: github.event_name == 'push' && vars.NPM_PUBLISH == 'true'
+    needs: pypi
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444  # v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0  # v5
+        with: { name: dist, path: dist }
+      - run: npx -y npm@11.21.3 stage publish ./dist/npm/*.tgz
