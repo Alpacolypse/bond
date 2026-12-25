@@ -407,7 +407,7 @@ def _require(module: str, extra: str) -> ModuleType:
     try:
         return importlib.import_module(module)
     except ImportError:
-        raise ImportError(f"this needs {module}: install Bond with its `{extra}` extra, bond-provenance[{extra}]") from None
+        raise ImportError(f"this needs {module}; install it with: pip install 'bond-provenance[{extra}]'") from None
 
 
 def _is_loopback(host: str) -> bool:
