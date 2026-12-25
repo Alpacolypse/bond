@@ -25,6 +25,8 @@ def test_every_package_has_the_same_version():
         )},
     }
     assert len(set(versions.values())) == 1, versions
+    minor = versions["pyproject.toml"].rpartition(".")[0]
+    assert f"`bond-provenance=={minor}.*`" in (ROOT / "README.md").read_text(encoding="utf-8")
 
 
 def test_the_npm_package_ships_the_same_license():
