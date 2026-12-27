@@ -17,6 +17,28 @@ bond = Bond(backend, workspace)          # the engine on a host's workspace
 
 Everything else, from `search_text` and `trace_provenance` to the agent tools and the viewer, works the same on every host. The protocol is `bond.backend.WorkspaceBackend`, and the [folder host](#the-folder-host) is the one Bond ships.
 
+## Inspect a draft before saving
+
+Use `AuthoringTools.prepare_document` for a complete draft and `prepare_edit` for ordered replacements against the handle returned by `read_document`. Both apply the same policy, markup checks and host validation as writing. Each returns a `PreparedVersion` or a `WriteRejected` with the writer's diagnostics. A dry run still returns only validation results.
+
+```python
+from bond import VersionId, inspection
+from bond.authoring import AuthoringTools, WriteRejected
+
+tools = AuthoringTools(bond)
+pending = await tools.prepare_document("index.md", draft)
+if isinstance(pending, WriteRejected):
+    print(pending.issues)
+else:
+    candidate = VersionId("preview-42")  # choose a fresh ID
+    view = await bond.preview(pending, candidate)
+    pins = await inspection.dependencies(view, candidate)
+    claims = await view.list_citations(candidate)
+    saved = await bond.save_version(pending)
+```
+
+The read-only view lists just the candidate and can trace through the original workspace's readable evidence. Internal references resolve to the candidate ID. The ID must be unused across the readable workspaces. It is local to the preview and reserves nothing. Use the ID returned by the host for subsequent references. The host still checks the base at save time if it enforces edit conflicts.
+
 ## Version IDs
 
 A **version ID** is the host's own name for a version: an artifact version ID, an object key with a version id, a content hash, a row id. Bond asks one thing of it: **a version ID never changes what it names.** Citations rest on version IDs, so a host that rewrites what a version ID names breaks what cites it; Bond catches that (a [pin](#pins) no longer matches), never trusts it.

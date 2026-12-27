@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 from .. import inspection
@@ -35,6 +36,7 @@ from ..models import (
     Format,
     Issue,
     IssueCode,
+    PreparedVersion,
     VersionId,
     WriteError,
 )
@@ -316,6 +318,34 @@ async def write_document(
     otherwise is reformatted by its first write. With dry_run, nothing is written: the issues are what a write would
     find, the host's included.
     """
+    result = await _prepare_document(bond, document_name, draft, base_version_handle, policy=policy, format=format)
+    return await _finish(bond, result, dry_run)
+
+
+@dataclass(frozen=True)
+class _Pending:
+    """Keep draft coordinates available if the host refuses the final save."""
+
+    output: PreparedVersion
+    compiled: Compiled
+    codec: Codec
+    label: str
+
+
+@one_view
+async def prepare_document(
+    bond: Bond, document_name: str | None, draft: str, base_version_handle: str | None = None, *,
+    policy: CitationPolicy, format: Format | None = None,
+) -> PreparedVersion | WriteRejected:
+    """Compile and check an authored draft without calling the host's save operation."""
+    result = await _prepare_document(bond, document_name, draft, base_version_handle, policy=policy, format=format)
+    return result if isinstance(result, WriteRejected) else result.output
+
+
+async def _prepare_document(
+    bond: Bond, document_name: str | None, draft: str, base_version_handle: str | None, *,
+    policy: CitationPolicy, format: Format | None = None,
+) -> _Pending | WriteRejected:
     base_version: VersionId | None = None
     if base_version_handle is None:
         named = None if document_name is None else from_suffix(PurePosixPath(document_name).suffix)
@@ -344,11 +374,20 @@ async def write_document(
     try:
         output = await bond.prepare_version(compiled.content, citations, format=fmt, policy=policy, document_name=document_name,
                                   base_version_id=base_version)
-        if dry_run:
-            return WriteValidationSuccess()
-        version = await bond.save_version(output)
-    except WriteError as e:  # every issue the write would be refused for, the host's included
+    except WriteError as e:
         return WriteRejected(_explain(e.issues, compiled, codec, label))
+    return _Pending(output, compiled, codec, label)
+
+
+async def _finish(bond: Bond, result: _Pending | WriteRejected, dry_run: bool) -> WriteResult:
+    if isinstance(result, WriteRejected):
+        return result
+    if dry_run:
+        return WriteValidationSuccess()
+    try:
+        version = await bond.save_version(result.output)
+    except WriteError as e:
+        return WriteRejected(_explain(e.issues, result.compiled, result.codec, result.label))
     whole = ContentRef(version, WholeVersionLocator())
     return WriteSuccess(await _handle(bond, whole), (await bond.check_source_chains(whole, max_references=SUPPORT_LIMIT)).status,
                    await inspection.list_document_names(bond, version))
@@ -364,6 +403,22 @@ async def edit_document(
     The edits apply to what read_document(include_citation_markup=True) showed for that base. Every edit must apply and the result must pass the
     policy, or nothing is written.
     """
+    result = await _prepare_edit(bond, document_name, edits, base_version_handle, policy=policy)
+    return await _finish(bond, result, dry_run)
+
+
+@one_view
+async def prepare_edit(
+    bond: Bond, document_name: str | None, edits: Sequence[Edit], base_version_handle: str, *, policy: CitationPolicy,
+) -> PreparedVersion | WriteRejected:
+    """Apply edits to the exact base and check the resulting document without saving."""
+    result = await _prepare_edit(bond, document_name, edits, base_version_handle, policy=policy)
+    return result if isinstance(result, WriteRejected) else result.output
+
+
+async def _prepare_edit(
+    bond: Bond, document_name: str | None, edits: Sequence[Edit], base_version_handle: str, *, policy: CitationPolicy,
+) -> _Pending | WriteRejected:
     started = await _whole_version(bond, base_version_handle, document_name)
     if isinstance(started, Problem):
         return WriteRejected([started.message])
@@ -383,7 +438,7 @@ async def edit_document(
             text = applied
     if problems:
         return WriteRejected(problems)
-    return await write_document(bond, document_name, text, base_version_handle, policy=policy, dry_run=dry_run)
+    return await _prepare_document(bond, document_name, text, base_version_handle, policy=policy)
 
 
 async def _whole_version(bond: Bond, base_version_handle: str, document_name: str | None) -> VersionId | Problem:

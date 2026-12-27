@@ -6,10 +6,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from ..engine import Bond
-from ..models import Format
+from ..models import Format, PreparedVersion
 from ..policies import CitationPolicy
 from . import operations
-from .models import DocumentReadResult, DocumentSummary, Edit, ProvenanceTrace, SearchMatch, WriteResult
+from .models import DocumentReadResult, DocumentSummary, Edit, ProvenanceTrace, SearchMatch, WriteRejected, WriteResult
 
 
 @dataclass(frozen=True)
@@ -52,6 +52,20 @@ class AuthoringTools:
 
     async def trace_provenance(self, citation_handle: str, max_display_spans: int = 30) -> ProvenanceTrace:
         return await operations.trace_provenance(self.bond, citation_handle, max_display_spans)
+
+    async def prepare_document(
+        self, document_name: str | None, draft: str, base_version_handle: str | None = None, *, format: Format | None = None
+    ) -> PreparedVersion | WriteRejected:
+        """Return checked content and manifest for a host to inspect or save."""
+        return await operations.prepare_document(
+            self.bond, document_name, draft, base_version_handle, policy=self.policy, format=format
+        )
+
+    async def prepare_edit(
+        self, document_name: str | None, edits: Sequence[Edit], base_version_handle: str
+    ) -> PreparedVersion | WriteRejected:
+        """Prepare the complete result of an ordered edit without saving."""
+        return await operations.prepare_edit(self.bond, document_name, edits, base_version_handle, policy=self.policy)
 
     async def write_document(
         self,

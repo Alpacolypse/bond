@@ -13,6 +13,7 @@ from collections.abc import Awaitable, Callable, Coroutine, Iterable, Sequence
 from contextlib import ExitStack
 from dataclasses import dataclass, replace
 from typing import Any, Concatenate
+from uuid import uuid4
 
 from . import citation_validation, parse_cache, workspace_queries
 from .backend import WorkspaceBackend, WriteValidator
@@ -30,6 +31,7 @@ from .locators import (
 )
 from .manifest import manifest
 from .models import (
+    SELF,
     Citation,
     CitationCoverage,
     CitationKind,
@@ -57,6 +59,7 @@ from .models import (
 )
 from .parsers.base import Malformed, Match, ParsedDoc
 from .policies import REQUIRE_CITATION_COVERAGE, CitationPolicy
+from .preview import PreviewBackend
 from .source_chains import check_source_chains, partition, walk
 from .workspace_reader import WorkspaceReader
 
@@ -328,6 +331,21 @@ class Bond:
         if issues:
             raise WriteError(issues)
         return output
+
+    @one_view
+    async def preview(self, prepared_version: PreparedVersion, version_id: VersionId) -> Bond:
+        """Open a checked draft under a fresh ID for inspection before publication.
+
+        Only the draft is listed. Its evidence remains readable through this workspace and its
+        links. The preview cannot save, and the ID is neither reserved nor added to the host.
+        """
+        if not version_id or version_id == SELF or await self._owner(version_id) is not None:
+            raise ValueError("A preview requires a fresh version ID")
+        return Bond(
+            PreviewBackend(version_id, prepared_version),
+            WorkspaceInfo(f"preview_{uuid4().hex}", "preview"),
+            readable_workspaces=[self],
+        )
 
     async def save_version(self, prepared_version: PreparedVersion) -> VersionId:
         """Hand a version prepare_version() made to the host to keep, and return the ref it is kept under. Raises WriteError
