@@ -245,6 +245,20 @@ class ProvenanceTrace:
         return [e for e in self.edges if e.node == node]
 
 
+@dataclass(frozen=True)
+class CitationTrace:
+    """One declaration with the trace of its subject and origins grouped by direct target.
+
+    The subject trace includes all overlapping claims. Each target's origins contain only
+    reachable SOURCE nodes under that target, in breadth-first order. An empty tuple means
+    no source was reached. Consult the trace for gaps, unreachable versions and limits.
+    """
+
+    citation: StoredCitation
+    trace: ProvenanceTrace
+    origins: dict[ContentRef, tuple[ContentRef, ...]]
+
+
 # --- errors ------------------------------------------------------------------
 
 

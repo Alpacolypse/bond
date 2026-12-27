@@ -11,14 +11,15 @@ from __future__ import annotations
 import functools
 from collections.abc import Awaitable, Callable, Coroutine, Iterable, Sequence
 from contextlib import ExitStack
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any, Concatenate
 from uuid import uuid4
 
-from . import citation_validation, parse_cache, workspace_queries
+from . import citation_validation, workspace_queries
 from .backend import WorkspaceBackend, WriteValidator
 from .formats import parse, sniff, spec
 from .ids import citation_id, hash_bytes
+from .locator_index import LocatorIndex
 from .locators import (
     JsonLocator,
     Locator,
@@ -35,6 +36,7 @@ from .models import (
     Citation,
     CitationCoverage,
     CitationKind,
+    CitationTrace,
     ContentRef,
     Dependency,
     DocumentEntry,
@@ -479,8 +481,37 @@ class Bond:
         The trace's support is check_support's report of the same walk. Raises
         ValueError if ref's locator isn't valid in its version.
         """
+        return await self._trace(_Graph(self), content_ref, max_depth, max_references)
+
+    @one_view
+    async def trace_version(
+        self, version_id: VersionId, max_depth: int | None = None, max_references: int = 1000,
+    ) -> list[CitationTrace]:
+        """Trace each declared claim in reading order. Each subject gets its own traversal budget.
+
+        Shared reads and locator indexes last only for this call. For each distinct subject,
+        the trace is equivalent to trace_provenance on that span, including overlapping claims.
+        """
+        if max_references < 1 or (max_depth is not None and max_depth < 0):
+            raise ValueError("max_references must be positive and max_depth non-negative or None")
+        graph = _Graph(self)
+        citations = await self.list_citations(version_id)
+        graph.index(version_id, citations)
+        traces: dict[ContentRef, ProvenanceTrace] = {}
+        results = []
+        for citation in citations:
+            ref = ContentRef(version_id, citation.subject)
+            if ref not in traces:
+                traces[ref] = await self._trace(graph, ref, max_depth, max_references)
+            trace = traces[ref]
+            results.append(CitationTrace(citation, trace, _origins(citation, trace)))
+        return results
+
+    async def _trace(
+        self, graph: _Graph, content_ref: ContentRef, max_depth: int | None, max_references: int,
+    ) -> ProvenanceTrace:
         await self._check_ref(content_ref)
-        walked = await walk(_Graph(self), content_ref, max_depth, max_references)
+        walked = await walk(graph, content_ref, max_depth, max_references)
         nodes, edges, complete = walked.nodes, walked.edges, walked.traversal_complete
         owners = {v: await self._owner(v) for v in dict.fromkeys(n.version_id for n in nodes)}
         unreachable = frozenset(v for v, owner in owners.items() if owner is None)
@@ -607,7 +638,7 @@ class Bond:
         engine in the process, by the bytes' sha256 (bond.parse_cache), and bytes that don't hash to it are malformed."""
         owner = await self._held(version)
         stored = await owner._version(version)
-        loaded = parse_cache.parsed(stored.content_hash, stored.format, await owner._source.read_bytes(version))
+        loaded = await owner._source.parsed_content(stored)
         return Malformed("its blob is missing") if loaded is None else loaded
 
     async def _doc(self, version: VersionId) -> ParsedDoc:
@@ -631,11 +662,35 @@ class Bond:
         return (await self._doc(ref.version_id)).locator_problem(ref.locator)
 
 
+def _origins(citation: StoredCitation, trace: ProvenanceTrace) -> dict[ContentRef, tuple[ContentRef, ...]]:
+    """Group source nodes by the evidence of this declaration, even if another overlaps it."""
+    sources: set[ContentRef] = set()
+    children: dict[ContentRef, list[ContentRef]] = {}
+    for edge in trace.edges:
+        if edge.citation.kind is CitationKind.SOURCE:
+            sources.add(edge.node)
+        else:
+            children.setdefault(edge.node, []).extend(edge.citation.evidence_refs)
+    order = {node: i for i, node in enumerate(trace.nodes)}
+    origins = {}
+    for target in dict.fromkeys(citation.evidence_refs):
+        reached = {target}
+        pending = [target]
+        while pending:
+            for child in children.get(pending.pop(), ()):
+                if child not in reached:
+                    reached.add(child)
+                    pending.append(child)
+        origins[target] = tuple(sorted(reached & sources, key=order.__getitem__))
+    return origins
+
+
 @dataclass(frozen=True)
 class _Graph:
     """A workspace as a support check reads it (support.Graph)."""
 
     bond: Bond
+    indexes: dict[VersionId, LocatorIndex[StoredCitation]] = field(default_factory=dict)
 
     async def parsed(self, version: VersionId) -> ParsedDoc | None:
         """None for a version no reachable workspace holds, or whose bytes its host no longer has (a folder keeps
@@ -645,8 +700,13 @@ class _Graph:
         loaded = await self.bond._loaded(version)
         return None if isinstance(loaded, Malformed) else loaded
 
-    async def list_citations(self, version_id: VersionId) -> list[StoredCitation]:
-        return await self.bond.list_citations(version_id)
+    def index(self, version: VersionId, citations: list[StoredCitation]) -> None:
+        self.indexes[version] = LocatorIndex((c.subject, c) for c in citations)
+
+    async def citations_at(self, ref: ContentRef) -> list[StoredCitation]:
+        if ref.version_id not in self.indexes:
+            self.index(ref.version_id, await self.bond.list_citations(ref.version_id))
+        return self.indexes[ref.version_id].matching(ref.locator)
 
     async def prefetch(self, versions: Sequence[VersionId]) -> None:
         await self.bond._prefetch(versions, blobs=True)
@@ -721,7 +781,10 @@ def _support_cycles(citations: list[tuple[int, Citation]]) -> list[list[int]]:
 
 def _self_support_graph(citations: list[tuple[int, Citation]]) -> dict[int, list[int]]:
     """For each citation, the citations of the same version it rests on."""
+    if not any(isinstance(s, DraftRef) for _, c in citations for s in c.evidence_refs):
+        return {i: [] for i, _ in citations}
+    index = LocatorIndex((c.subject, i) for i, c in citations)
     return {
-        i: [j for s in c.evidence_refs if isinstance(s, DraftRef) for j, o in citations if overlaps(o.subject, s.locator)]
+        i: [j for s in c.evidence_refs if isinstance(s, DraftRef) for j in index.matching(s.locator)]
         for i, c in citations
     }

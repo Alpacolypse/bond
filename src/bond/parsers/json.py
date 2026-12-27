@@ -175,14 +175,19 @@ class JsonDoc:
     def claims(self) -> list[Locator]:
         return [JsonLocator(path) for path, v in self._leaves() if v is not None and v != ""]
 
-    def _outside(self, paths: set[tuple[int, ...]]) -> Iterator[tuple[tuple[int, ...], JsonValue]]:
+    def _outside(self, paths: set[tuple[int, ...]], under: tuple[int, ...] = ()) -> Iterator[tuple[tuple[int, ...], JsonValue]]:
         """Yield nonempty leaves outside whole-value citations in document order.
 
         Nodes are in preorder. Once a container is covered, every deeper node up to its
         next sibling or ancestor's sibling belongs to it. No per-leaf scan of the citations.
         """
+        if under not in self._by_path or any(under[:i] in paths for i in range(len(under))):
+            return
         skip_depth = None
-        for path, _, value in self._nodes:
+        for i in range(self._by_path[under][0], len(self._nodes)):
+            path, _, value = self._nodes[i]
+            if path[:len(under)] != under:
+                break
             if skip_depth is not None:
                 if len(path) > skip_depth:
                     continue
@@ -210,9 +215,7 @@ class JsonDoc:
                     spans.setdefault(c.position_path, []).append(c.span)
         under = within.position_path if isinstance(within, JsonLocator) else ()
         gaps: list[Locator] = []
-        for path, v in self._outside(whole):
-            if path[: len(under)] != under:
-                continue
+        for path, v in self._outside(whole, under):
             ranges = spans.get(path)
             if not ranges:  # nothing cites any of it: the gap is the whole value
                 if not isinstance(v, str) or _WORD.search(v):

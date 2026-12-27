@@ -159,3 +159,18 @@ for item in await resolve_citations(workspace, version_id):
 The result follows claim reading order and preserves each citation's support order. A self-reference points to the owning version with no external pin. External evidence resolves against the nearest reachable record. An absent target returns `UNREACHABLE`. A changed kind or digest returns `PIN_MISMATCH`. Neither supplies a replacement version. Missing required manifests and decoding errors propagate to the caller.
 
 Resolution compares direct pins. It reads source bytes and derived manifests in batches. Use `verify_provenance` to check the content of derived versions, citation IDs, locators and the rest of the chain.
+
+## Trace every citation in a version
+
+```python
+for row in await bond.trace_version(version_id):
+    print(row.citation.id, row.trace.traversal_complete)
+    for direct, sources in row.origins.items():
+        print(direct, sources)
+```
+
+Rows follow citation reading order. Each row carries the same trace as `trace_provenance` on the claim's span. A trace includes other citations overlapping that span. The origins map starts from just this citation's direct targets and follows each to the precise references where the walk reached a source declaration. Several targets can lead to the same source.
+
+An empty tuple means no source was reached for that target. A declaration with no direct targets has an empty map. Inspect `trace.source_chains`, `trace.unreachable` and `trace.traversal_complete` separately. A complete traversal can find gaps or missing evidence. Structural support does not establish whether a statement is true.
+
+The `max_depth` and `max_references` bounds apply to each subject independently. Reads, integrity checks and locator indexes are shared within the operation. Call this on a [preview](hosts.md#inspect-a-draft-before-saving) to inspect a prepared version before publishing it.
