@@ -62,14 +62,9 @@ Use instructions appropriate for that workspace. The default `INSTRUCTIONS` assu
 Use `workspace_tools` if the host needs to check a draft, store other data alongside it, or include it in a larger transaction. Register the same six names once. The host supplies an authorized workspace on each call. A write or edit takes one agent call.
 
 ```python
-from pydantic import BaseModel, Field
-
 from bond.tools import PreparedWrite, workspace_tools
 
-class Details(BaseModel, extra="forbid"):
-    title: str = Field(min_length=1)
-
-tools = {t.name: t for t in workspace_tools(metadata=Details, formats={"markdown", "json"})}
+tools = {t.name: t for t in workspace_tools()}
 for tool in tools.values():
     register_tool(name=tool.name, description=tool.description, input_schema=tool.input_schema)
 
@@ -77,29 +72,53 @@ async def call_tool(bond, name, arguments):
     tool = tools[name]
     result = await tool.invoke(bond, arguments)
     if isinstance(result, PreparedWrite):
-        await check_draft(result.version, result.metadata)
+        await check_draft(result.version)
         if result.dry_run:
             return {"status": "checked"}
-        return await publish(result.version, result.metadata)
+        return await publish(result.version)
     return tool.serialize_result(result)
 ```
 
 Here `check_draft` and `publish` are host functions. The first runs without side effects. The second checks permission and the current base at commit time, stores the bytes and manifest together, and returns the host's agent-facing response. Only the host knows when a write has succeeded. `invoke` never calls `save_version`, even on a writable backend.
 
-For example, the agent can call `write_document` with these arguments under the default citation policy.
+Reads and `WriteRejected` results serialize normally. `PreparedWrite` is private to the host, including for dry runs. The host can [preview the version](hosts.md#inspect-a-draft-before-saving) before deciding what to return. For subsequent edits the agent can obtain the published version's handle from `read_document`.
 
-```json
-{
-  "document_name": "notes.md",
-  "draft": "<bond:cite kind='unsourced'>Review</bond:cite>",
-  "metadata": {"title": "Meeting notes"}
-}
+### Adding arguments to a write or edit
+
+If the agent needs to supply an extra field, subclass `WriteDocumentArgs` or `EditDocumentArgs` for that tool. Replace that tool's registration with the subclass's JSON schema and validate the arguments once. Call `prepare` directly on that instance. The other tools can keep using `invoke`.
+
+```python
+from pydantic import Field
+
+from bond.authoring import WriteRejected
+from bond.tools import WriteDocumentArgs
+
+class NamedWrite(WriteDocumentArgs):
+    title: str = Field(min_length=1)
+
+async def write_notes(bond, arguments):
+    request = NamedWrite.model_validate(arguments)
+    result = await request.prepare(bond)
+    if isinstance(result, WriteRejected):
+        return tools["write_document"].serialize_result(result)
+    await check_draft(result.version)
+    if result.dry_run:
+        return {"status": "checked"}
+    return await publish(result.version, title=request.title)
+
+register_tool(
+    name="write_document",
+    description="Submit a draft with a title.",
+    input_schema=NamedWrite.model_json_schema(),
+    handler=write_notes,
+)
 ```
 
-- `metadata` is optional at registration. When configured, every whole draft requires a `metadata` object matching that Pydantic model. The host receives the validated model alongside the version. Metadata stays out of the document and manifest. Edits carry `metadata=None` so the host can retain the existing values.
-- Treat metadata as agent input. Keep trusted values such as the acting user and permissions in the request context.
-- `policy` defaults to `AGENT_POLICY`. `formats` limits writes, including inferred and inherited formats. Existing sources in other formats remain readable.
-- Reads and `WriteRejected` results serialize normally. `PreparedWrite` is private to the host, including for dry runs. The host can [preview the version](hosts.md#inspect-a-draft-before-saving) before deciding what to return. For subsequent edits the agent can obtain the published version's handle from `read_document`.
+For example, the agent can send `{"document_name": "notes.md", "title": "Meeting notes", "draft": "<bond:cite kind='unsourced'>Review</bond:cite>"}`. The title stays on the request. Only Bond's fields participate in preparing the content and manifest. Keep trusted values such as the acting user and permissions in the request context.
+
+Handle Pydantic's `ValidationError` at the call to `model_validate`. When returning errors to the agent, report field locations and error types without echoing the submitted values.
+
+Both `workspace_tools` and `prepare` default to `AGENT_POLICY` and all writable formats. Pass any custom `policy` and `formats` directly to `prepare` when using a subclass. To advertise a narrower set, also narrow the subclass's `format` field. Bond checks the resolved format even when inferred from a draft or inherited from the edit base. Existing sources in other formats remain readable.
 
 ## Calling authoring operations from Python
 

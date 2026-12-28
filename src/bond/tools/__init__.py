@@ -4,9 +4,9 @@ from ..authoring.models import ToolError
 from .catalog import TOOLS
 from .definitions import ToolDefinition, ToolHints
 from .instructions import INSTRUCTIONS, instructions
-from .workspace import PreparedWrite, WorkspaceTool, workspace_tools
+from .workspace import EditDocumentArgs, PreparedWrite, WorkspaceTool, WriteDocumentArgs, workspace_tools
 
 __all__ = [
-    "INSTRUCTIONS", "TOOLS", "PreparedWrite", "ToolDefinition", "ToolError", "ToolHints", "WorkspaceTool",
-    "instructions", "workspace_tools",
+    "INSTRUCTIONS", "TOOLS", "EditDocumentArgs", "PreparedWrite", "ToolDefinition", "ToolError", "ToolHints", "WorkspaceTool",
+    "WriteDocumentArgs", "instructions", "workspace_tools",
 ]
