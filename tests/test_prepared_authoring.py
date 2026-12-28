@@ -106,3 +106,50 @@ async def test_internal_support_is_local_to_each_preview(log):
         trace = await preview.trace_provenance(ContentRef(version, second))
         assert trace.nodes == [ContentRef(version, second), ContentRef(version, first)]
     assert await log.list_documents() == []
+
+
+async def test_exact_base_matches_handle_without_enumerating_handle_candidates(bond, monkeypatch):
+    tools = AuthoringTools(bond)
+    handle = written(await tools.write_document("todo.md", '<bond:cite kind="unsourced">Buy milk</bond:cite>')).version_handle
+    version = await bond.resolve_version_id("todo.md")
+    changes = [Edit("milk", "tea")]
+    draft = '<bond:cite kind="unsourced">Buy tea</bond:cite>'
+    expected = await prepare_edit(bond, "todo.md", changes, handle)
+    assert isinstance(expected, PreparedVersion) and expected.base_version_id == version
+
+    async def no_scan(bond):
+        pytest.fail("an exact base should not need a handle search")
+
+    monkeypatch.setattr(inspection, "refs", no_scan)
+    assert await prepare_edit(bond, "todo.md", changes, base_version_id=version) == expected
+    assert await prepare_document(bond, None, draft, base_version_id=version) == expected
+    assert isinstance(await prepare_document(bond, "todo.md", "uncited", base_version_id=version), WriteRejected)
+    assert await bond.resolve_version_id("todo.md") == version
+
+
+async def test_ambiguous_missing_and_unavailable_bases_are_refused(bond):
+    version = await ingest(bond, "book.md", b"Amber")
+    handle = (await AuthoringTools(bond).read_document("book.md")).version_handle
+    changes = [Edit("Amber", "Honey")]
+    draft = '<bond:cite kind="unsourced">Honey</bond:cite>'
+    for base, exact in [(handle, version), (None, VersionId("absent"))]:
+        for result in [
+            await prepare_document(bond, "book.md", draft, base, base_version_id=exact),
+            await prepare_edit(bond, "book.md", changes, base, base_version_id=exact),
+        ]:
+            assert isinstance(result, WriteRejected) and "base_version_id" in result.issues[0]
+    assert isinstance(await prepare_edit(bond, "book.md", changes), WriteRejected)
+
+
+async def test_exact_base_preserves_host_conflict_checks(bond):
+    first = await ingest(bond, "first.md", b"Milk")
+    second = await ingest(bond, "second.md", b"Tea")
+    draft = '<bond:cite kind="unsourced">Coffee</bond:cite>'
+    mismatch = await prepare_document(bond, "first.md", draft, base_version_id=second)
+    assert isinstance(mismatch, WriteRejected)
+    pending = await prepare_document(bond, "first.md", draft, base_version_id=first)
+    assert isinstance(pending, PreparedVersion)
+    newer = await ingest(bond, "first.md", b"Juice", replace=True)
+    with pytest.raises(WriteError):
+        await bond.save_version(pending)
+    assert await bond.resolve_version_id("first.md") == newer
