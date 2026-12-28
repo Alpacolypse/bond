@@ -1,15 +1,17 @@
 """The six document tools exposed to agents in every framework."""
 
 import json
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from pydantic import Field
 
 from ..authoring import DocumentReadResult, DocumentSummary, Edit, ProvenanceTrace, SearchMatch, ToolError, WriteResult
+from ..jsonvalue import JsonObject, JsonValue
 from ..models import Format
 from .context import ToolContext
 from .definitions import ToolDefinition, ToolHints
 
+type Draft = str | JsonObject | list[JsonValue]
 WritableFormat = Literal["markdown", "json", "csv", "tsv", "srg"]
 PositiveLimit = Annotated[int, Field(ge=1)]
 
@@ -69,7 +71,7 @@ async def trace_provenance(
 
 
 async def write_document(
-    context: ToolContext, workspace: str, draft: str | dict[str, Any] | list[Any], document_name: str | None = None,
+    context: ToolContext, workspace: str, draft: Draft, document_name: str | None = None,
     base_version_handle: str | None = None, dry_run: bool = False, format: WritableFormat | None = None,
 ) -> WriteResult:
     """Write a whole draft with inline citations, or validate it with dry_run=true.
@@ -84,9 +86,7 @@ async def write_document(
     return await context.tools(workspace).write_document(document_name, text, base_version_handle, dry_run, fmt)
 
 
-def _draft_text(
-    draft: str | dict[str, Any] | list[Any], format: WritableFormat | None,
-) -> tuple[str, Format | None]:
+def _draft_text(draft: Draft, format: WritableFormat | None) -> tuple[str, Format | None]:
     """Normalize the JSON tool input for both direct saves and host-managed writes."""
     if not isinstance(draft, str):
         if format not in (None, "json"):

@@ -119,6 +119,15 @@ async def test_checked_json_and_dry_runs_reach_the_host_without_saving(log):
     assert json.loads(edit.version.data) == {"title": "Library"}
 
 
+async def test_native_json_array_preserves_nested_values(log):
+    write = next(t for t in workspace_tools(policy=ALLOW_UNCOVERED_CONTENT) if t.name == "write_document")
+    draft = [{"items": [None, True, 2, 1.5, "3"]}]
+    pending = await write.invoke(log, {"draft": draft})
+    assert isinstance(pending, PreparedWrite)
+    assert pending.version.format is Format.JSON
+    assert json.loads(pending.version.data) == draft
+
+
 async def test_policy_and_format_limits_apply_even_when_inferred(bond):
     default = {t.name: t for t in workspace_tools()}
     assert isinstance(await default["write_document"].invoke(bond, {
@@ -154,6 +163,7 @@ async def test_metadata_and_arguments_are_validated_before_backend_access():
     args = {"draft": "private", "metadata": {"title": "Review"}, "base_version_handle": "1234"}
     for invalid in [
         {"metadata": {"title": "_private"}}, {"metadata": {}}, {"metadata": {"title": "abc", "user": "private"}},
+        {"draft": [{"value": object()}]},
         {"workspace": "private"}, {"policy": {}}, {"format": "json"}, {"publish": True},
     ]:
         with pytest.raises(ToolError, match="Invalid arguments") as exc:
