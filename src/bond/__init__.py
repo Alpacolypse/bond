@@ -23,6 +23,7 @@ from .models import (
     WriteError,
 )
 from .policies import ALLOW_UNCOVERED_CONTENT, REQUIRE_CITATION_COVERAGE, CitationPolicy
+from .snapshot import DerivedVersion, Source
 
 __all__ = [
     "ALLOW_UNCOVERED_CONTENT",
@@ -40,7 +41,9 @@ __all__ = [
     "PdfLocator",
     "CitationPolicy",
     "ContentRef",
+    "DerivedVersion",
     "DraftRef",
+    "Source",
     "SourceChainStatus",
     "TextLocator",
     "UnknownDocumentName",
