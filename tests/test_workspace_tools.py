@@ -228,6 +228,16 @@ async def test_arguments_are_validated_before_backend_access():
         await tools["edit_document"].invoke(bond, {"edits": [{"old": "private"}], "base_version_handle": "1234"})
 
 
+async def test_write_flags_require_json_booleans(bond):
+    tools = {t.name: t for t in workspace_tools()}
+    with pytest.raises(ToolError, match="dry_run"):
+        await tools["write_document"].invoke(bond, {"draft": "Review", "dry_run": "no"})
+    with pytest.raises(ToolError, match="edits.0.replace_all"):
+        await tools["edit_document"].invoke(bond, {
+            "base_version_handle": "1234", "edits": [{"old": "A", "new": "B", "replace_all": "yes"}],
+        })
+
+
 async def test_an_invocation_keeps_backend_errors_and_workspace_scope(tmp_path):
     failure = ValidationError.from_exception_data("Backend", [{"type": "missing", "loc": ("key",), "input": {}}])
 

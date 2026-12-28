@@ -81,6 +81,8 @@ async def call_tool(bond, name, arguments):
 
 Here `check_draft` and `publish` are host functions. The first runs without side effects. The second checks permission and the current base at commit time, stores the bytes and manifest together, and returns the host's agent-facing response. Only the host knows when a write has succeeded. `invoke` never calls `save_version`, even on a writable backend.
 
+Pass JSON booleans for `dry_run` and `replace_all`. Strings such as `"yes"` are rejected.
+
 Reads and `WriteRejected` results serialize normally. `PreparedWrite` is private to the host, including for dry runs. The host can [preview the version](hosts.md#inspect-a-draft-before-saving) before deciding what to return. For subsequent edits the agent can obtain the published version's handle from `read_document`.
 
 ### Adding arguments to a write or edit

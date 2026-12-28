@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Literal
 
-from pydantic import ConfigDict, with_config
+from pydantic import ConfigDict, StrictBool, with_config
 
 from ..models import BondError, CitationKind, Format, SourceChainReason, SourceChainStatus, VersionId
 
@@ -154,7 +154,7 @@ class Edit:
     """The text to replace, exactly as the draft has it; it must occur exactly once, unless replace_all."""
     new: str
     """The text to put in its place."""
-    replace_all: bool = False
+    replace_all: StrictBool = False
     """Replace every occurrence of old instead of exactly one."""
 
 

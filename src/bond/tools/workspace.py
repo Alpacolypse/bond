@@ -4,7 +4,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from typing import Any, get_args
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, StrictBool, ValidationError
 from pydantic.json_schema import JsonSchemaValue
 
 from ..authoring import (
@@ -43,7 +43,7 @@ class WriteDocumentArgs(BaseModel, extra="forbid"):
     draft: Draft
     document_name: str | None = None
     base_version_handle: str | None = None
-    dry_run: bool = False
+    dry_run: StrictBool = False
     format: WritableFormat | None = None
 
 
@@ -53,7 +53,7 @@ class EditDocumentArgs(BaseModel, extra="forbid"):
     edits: list[Edit]
     base_version_handle: str
     document_name: str | None = None
-    dry_run: bool = False
+    dry_run: StrictBool = False
 
 
 type _ReadResult = DocumentReadResult | list[DocumentSummary] | list[SearchMatch] | ProvenanceTrace
