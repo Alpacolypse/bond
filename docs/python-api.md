@@ -46,6 +46,7 @@ The folder must exist. The common one-step operation is `await bond.write_versio
 | `resolve_version_id(document_name)` | A `VersionId`; raises `UnknownDocumentName` when the name is absent. |
 | `read_bytes(version_id)` | Raw bytes in any format. |
 | `read_text(content_ref)` | The selected text, or `None` when the selection has no textual representation, such as a PDF region. |
+| [`resolve_locations(refs, *, offset_unit="codepoint")`](#display-coordinates) | A mapping from each distinct `ContentRef` to its coordinates, or `None` for an unreachable version. |
 | `search_text(phrase, *, document_names=None, within=None, max_results=50)` | `list[SearchMatch]`, each with `content_ref`, `workspace`, `document_names`, `format`, `snippet`, display `context`, `citation_coverage`, and overlapping `kinds`. Searches the local catalog, optionally restricted to document names, or one `ContentRef` supplied as `within`. Those scopes cannot be combined. |
 | `get_citation_coverage(content_ref)` | `CitationCoverage`: the selected `content_ref`, overlapping `citations`, and exact `uncovered` references. Retains each citation's full subject span. No recursive judgment. |
 | `check_source_chains(content_ref, *, max_depth=None, max_references=1000)` | `SourceChainReport`: `status`, per-region outcomes, and issues with reasons and explanatory paths. Recomputed against currently available evidence. |
@@ -115,6 +116,34 @@ Use `TextLocator` for code-point ranges; `JsonLocator(position_path, span=None)`
 `details.locate_pointer(bond, version_id, pointer)` converts a JSON Pointer to a `ContentRef`; `details.pointer(bond, content_ref)` converts back using the version's content. JSON keys never enter canonical manifest locators.
 
 Format inference recognizes PDF, JSON objects/arrays, and Markdown. Explicitly select CSV, TSV, or SRG when writing through the core. The authoring tools also use a document name's suffix. Duplicate JSON keys, nonfinite numbers, and nesting beyond 200 levels are refused. JSON numbers retain their written representation. Table values are decoded cells; the first row is not implicitly a header.
+
+## Display coordinates
+
+Use `resolve_locations` to highlight exact references from search results, citations or provenance traces. It accepts any iterable of `ContentRef` objects. It also works on an unpublished preview.
+
+```python
+from bond.locations import TextLocation
+
+matches = await bond.search_text("written notice")
+locations = await bond.resolve_locations(
+    (match.content_ref for match in matches), offset_unit="utf16"
+)
+for ref, location in locations.items():
+    if isinstance(location, TextLocation):
+        print(ref.version_id, location.span.start, location.span.end, location.span.unit)
+```
+
+Ranges are half-open. The default unit is `"codepoint"`, as in Python strings and Bond locators. Use `"utf16"` for JavaScript string indices. In `"😀x"`, the range of `x` is [1, 2) in code points or [2, 3) in UTF-16. The unit applies only to the returned ranges. Keep the original references for citations and edits.
+
+| Result in `bond.locations` | Coordinates |
+|---|---|
+| `TextLocation` | A `span` in the decoded document text. |
+| `JsonLocation` | A tuple `path` of string keys and integer array indices. The empty tuple addresses the root. An optional `span` addresses part of the decoded string value. |
+| `TableLocation` | Zero-based `row` or `column`, or both for a cell. An optional `span` is relative to the decoded cell. |
+| `PdfLocation` | Zero-based `page_index` and normalized `bbox` measured from the top left. |
+| `WholeVersionLocation` | The version's `format` and, for Markdown and SRG, the full text `span`. |
+
+Resolution uses the exact readable version, including retained history. Each missing or inaccessible version maps to `None` without falling back to a newer version. Invalid locators or units raise `ValueError`. Malformed or missing bytes for a known version raise `UnreadableVersion`. JSON paths can contain document keys. Treat these results as display data with the same access restrictions as the document. Manifests keep their original positional locators.
 
 ## Transcriptions
 

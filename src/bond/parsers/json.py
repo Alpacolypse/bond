@@ -144,6 +144,23 @@ class JsonDoc:
             raise LocatorError(f"json path {list(locator.position_path)} does not exist in the document")
         return format_pointer(node[1])
 
+    def named_path(self, locator: JsonLocator) -> tuple[str | int, ...]:
+        """Resolve positions using the existing pointer index, retaining array indices as integers."""
+        node = self._by_path.get(locator.position_path)
+        if node is None:
+            raise LocatorError(f"json path {list(locator.position_path)} does not exist in the document")
+        parent = self.value
+        path: list[str | int] = []
+        for index, token in zip(locator.position_path, node[1], strict=True):
+            if isinstance(parent, list):
+                path.append(index)
+                parent = parent[index]
+            else:
+                assert isinstance(parent, dict)
+                path.append(token)
+                parent = parent[token]
+        return tuple(path)
+
     def locator_problem(self, locator: Locator) -> str | None:
         if isinstance(locator, WholeVersionLocator):
             return None

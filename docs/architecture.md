@@ -32,6 +32,7 @@ src/bond/
   search_types.py shared search matches and location context, independent of parser implementations
   inspection.py   advanced content reads, locations, excerpts, and JSON Pointer conversion
   formats.py      the format registry: each format's media type, suffixes, sniffing, parser and whether it has text
+  locations.py    display coordinates and batched text offset conversion
   locators.py     locator types (and what each addresses), validation, containment and overlap
   citation_validation.py  validators for each citation kind
   policies.py     policies: what a version must meet beyond integrity (REQUIRE_CITATION_COVERAGE, ALLOW_UNCOVERED_CONTENT, ...)
