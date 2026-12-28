@@ -19,14 +19,16 @@ Everything else, from `search_text` and `trace_provenance` to the agent tools an
 
 ## Inspect a draft before saving
 
-Use `AuthoringTools.prepare_document` for a complete draft and `prepare_edit` for ordered replacements against the handle returned by `read_document`. Both apply the same policy, markup checks and host validation as writing. Each returns a `PreparedVersion` or a `WriteRejected` with the writer's diagnostics. A dry run still returns only validation results.
+An agent can write or edit a document in one call. If your host needs to inspect the checked bytes and citations before saving, use the functions in `bond.authoring` inside the write handler. A tool call with `dry_run=True` returns only validation results.
+
+Use `prepare_document` for a complete draft. It checks citation markup, applies the citation policy and runs the backend's optional validation. It returns a `PreparedVersion` with the content and complete manifest or a `WriteRejected` with the same diagnostics the agent would see.
 
 ```python
 from bond import VersionId, inspection
-from bond.authoring import AuthoringTools, WriteRejected
+from bond.authoring import WriteRejected, prepare_document
 
-tools = AuthoringTools(bond)
-pending = await tools.prepare_document("index.md", draft)
+draft = '<bond:cite kind="unsourced">Draft</bond:cite>'
+pending = await prepare_document(bond, "index.md", draft)
 if isinstance(pending, WriteRejected):
     print(pending.issues)
 else:
@@ -38,6 +40,18 @@ else:
 ```
 
 The read-only view lists just the candidate and can trace through the original workspace's readable evidence. Internal references resolve to the candidate ID. The ID must be unused across the readable workspaces. It is local to the preview and reserves nothing. Use the ID returned by the host for subsequent references. The host still checks the base at save time if it enforces edit conflicts.
+
+For ordered replacements, pass the version handle from the original read to `prepare_edit`. It checks the complete edited draft and returns the same result types. Both functions default to `AGENT_POLICY`. If the agent uses a custom policy, pass it explicitly to both functions.
+
+```python
+from bond import ALLOW_UNCOVERED_CONTENT
+from bond.authoring import AuthoringTools, Edit, prepare_edit
+
+tools = AuthoringTools(bond, policy=ALLOW_UNCOVERED_CONTENT)
+base = await tools.read_document("index.md", include_citation_markup=True)
+edits = [Edit("Draft", "Final")]
+pending = await prepare_edit(bond, "index.md", edits, base.version_handle, policy=tools.policy)
+```
 
 ## Version IDs
 

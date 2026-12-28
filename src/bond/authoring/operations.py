@@ -335,9 +335,13 @@ class _Pending:
 @one_view
 async def prepare_document(
     bond: Bond, document_name: str | None, draft: str, base_version_handle: str | None = None, *,
-    policy: CitationPolicy, format: Format | None = None,
+    policy: CitationPolicy = AGENT_POLICY, format: Format | None = None,
 ) -> PreparedVersion | WriteRejected:
-    """Compile and check an authored draft without calling the host's save operation."""
+    """Check a complete draft and return its content and manifest or the writer's diagnostics.
+
+    Omit base_version_handle for a new document. For a replacement, pass the handle from
+    read_document. The host can inspect the result with Bond.preview before saving it.
+    """
     result = await _prepare_document(bond, document_name, draft, base_version_handle, policy=policy, format=format)
     return result if isinstance(result, WriteRejected) else result.output
 
@@ -409,9 +413,13 @@ async def edit_document(
 
 @one_view
 async def prepare_edit(
-    bond: Bond, document_name: str | None, edits: Sequence[Edit], base_version_handle: str, *, policy: CitationPolicy,
+    bond: Bond, document_name: str | None, edits: Sequence[Edit], base_version_handle: str, *,
+    policy: CitationPolicy = AGENT_POLICY,
 ) -> PreparedVersion | WriteRejected:
-    """Apply edits to the exact base and check the resulting document without saving."""
+    """Apply edits in order to the base draft with citation markup and check the complete result.
+
+    Pass the handle from read_document. As with prepare_document, the host decides when to save.
+    """
     result = await _prepare_edit(bond, document_name, edits, base_version_handle, policy=policy)
     return result if isinstance(result, WriteRejected) else result.output
 

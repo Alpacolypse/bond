@@ -53,8 +53,8 @@ src/bond/
                   read (a PDF's text layer, run by Bond with pypdf; Reducto's parse)
   authoring/      read and write as text with inline citations
     models.py     inputs and results, independent of operation execution
-    operations.py search, read, trace, write, edit, handle resolution and writer-facing errors
-    tools.py      small workspace- and policy-bound AuthoringTools facade
+    operations.py host draft preparation and the operations behind the agent tools
+    tools.py      AuthoringTools binds the six agent tools to one workspace and policy
     codecs.py, drafts.py, markup.py, jsonmarkup.py, tablemarkup.py, handles.py
                   citation-markup compilation/rendering and handle syntax
   tools/          the public agent-tool integration API, independent of any transport
@@ -76,4 +76,4 @@ examples/         case_001.py: the end-to-end example; workspaces.py: a policies
 tests/
 ```
 
-Import implementation types and helpers from the modules that define them. `bond` exposes the engine, `bond.authoring` exposes typed operations bound to one workspace, and `bond.tools` exposes the agent-tool catalog for framework integrations. Bond is in early development: module moves and API changes do not retain compatibility aliases or forwarding modules.
+Import implementation types and helpers from the modules that define them. `bond` exposes the engine. `bond.authoring` exposes `prepare_document` and `prepare_edit` for hosts and `AuthoringTools` for typed agent calls. `bond.tools` exposes the agent-tool catalog for framework integrations. Bond is in early development and does not retain compatibility aliases or forwarding modules across API changes.
