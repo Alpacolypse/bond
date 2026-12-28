@@ -255,11 +255,13 @@ class NoServers(importlib.abc.MetaPathFinder):
             raise ImportError(f"optional server imported: {fullname}")
 
 sys.meta_path.insert(0, NoServers())
-from bond.tools import TOOLS, INSTRUCTIONS
+from bond.tools import TOOLS, INSTRUCTIONS, workspace_tools
 from bond.workspaces import FixedWorkspaces
 assert INSTRUCTIONS
 for tool in TOOLS:
     assert tool.input_schema and tool.output_schema
     tool.bind(FixedWorkspaces({}))
+for tool in workspace_tools():
+    assert tool.input_schema
 '''
     subprocess.run([sys.executable, "-c", script], check=True, capture_output=True, text=True)

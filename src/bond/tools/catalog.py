@@ -80,13 +80,19 @@ async def write_document(
     or successful write. Status is written, refused with issues to fix, or checked for a successful dry
     run. A refused or checked result saves nothing.
     """
+    text, fmt = _draft_text(draft, format)
+    return await context.tools(workspace).write_document(document_name, text, base_version_handle, dry_run, fmt)
+
+
+def _draft_text(
+    draft: str | dict[str, Any] | list[Any], format: WritableFormat | None,
+) -> tuple[str, Format | None]:
+    """Normalize the JSON tool input for both direct saves and host-managed writes."""
     if not isinstance(draft, str):
         if format not in (None, "json"):
             raise ToolError(f"a draft given as a JSON object or array is JSON, not {format}: pass it as text")
         draft, format = json.dumps(draft, ensure_ascii=False), "json"
-    return await context.tools(workspace).write_document(
-        document_name, draft, base_version_handle, dry_run, Format(format) if format is not None else None,
-    )
+    return draft, Format(format) if format is not None else None
 
 
 async def edit_document(

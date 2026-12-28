@@ -1,0 +1,183 @@
+"""The host decides whether and when an agent's checked draft becomes a version."""
+
+import json
+
+import pytest
+from jsonschema import Draft202012Validator
+from pydantic import BaseModel, Field, ValidationError, field_validator
+
+from bond import ALLOW_UNCOVERED_CONTENT, Format, VersionId, WriteError
+from bond.authoring import DocumentReadResult, DocumentSummary, ProvenanceTrace, SearchMatch, WriteRejected
+from bond.tools import TOOLS, PreparedWrite, ToolError, workspace_tools
+from conftest import Log, ingest, local
+
+
+class Details(BaseModel, extra="forbid"):
+    title: str = Field(min_length=1)
+    tags: list[str] = Field(default_factory=list)
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, value: str) -> str:
+        if value.startswith("_"):
+            raise ValueError(f"Reserved title {value}")
+        return value
+
+
+def test_shared_catalog_exposes_only_the_configured_inputs():
+    tools = workspace_tools(metadata=Details, formats={"markdown", "json"})
+    for tool, original in zip(tools, TOOLS, strict=True):
+        assert (tool.name, tool.hints) == (original.name, original.hints)
+        schema = tool.input_schema
+        Draft202012Validator.check_schema(schema)
+        assert not {"workspace", "policy", "context", "formats"} & schema["properties"].keys()
+        if tool.hints.read_only:
+            assert schema == original.workspace_input_schema
+        else:
+            assert set(schema["properties"]) == set(original.workspace_input_schema["properties"]) | (
+                {"metadata"} if tool.name == "write_document" else set()
+            )
+    write = next(t for t in tools if t.name == "write_document")
+    validator = Draft202012Validator(write.input_schema)
+    valid = {"draft": "Hello", "metadata": {"title": "Plan"}}
+    assert validator.is_valid(valid)
+    assert not validator.is_valid({**valid, "format": "csv"})
+    assert not validator.is_valid({**valid, "metadata": {}})
+    assert not validator.is_valid({"draft": "Hello"})
+    # Configuring one host must leave the default catalog untouched.
+    assert "metadata" not in next(t for t in TOOLS if t.name == write.name).input_schema["properties"]
+    with pytest.raises(ValueError):
+        workspace_tools(formats=set())
+
+
+async def test_one_call_prepares_a_cited_write_and_an_edit_without_publishing(bond):
+    tools = {t.name: t for t in workspace_tools(metadata=Details)}
+    await ingest(bond, "book.md", b"Amber")
+    search = tools["search_text"]
+    hits = await search.invoke(bond, {"phrases": ["Amber"]})
+    assert isinstance(hits, list)
+    [hit] = hits
+    assert isinstance(hit, SearchMatch)
+    tag = f'<bond:cite kind="quote" from="{hit.citation_handle}">Amber</bond:cite>'
+    args = {"document_name": "note.md", "draft": tag, "metadata": {"title": "Review"}}
+    write = tools["write_document"]
+    pending = await write.invoke(bond, args)
+    assert isinstance(pending, PreparedWrite) and not pending.dry_run
+    assert pending.metadata == Details(title="Review")
+    assert pending.version.data == b"Amber"
+    assert await bond.find_document("note.md") is None
+    with pytest.raises(TypeError, match="host"):
+        write.serialize_result(pending)
+
+    original = await bond.save_version(pending.version)
+    read = tools["read_document"]
+    doc = await read.invoke(bond, {"document_name": "note.md", "include_citation_markup": True})
+    assert isinstance(doc, DocumentReadResult)
+    serialized = read.serialize_result(doc)
+    assert isinstance(serialized, dict) and serialized["version_handle"] == doc.version_handle
+    trace = await tools["trace_provenance"].invoke(bond, {"citation_handle": doc.version_handle})
+    assert isinstance(trace, ProvenanceTrace) and trace.status == "supported"
+    edit = tools["edit_document"]
+    changes = {"edits": [{"old": "Amber", "new": "Gold"}], "base_version_handle": doc.version_handle}
+    refused = await edit.invoke(bond, changes)
+    assert isinstance(refused, WriteRejected)
+    assert edit.serialize_result(refused) == {"status": "refused", "issues": refused.issues}
+    changes["edits"] = [{"old": "quote", "new": "paraphrase"}, {"old": "Amber", "new": "Gold"}]
+    revised = await edit.invoke(bond, changes)
+    assert isinstance(revised, PreparedWrite) and revised.metadata is None
+    assert revised.version.data == b"Gold" and revised.version.base_version_id == original
+    assert await bond.resolve_version_id("note.md") == original
+
+    # Another writer advances before the host commits this edit.
+    newer = await write.invoke(bond, {**args, "draft": tag + "!", "base_version_handle": doc.version_handle})
+    assert isinstance(newer, PreparedWrite)
+    head = await bond.save_version(newer.version)
+    with pytest.raises(WriteError):
+        await bond.save_version(revised.version)
+    assert await bond.resolve_version_id("note.md") == head
+
+
+async def test_checked_json_and_dry_runs_reach_the_host_without_saving(log):
+    tools = {t.name: t for t in workspace_tools(policy=ALLOW_UNCOVERED_CONTENT, formats={"json"})}
+    write = tools["write_document"]
+    args = {"draft": {"title": "Café"}}
+    result = await write.invoke(log, {**args, "dry_run": True})
+    assert isinstance(result, PreparedWrite) and result.dry_run
+    assert result.version.format is Format.JSON and json.loads(result.version.data) == args["draft"]
+    assert result.metadata is None
+    actual = await write.invoke(log, args)
+    assert isinstance(actual, PreparedWrite) and actual.version == result.version and not actual.dry_run
+    assert not await log.list_documents()
+    # The preview is read-only. An edit can be checked there too.
+    preview = await log.preview(result.version, VersionId("temp"))
+    read = await tools["read_document"].invoke(preview, {"document_name": "temp"})
+    assert isinstance(read, DocumentReadResult)
+    edit = await tools["edit_document"].invoke(preview, {
+        "edits": [{"old": "Café", "new": "Library"}], "base_version_handle": read.version_handle, "dry_run": True,
+    })
+    assert isinstance(edit, PreparedWrite) and edit.dry_run and edit.version.base_version_id == "temp"
+    assert json.loads(edit.version.data) == {"title": "Library"}
+
+
+async def test_policy_and_format_limits_apply_even_when_inferred(bond):
+    default = {t.name: t for t in workspace_tools()}
+    assert isinstance(await default["write_document"].invoke(bond, {
+        "document_name": "draft.md", "draft": "untagged",
+    }), WriteRejected)
+    tools = {t.name: t for t in workspace_tools(policy=ALLOW_UNCOVERED_CONTENT, formats={"markdown"})}
+    book = await bond.write_version(
+        '{"note":"Amber"}', [], format=Format.JSON, document_name="book.json", policy=ALLOW_UNCOVERED_CONTENT,
+    )
+    base = await tools["read_document"].invoke(bond, {"document_name": "book.json"})
+    assert isinstance(base, DocumentReadResult)
+    for args in [
+        {"draft": {}, "document_name": "draft"},
+        {"draft": "{}", "document_name": "draft.json"},
+        {"draft": "{}", "base_version_handle": base.version_handle},
+    ]:
+        with pytest.raises(ToolError, match="Cannot write json"):
+            await tools["write_document"].invoke(bond, args)
+    with pytest.raises(ToolError, match="Cannot write json"):
+        await tools["edit_document"].invoke(bond, {
+            "base_version_handle": base.version_handle, "edits": [{"old": "Amber", "new": "Gold"}],
+        })
+    assert await bond.resolve_version_id("book.json") == book
+
+
+async def test_metadata_and_arguments_are_validated_before_backend_access():
+    class Unused(Log):
+        async def read_manifests(self, version_ids):
+            pytest.fail("invalid calls must be rejected before lookup")
+
+    bond = Unused().open_workspace()
+    tools = {t.name: t for t in workspace_tools(metadata=Details, formats={"markdown"})}
+    args = {"draft": "private", "metadata": {"title": "Review"}, "base_version_handle": "1234"}
+    for invalid in [
+        {"metadata": {"title": "_private"}}, {"metadata": {}}, {"metadata": {"title": "abc", "user": "private"}},
+        {"workspace": "private"}, {"policy": {}}, {"format": "json"}, {"publish": True},
+    ]:
+        with pytest.raises(ToolError, match="Invalid arguments") as exc:
+            await tools["write_document"].invoke(bond, {**args, **invalid})
+        assert "private" not in str(exc.value)
+    with pytest.raises(ToolError, match="edits.0.new"):
+        await tools["edit_document"].invoke(bond, {"edits": [{"old": "private"}], "base_version_handle": "1234"})
+
+
+async def test_an_invocation_keeps_backend_errors_and_workspace_scope(tmp_path):
+    failure = ValidationError.from_exception_data("Backend", [{"type": "missing", "loc": ("key",), "input": {}}])
+
+    class Broken(Log):
+        async def validate_write(self, prepared_version):
+            raise failure
+
+    tools = {t.name: t for t in workspace_tools(policy=ALLOW_UNCOVERED_CONTENT)}
+    with pytest.raises(ValidationError) as error:
+        await tools["write_document"].invoke(Broken().open_workspace(), {"draft": "Hi"})
+    assert error.value is failure
+    first, second = local(tmp_path / "first"), local(tmp_path / "second")
+    await ingest(first, "book.md", b"Amber")
+    listing = tools["list_documents"]
+    listed = await listing.invoke(first, {})
+    assert isinstance(listed, list) and len(listed) == 1
+    assert isinstance(listed[0], DocumentSummary) and listed[0].document_name == "book.md"
+    assert await listing.invoke(second, {}) == []
