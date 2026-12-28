@@ -19,6 +19,7 @@ from . import citation_validation, workspace_queries
 from .backend import VersionWriter, WorkspaceBackend, WriteValidator
 from .formats import parse, sniff, spec
 from .ids import citation_id, hash_bytes
+from .locations import Location, OffsetUnit, _Resolver
 from .locator_index import LocatorIndex
 from .locators import (
     JsonLocator,
@@ -214,6 +215,29 @@ class Bond:
         """
         await self._check_ref(content_ref)
         return (await self._doc(content_ref.version_id)).read_text(content_ref.locator)
+
+    @one_view
+    async def resolve_locations(
+        self, refs: Iterable[ContentRef], *, offset_unit: OffsetUnit = "codepoint",
+    ) -> dict[ContentRef, Location | None]:
+        """Resolve exact references to display coordinates, in a batch across readable workspaces.
+
+        Each distinct reference has an entry. A version outside the readable workspaces gives None.
+        Invalid locators raise ValueError and unreadable stored content raises UnreadableVersion.
+        The offset unit affects only the returned text ranges.
+        """
+        resolver = _Resolver(offset_unit)
+        unique = dict.fromkeys(refs)
+        versions = dict.fromkeys(ref.version_id for ref in unique)
+        await self._prefetch(versions, blobs=True)
+        docs: dict[VersionId, tuple[ParsedDoc, Format]] = {}
+        for version in versions:
+            if (owner := await self._owner(version)) is not None:
+                docs[version] = await owner._doc(version), (await owner._version(version)).format
+        return {
+            ref: resolver.resolve(*docs[ref.version_id], ref.locator) if ref.version_id in docs else None
+            for ref in unique
+        }
 
     async def _version(self, version: VersionId) -> Version:
         """A version's record, here or in a reachable workspace; raises UnknownVersionId if there is none."""
