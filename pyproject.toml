@@ -1,6 +1,6 @@
 [project]
 name = "bond-provenance"  # imported as `bond`; the name bond is taken on PyPI
-version = "0.1.1"
+version = "0.2.0"
 description = "An engine that lets agents write documents citing exactly where every word came from."
 readme = "README.md"
 license = "Apache-2.0"
@@ -92,7 +92,7 @@ extra-paths = ["examples"]
 
 # `uvx bump-my-version@1.8.8 bump patch` (or minor) sets the version everywhere; tests/test_release.py checks it did
 [tool.bumpversion]
-current_version = "0.1.1"
+current_version = "0.2.0"
 commit = false
 tag = false
 

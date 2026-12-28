@@ -8,7 +8,7 @@ Bond gives AI agents doing knowledge work token-efficient, provenance-preserving
 
 Bond checks every write (each word covered by a citation, each quote matching its source) and records it in a provenance graph, so a human reviewer can trace any claim back to its source.
 
-> **Early release (0.x).** The Python API can change between minor versions, so pin one (`bond-provenance==0.1.*`). [Manifest v4](https://github.com/Alpacolypse/bond/blob/main/spec/manifest.md) is stable: later releases keep reading it. Bond has had no independent security review; before using it with sensitive data, read [where document content ends up](https://github.com/Alpacolypse/bond/blob/main/docs/hosts.md#where-document-content-ends-up).
+> **Early release (0.x).** The Python API can change between minor versions, so pin one (`bond-provenance==0.2.*`). [Manifest v4](https://github.com/Alpacolypse/bond/blob/main/spec/manifest.md) is stable: later releases keep reading it. Bond has had no independent security review; before using it with sensitive data, read [where document content ends up](https://github.com/Alpacolypse/bond/blob/main/docs/hosts.md#where-document-content-ends-up).
 
 ## What it looks like
 
