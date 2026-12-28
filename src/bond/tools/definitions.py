@@ -10,9 +10,10 @@ from pydantic import TypeAdapter, ValidationError, validate_call
 from pydantic.json_schema import JsonSchemaValue
 
 from ..authoring import AGENT_POLICY, ToolError
+from ..engine import Bond
 from ..jsonvalue import JsonValue
 from ..policies import CitationPolicy
-from ..workspaces import WorkspaceProvider
+from ..workspaces import FixedWorkspaces, WorkspaceProvider
 from .context import ToolContext
 
 
@@ -43,6 +44,12 @@ class ToolDefinition:
         agent_call: Any = partial(self.fn, None)
         return TypeAdapter[Any](agent_call).json_schema()
 
+    @property
+    def workspace_input_schema(self) -> JsonSchemaValue:
+        """Arguments for bind_workspace, with both context and working workspace supplied by the host."""
+        agent_call: Any = partial(self.fn, None, None)
+        return TypeAdapter[Any](agent_call).json_schema()
+
     @cached_property
     def _output_adapter(self) -> TypeAdapter[Any]:
         return TypeAdapter(get_type_hints(self.fn)["return"])
@@ -63,16 +70,29 @@ class ToolDefinition:
         Results retain their Python types; serialize_result prepares them for a framework's JSON response.
         Invalid arguments raise ToolError. Failures inside a backend retain their original exception.
         """
+        return self._bind(ToolContext(workspaces, policy))
+
+    def bind_workspace(
+        self, bond: Bond, *, policy: CitationPolicy = AGENT_POLICY,
+    ) -> Callable[..., Awaitable[Any]]:
+        """Bind an already authorized workspace. Use workspace_input_schema for the agent.
+
+        Create the binding for each request when access or the workspace snapshot can change.
+        The workspace's existing readable links still apply.
+        """
+        name = bond.workspace.name
+        return self._bind(ToolContext(FixedWorkspaces({name: bond}), policy), name)
+
+    def _bind(self, context: ToolContext, *fixed: str) -> Callable[..., Awaitable[Any]]:
         fn = self.fn
-        context = ToolContext(workspaces, policy)
 
         # Validate before starting the coroutine so backend ValidationError keeps its meaning.
         @wraps(fn)
         def start(*args: Any, **kwargs: Any) -> Awaitable[Any]:
             return fn(*args, **kwargs)
 
-        bound = partial(fn, context)
-        validated = validate_call(partial(start, context))
+        bound = partial(fn, context, *fixed)
+        validated = validate_call(partial(start, context, *fixed))
 
         @wraps(bound)
         async def tool(**arguments: Any) -> Any:
@@ -89,5 +109,8 @@ class ToolDefinition:
 
         tool.__name__ = self.name
         tool.__doc__ = self.description
-        tool.__annotations__ = {name: hint for name, hint in get_type_hints(fn).items() if name != "context"}
+        parameters = inspect.signature(bound).parameters
+        tool.__annotations__ = {
+            name: hint for name, hint in get_type_hints(fn).items() if name in parameters or name == "return"
+        }
         return tool

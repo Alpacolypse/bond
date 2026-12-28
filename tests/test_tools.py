@@ -48,13 +48,59 @@ def test_catalog_describes_only_agent_arguments_and_json_results():
     assert set(formats) == {"markdown", "json", "csv", "tsv", "srg"}
 
 
-async def test_json_tool_calls_search_write_read_trace_and_edit(bond):
+def test_host_selected_workspace_is_absent_from_the_schema_and_handler(bond):
+    for tool in TOOLS:
+        schema = tool.workspace_input_schema
+        generic = tool.input_schema
+        assert schema["properties"] == {
+            key: value for key, value in generic["properties"].items() if key != "workspace"
+        }
+        assert schema.get("required", []) == [key for key in generic["required"] if key != "workspace"]
+        assert schema["additionalProperties"] is False
+        run = tool.bind_workspace(bond)
+        assert set(inspect.signature(run).parameters) == set(schema["properties"])
+        assert "workspace" not in run.__annotations__ and "context" not in run.__annotations__
+
+
+async def test_workspace_arguments_cannot_override_host_selection_or_policy(bond, tmp_path):
+    other = local(tmp_path / "other")
+    await ingest(other, "other.md", b"Other.")
+    listing = DEFINITIONS["list_documents"]
+    run = listing.bind_workspace(bond)
+    assert await run() == []
+    assert [d.document_name for d in await listing.bind_workspace(other)()] == ["other.md"]
+    for key in ["workspace", "workspaces", "context", "policy"]:
+        with pytest.raises(ToolError, match=f"{key}: Unexpected keyword argument"):
+            await run(**{key: "other"})
+    with pytest.raises(ToolError, match="doesn't link"):
+        await run(source_workspace="other")
+    bond.set_readable_workspaces([other])
+    assert [d.document_name for d in await run(source_workspace="other")] == ["other.md"]
+    bond.set_readable_workspaces([])
+    with pytest.raises(ToolError, match="doesn't link"):
+        await run(source_workspace="other")
+
+    write = DEFINITIONS["write_document"].bind_workspace(bond, policy=ALLOW_UNCOVERED_CONTENT)
+    with pytest.raises(ToolError, match="workspace: Unexpected keyword argument"):
+        await write(workspace="other", document_name="note.md", draft="Note")
+    assert await bond.list_documents() == []
+    assert isinstance(await write(document_name="note.md", draft="Note"), WriteSuccess)
+    assert await other.find_document("note.md") is None
+
+
+@pytest.mark.parametrize("host_selected", [False, True])
+async def test_json_tool_calls_search_write_read_trace_and_edit(bond, host_selected):
     await ingest(bond, "policy.md", b"Six weeks.")
     workspaces = FixedWorkspaces({"case": bond})
-    handlers = {tool.name: tool.bind(workspaces) for tool in TOOLS}
+    handlers = {
+        tool.name: tool.bind_workspace(bond) if host_selected else tool.bind(workspaces)
+        for tool in TOOLS
+    }
 
     async def call(name, **arguments):
-        result = await handlers[name](workspace="case", **arguments)
+        if not host_selected:
+            arguments["workspace"] = "case"
+        result = await handlers[name](**arguments)
         serialized = DEFINITIONS[name].serialize_result(result)
         assert json.loads(json.dumps(serialized)) == serialized
         return serialized
@@ -131,6 +177,7 @@ async def test_a_json_draft_can_be_the_json_itself(bond):
     ("edit_document", {"edits": [{"old": "sensitive-value"}], "base_version_handle": "base"}, "edits.0.new: Field required"),
     ("edit_document", {"edits": [{"old": "sensitive-value", "new": "", "replace_al": True}], "base_version_handle": "base"},
      "edits.0.replace_al: Unexpected keyword argument"),
+    ("write_document", {"draft": {"rows": [object()]}}, "draft"),
     ("write_document", {"draft": "sensitive-value", "format": "sensitive-value"},
      "format: Input should be 'markdown', 'json', 'csv', 'tsv' or 'srg'"),
     ("write_document", {"draft": "sensitive-value", "policy": {"allow_uncovered_content": True}},
@@ -209,11 +256,13 @@ class NoServers(importlib.abc.MetaPathFinder):
             raise ImportError(f"optional server imported: {fullname}")
 
 sys.meta_path.insert(0, NoServers())
-from bond.tools import TOOLS, INSTRUCTIONS
+from bond.tools import TOOLS, INSTRUCTIONS, workspace_tools
 from bond.workspaces import FixedWorkspaces
 assert INSTRUCTIONS
 for tool in TOOLS:
     assert tool.input_schema and tool.output_schema
     tool.bind(FixedWorkspaces({}))
+for tool in workspace_tools():
+    assert tool.input_schema
 '''
     subprocess.run([sys.executable, "-c", script], check=True, capture_output=True, text=True)
