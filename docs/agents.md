@@ -36,6 +36,27 @@ The host chooses a custom policy with `tool.bind(workspaces, policy=my_policy)`.
 
 See [examples/agent_tools.py](../examples/agent_tools.py) for a complete, runnable example using the base package.
 
+## When the host chooses the workspace
+
+If each request already has an authorized `Bond` instance, register the same tools using `tool.workspace_input_schema`. Use `bind_workspace` inside the request handler so the workspace and policy reflect the current request.
+
+```python
+from bond.tools import TOOLS
+
+definitions = {tool.name: tool for tool in TOOLS}
+for tool in TOOLS:
+    register_tool(name=tool.name, description=tool.description, input_schema=tool.workspace_input_schema)
+
+async def call_tool(bond, name, arguments):
+    tool = definitions[name]
+    result = await tool.bind_workspace(bond)(**arguments)
+    return tool.serialize_result(result)
+```
+
+The working `workspace` is absent from the schema and rejected if supplied. Read operations can still select a `source_workspace` among the links the host grants. Pass `policy=my_policy` to `bind_workspace` to customize citation checks. Keep these bindings within the lifetime of the authorized workspace.
+
+Use instructions appropriate for that workspace. The default `INSTRUCTIONS` assumes the agent supplies a workspace on every call.
+
 ## Calling authoring operations from Python
 
 `bond.authoring.AuthoringTools` binds one Bond workspace and a citation policy for typed Python calls. These operations read and write drafts with inline citation markup, so callers do not need to manage character offsets.
@@ -63,7 +84,7 @@ await tools.trace_provenance(match.citation_handle)
 
 ## Tools
 
-Every tool is async. The Python `AuthoringTools` object is already bound to a working workspace. Through the shared tool catalog or MCP, every tool takes that working `workspace` as its first argument. There is no current workspace remembered between calls.
+Every tool is async. The Python `AuthoringTools` object is already bound to a working workspace. With `tool.bind(workspaces)` or MCP, every tool takes that working `workspace` as its first argument. There is no current workspace remembered between calls.
 
 | Python and MCP tool | Purpose |
 |---|---|
