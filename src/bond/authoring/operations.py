@@ -335,31 +335,41 @@ class _Pending:
 @one_view
 async def prepare_document(
     bond: Bond, document_name: str | None, draft: str, base_version_handle: str | None = None, *,
-    policy: CitationPolicy = AGENT_POLICY, format: Format | None = None,
+    base_version_id: VersionId | None = None, policy: CitationPolicy = AGENT_POLICY, format: Format | None = None,
 ) -> PreparedVersion | WriteRejected:
     """Check a complete draft and return its content and manifest or the writer's diagnostics.
 
-    Omit base_version_handle for a new document. For a replacement, pass the handle from
-    read_document. The host can inspect the result with Bond.preview before saving it.
+    For a replacement, pass either the handle from read_document or the host's exact base_version_id.
+    Omit both for a new document. The host can inspect the result with Bond.preview before saving it.
     """
-    result = await _prepare_document(bond, document_name, draft, base_version_handle, policy=policy, format=format)
+    result = await _prepare_document(
+        bond, document_name, draft, base_version_handle, base_version_id=base_version_id, policy=policy, format=format,
+    )
     return result if isinstance(result, WriteRejected) else result.output
 
 
 async def _prepare_document(
     bond: Bond, document_name: str | None, draft: str, base_version_handle: str | None, *,
+    base_version_id: VersionId | None = None, policy: CitationPolicy, format: Format | None = None,
+) -> _Pending | WriteRejected:
+    if base_version_handle is not None or base_version_id is not None:
+        started = await _whole_version(bond, document_name, base_version_handle, base_version_id)
+        if isinstance(started, Problem):
+            return WriteRejected([started.message])
+        base_version_id = started
+    return await _compile_document(bond, document_name, draft, base_version_id, policy=policy, format=format)
+
+
+async def _compile_document(
+    bond: Bond, document_name: str | None, draft: str, base_version: VersionId | None, *,
     policy: CitationPolicy, format: Format | None = None,
 ) -> _Pending | WriteRejected:
-    base_version: VersionId | None = None
-    if base_version_handle is None:
+    if base_version is None:
         named = None if document_name is None else from_suffix(PurePosixPath(document_name).suffix)
         fmt = format or (named if named in CODECS else DEFAULT_FORMAT)
     else:
-        started = await _whole_version(bond, base_version_handle, document_name)
-        if isinstance(started, Problem):
-            return WriteRejected([started.message])
-        base_version, fmt = started, (await inspection.get_version(bond, started)).format
-        if document_name is None and (listed := await inspection.list_document_names(bond, started)):
+        fmt = (await inspection.get_version(bond, base_version)).format
+        if document_name is None and (listed := await inspection.list_document_names(bond, base_version)):
             document_name = listed[0]
     label = document_name or "the draft"
     mismatch = [f"{label!r} is {fmt.value}; a change keeps its base's format"] if format not in (None, fmt) else []
@@ -413,27 +423,31 @@ async def edit_document(
 
 @one_view
 async def prepare_edit(
-    bond: Bond, document_name: str | None, edits: Sequence[Edit], base_version_handle: str, *,
-    policy: CitationPolicy = AGENT_POLICY,
+    bond: Bond, document_name: str | None, edits: Sequence[Edit], base_version_handle: str | None = None, *,
+    base_version_id: VersionId | None = None, policy: CitationPolicy = AGENT_POLICY,
 ) -> PreparedVersion | WriteRejected:
-    """Apply edits in order to the base draft with citation markup and check the complete result.
+    """Apply edits to the exact base and check the complete draft with its citation markup.
 
-    Pass the handle from read_document. As with prepare_document, the host decides when to save.
+    Supply either a handle from read_document or the host's base_version_id.
     """
-    result = await _prepare_edit(bond, document_name, edits, base_version_handle, policy=policy)
+    result = await _prepare_edit(
+        bond, document_name, edits, base_version_handle, base_version_id=base_version_id, policy=policy,
+    )
     return result if isinstance(result, WriteRejected) else result.output
 
 
 async def _prepare_edit(
-    bond: Bond, document_name: str | None, edits: Sequence[Edit], base_version_handle: str, *, policy: CitationPolicy,
+    bond: Bond, document_name: str | None, edits: Sequence[Edit], base_version_handle: str | None, *,
+    base_version_id: VersionId | None = None, policy: CitationPolicy,
 ) -> _Pending | WriteRejected:
-    started = await _whole_version(bond, base_version_handle, document_name)
+    started = await _whole_version(bond, document_name, base_version_handle, base_version_id)
     if isinstance(started, Problem):
         return WriteRejected([started.message])
     label = document_name or next(iter(await inspection.list_document_names(bond, started)), "the draft")
     if not await inspection.readable(bond, started):
+        base = f"base_version_handle={base_version_handle!r}" if base_version_handle is not None else "the same base_version_id"
         return WriteRejected([f"{label!r} can't be edited: the version Bond checked was changed or removed where the "
-                        f"workspace keeps its files. Write the whole document again with base_version_handle={base_version_handle!r}"])
+                        f"workspace keeps its files. Write the whole document again with {base}"])
     text = await _render(bond, label, started)
     if isinstance(text, Problem):
         return WriteRejected([text.message])
@@ -446,11 +460,21 @@ async def _prepare_edit(
             text = applied
     if problems:
         return WriteRejected(problems)
-    return await _prepare_document(bond, document_name, text, base_version_handle, policy=policy)
+    return await _compile_document(bond, document_name, text, started, policy=policy)
 
 
-async def _whole_version(bond: Bond, base_version_handle: str, document_name: str | None) -> VersionId | Problem:
-    """The version a base names, or why it names none: a base is the handle of a whole version."""
+async def _whole_version(
+    bond: Bond, document_name: str | None, base_version_handle: str | None, base_version_id: VersionId | None,
+) -> VersionId | Problem:
+    """Resolve a base once. A host ID uses the backend's ordinary access checks without a handle search."""
+    if base_version_id is not None:
+        if base_version_handle is not None:
+            return Problem("supply only one of base_version_handle and base_version_id")
+        if await inspection.owner(bond, base_version_id) is None:
+            return Problem("base_version_id is unavailable here. Read the document again before editing")
+        return base_version_id
+    if base_version_handle is None:
+        return Problem("an edit requires a base_version_handle or base_version_id")
     ref = await _resolve(bond, base_version_handle)
     if isinstance(ref, Problem):
         if isinstance(parse_handle(base_version_handle), BadHandle):

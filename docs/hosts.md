@@ -54,6 +54,14 @@ edits = [Edit("Draft", "Final")]
 pending = await prepare_edit(bond, "index.md", edits, base.version_handle, policy=tools.policy)
 ```
 
+If the host already knows the exact version it is changing, it can pass `base_version_id` to either preparation function. This skips the read to obtain a handle and the search for its matching version. Edits still read the base text and citations.
+
+```python
+pending = await prepare_edit(bond, "index.md", edits, base_version_id=version_id, policy=tools.policy)
+```
+
+Use one base per change. Bond checks that the version is available to the caller. The host decides which versions may be edited and checks for conflicts when publishing. Agent tools continue to use handles.
+
 ## Version IDs
 
 A **version ID** is the host's own name for a version: an artifact version ID, an object key with a version id, a content hash, a row id. Bond asks one thing of it: **a version ID never changes what it names.** Citations rest on version IDs, so a host that rewrites what a version ID names breaks what cites it; Bond catches that (a [pin](#pins) no longer matches), never trusts it.
