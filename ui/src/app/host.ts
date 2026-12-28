@@ -22,7 +22,7 @@ export type HostState = {
 };
 
 export class Host {
-  readonly app = new App({ name: "Bond", version: "0.1.0" }, {}, { autoResize: true });
+  readonly app = new App({ name: "Bond", version: "0.1.1" }, {}, { autoResize: true });
   private state: HostState = { connected: false, error: null, input: undefined, result: undefined, context: {} };
   private readonly listeners = new Set<() => void>();
 
