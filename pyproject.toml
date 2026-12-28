@@ -89,3 +89,75 @@ anyio_mode = "auto"
 [tool.ty.environment]
 # pytest puts examples/ on sys.path (see pythonpath above) so tests can import case_001
 extra-paths = ["examples"]
+
+# `uvx bump-my-version@1.8.8 bump patch` (or minor) sets the version everywhere; tests/test_release.py checks it did
+[tool.bumpversion]
+current_version = "0.1.0"
+commit = false
+tag = false
+
+[[tool.bumpversion.files]]
+filename = "pyproject.toml"
+search = 'version = "{current_version}"'
+replace = 'version = "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "uv.lock"
+search = '''name = "bond-provenance"
+version = "{current_version}"'''
+replace = '''name = "bond-provenance"
+version = "{new_version}"'''
+
+[[tool.bumpversion.files]]
+filename = "README.md"
+serialize = ["{major}.{minor}"]
+search = 'bond-provenance=={current_version}.*'
+replace = 'bond-provenance=={new_version}.*'
+
+[[tool.bumpversion.files]]
+filename = "packaging/mcpb/manifest.json"
+search = '"version": "{current_version}"'
+replace = '"version": "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "packages/manifest/package.json"
+search = '"version": "{current_version}"'
+replace = '"version": "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "packages/manifest/package-lock.json"
+search = '''"name": "@bond-provenance/manifest",
+  "version": "{current_version}"'''
+replace = '''"name": "@bond-provenance/manifest",
+  "version": "{new_version}"'''
+
+[[tool.bumpversion.files]]
+filename = "packages/manifest/package-lock.json"
+search = '''"name": "@bond-provenance/manifest",
+      "version": "{current_version}"'''
+replace = '''"name": "@bond-provenance/manifest",
+      "version": "{new_version}"'''
+
+[[tool.bumpversion.files]]
+filename = "ui/package.json"
+search = '"version": "{current_version}"'
+replace = '"version": "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "ui/package-lock.json"
+search = '''"name": "bond-ui",
+  "version": "{current_version}"'''
+replace = '''"name": "bond-ui",
+  "version": "{new_version}"'''
+
+[[tool.bumpversion.files]]
+filename = "ui/package-lock.json"
+search = '''"name": "bond-ui",
+      "version": "{current_version}"'''
+replace = '''"name": "bond-ui",
+      "version": "{new_version}"'''
+
+[[tool.bumpversion.files]]
+filename = "ui/src/app/host.ts"
+search = 'name: "Bond", version: "{current_version}"'
+replace = 'name: "Bond", version: "{new_version}"'
