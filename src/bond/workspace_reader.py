@@ -144,6 +144,15 @@ class WorkspaceReader:
         """A version's record; None if the host has neither its manifest nor (for a source) its bytes."""
         return await self._record(self._memo(), version)
 
+    async def parsed_content(self, version: Version) -> parse_cache.Parsed | None:
+        """Verify the bytes once per version per read view, even for many distinct spans."""
+        memo = self._memo()
+        key = version.id
+        if key not in memo.documents:
+            data = await self.read_bytes(key)
+            memo.documents[key] = parse_cache.parsed(version.content_hash, version.format, data)
+        return memo.documents[key]
+
     async def read_bytes(self, version: VersionId) -> bytes | None:
         """A version's bytes, as the host gives them now; None if it no longer has them."""
         memo = self._memo()
@@ -191,6 +200,7 @@ class _Memo:
     manifests: dict[VersionId, bytes | None] = field(default_factory=dict)
     blobs: dict[VersionId, VersionContent | None] = field(default_factory=dict)
     kinds: dict[VersionId, VersionKind | None] = field(default_factory=dict)
+    documents: dict[VersionId, parse_cache.Parsed | None] = field(default_factory=dict)
     parsed: dict[VersionId, VersionRecord | None] = field(default_factory=dict)
     records: list[VersionRecord] | None = None  # every version listed here
     written: list[VersionRecord] | None = None  # those of them Bond wrote, for reverse lookups
@@ -202,3 +212,4 @@ class _Memo:
         self.blobs.clear()
         self.kinds.clear()
         self.parsed.clear()
+        self.documents.clear()

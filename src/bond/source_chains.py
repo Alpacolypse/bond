@@ -31,8 +31,8 @@ class Graph(Protocol):
         """A version, parsed; None if it is in neither the workspace nor any it links to."""
         ...
 
-    async def list_citations(self, version_id: VersionId) -> list[StoredCitation]:
-        """The citations a version the workspace can read was written with."""
+    async def citations_at(self, ref: ContentRef) -> list[StoredCitation]:
+        """Citations overlapping this exact reference in reading order."""
         ...
 
     async def prefetch(self, versions: Sequence[VersionId]) -> None:
@@ -150,7 +150,6 @@ async def walk(graph: Graph, root: ContentRef, max_depth: int | None, limit: int
     pending = deque([(root, 0)])
     admitted = 1
     issues: list[SourceChainIssue] = []
-    owned: dict[VersionId, list[StoredCitation]] = {}
     reached: list[ContentRef] = [root]  # the trace's nodes, nearest first
     edges: list[ProvenanceTraceEdge] = []
     complete = True
@@ -180,9 +179,7 @@ async def walk(graph: Graph, root: ContentRef, max_depth: int | None, limit: int
             node.fixed = S.INCOMPLETE
             issue(ref, R.INVALID_REFERENCE, ref)
             continue
-        if ref.version_id not in owned:
-            owned[ref.version_id] = await graph.list_citations(ref.version_id)
-        citations = [c for c in owned[ref.version_id] if overlaps(c.subject, ref.locator)]
+        citations = await graph.citations_at(ref)
         if citations and max_depth is not None and depth >= max_depth:  # reached, but not stepped into
             node.fixed = S.UNRESOLVED
             issue(ref, R.DEPTH_LIMIT, ref)
