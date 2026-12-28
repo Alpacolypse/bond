@@ -132,7 +132,7 @@ async def store_unchecked(bond: Bond, content: str, citations: list[Citation], d
     data = content.encode()
     pins = {s.version_id: await bond._pin(s.version_id) for c in citations for s in c.evidence_refs if isinstance(s, ContentRef)}
     body = manifest(hash_bytes(data), Format.MARKDOWN, citations, pins)
-    return await bond.backend.save_version(PreparedVersion(data, Format.MARKDOWN, body, document))
+    return await bond.save_version(PreparedVersion(data, Format.MARKDOWN, body, document))
 
 
 async def planned_issues(bond: Bond, document: str, content: str | bytes, citations: list[Citation],

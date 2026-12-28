@@ -1,6 +1,6 @@
 # Python API
 
-A `Bond` is the engine for one workspace. It reads a `WorkspaceBackend` and passes each prepared version back to that backend to save. The backend manages document names; Bond manages citations and their validation. See [Concepts](concepts.md) and [Backend integration](hosts.md).
+A `Bond` is the engine for one workspace. It reads a `WorkspaceBackend` and can save directly if that backend also implements `VersionWriter`. The backend manages document names; Bond manages citations and their validation. See [Concepts](concepts.md) and [Backend integration](hosts.md).
 
 Every operation that reads or writes is async. A script enters an event loop once with `asyncio.run`; a notebook or server awaits operations directly.
 

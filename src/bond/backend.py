@@ -22,9 +22,11 @@ class VersionContent:
 
 
 class WorkspaceBackend(Protocol):
-    """One workspace, as the caller may read it, and where what Bond writes in it is kept. Every lookup but list_documents
-    takes a batch and answers for the refs it has, leaving the rest out, so a host answers each with one query. What
-    the host leaves out can't be found or cited: that is its access control."""
+    """One workspace as the caller may read it. Return only the versions the caller may access.
+
+    These three reads suffice to search, trace and prepare checked versions. A host that also
+    accepts direct saves implements VersionWriter.
+    """
 
     async def list_documents(self) -> Sequence[DocumentEntry]:
         """What the caller may list and search: each a name, the ref of the version it names, and its format. Bond
@@ -38,14 +40,19 @@ class WorkspaceBackend(Protocol):
         ...
 
     async def read_manifests(self, version_ids: Sequence[VersionId]) -> Mapping[VersionId, bytes]:
-        """The manifest put kept beside each version Bond wrote (a source has none)."""
+        """The manifest kept beside each version Bond wrote (a source has none)."""
         ...
 
+
+@runtime_checkable
+class VersionWriter(Protocol):
+    """Optional direct publication of checked versions."""
+
     async def save_version(self, prepared_version: PreparedVersion) -> VersionId:
-        """Keep a version Bond checked: its bytes (output.data), and its manifest (output.manifest), which records
-        gives back. Returns the ref it is kept under; from then on read and records answer for that ref. Putting the
-        same output again is harmless, and may return the same ref. A host that lists what is written under writers'
-        names may refuse with WriteError (bond.models: invalid_name, name_taken, stale_base)."""
+        """Keep the bytes and manifest and return the ID under which both can now be read.
+
+        Retrying the same save is harmless. A host may refuse a conflicting write with WriteError.
+        """
         ...
 
 

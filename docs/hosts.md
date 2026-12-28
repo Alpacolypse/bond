@@ -7,7 +7,6 @@ Bond is an engine. It checks writes, searches, traces and verifies. It doesn't n
 | `list_documents()` | what the caller may list and search: each a `DocumentEntry` (a name, the version ID of the version it names, its format, and a title if the host has one) |
 | `read_contents(version_ids)` | the bytes each version ID names, and their format (a `VersionContent`), for the version IDs the caller may read |
 | `read_manifests(version_ids)` | the [manifest](#the-manifest) kept beside each version Bond wrote (a source has none) |
-| `save_version(output)` | keep a version Bond checked (its bytes and manifest), and return its version ID |
 
 ```python
 from bond import Bond
@@ -15,7 +14,9 @@ from bond import Bond
 bond = Bond(backend, workspace)          # the engine on a host's workspace
 ```
 
-Everything else, from `search_text` and `trace_provenance` to the agent tools and the viewer, works the same on every host. The protocol is `bond.backend.WorkspaceBackend`, and the [folder host](#the-folder-host) is the one Bond ships.
+These three methods implement `bond.backend.WorkspaceBackend`. They let Bond read evidence, prepare drafts, validate them and preview their provenance. A host that publishes drafts in its own transaction can stop here.
+
+For direct saves, also implement `bond.backend.VersionWriter` like the [folder host](#the-folder-host). Its `save_version(output)` keeps the bytes and manifest together and returns the version ID under which both are readable. Without this method, `Bond.save_version` and direct writes raise `BondError` when they reach publication. Dry runs still work.
 
 ## Inspect a draft before saving
 

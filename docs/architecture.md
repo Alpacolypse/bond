@@ -21,7 +21,7 @@ Changes must also keep the [invariants](concepts.md#invariants).
 ```
 src/bond/
   engine.py       the Bond class: the public core facade and operation orchestration
-  backend.py      WorkspaceBackend, WriteValidator and SourceWriter contracts; VersionContent
+  backend.py      WorkspaceBackend, VersionWriter, WriteValidator and SourceWriter contracts; VersionContent
   workspace_reader.py   batched backend reads and memoization within one engine operation
   workspace_queries.py  citation graph and listing queries over workspace records
   manifest.py     canonical manifest serialization and source-record construction
