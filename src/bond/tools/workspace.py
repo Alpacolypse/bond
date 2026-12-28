@@ -2,10 +2,9 @@
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
-from enum import StrEnum
 from typing import Any, get_args
 
-from pydantic import BaseModel, ValidationError, create_model
+from pydantic import BaseModel, ValidationError
 from pydantic.json_schema import JsonSchemaValue
 
 from ..authoring import (
@@ -38,17 +37,6 @@ class PreparedWrite:
     dry_run: bool
 
 
-def _checked_write(
-    result: PreparedVersion | WriteRejected, dry_run: bool, formats: Collection[WritableFormat],
-) -> PreparedWrite | WriteRejected:
-    if isinstance(result, WriteRejected):
-        return result
-    # The actual format may come from a JSON draft, the document suffix or the edit base.
-    if result.format.value not in formats:
-        raise ToolError(f"Cannot write {result.format.value} here. Allowed formats: {', '.join(formats)}")
-    return PreparedWrite(result, dry_run)
-
-
 class WriteDocumentArgs(BaseModel, extra="forbid"):
     """A complete document draft with optional inline citations."""
 
@@ -58,16 +46,6 @@ class WriteDocumentArgs(BaseModel, extra="forbid"):
     dry_run: bool = False
     format: WritableFormat | None = None
 
-    async def prepare(
-        self, bond: Bond, *, policy: CitationPolicy = AGENT_POLICY, formats: Collection[WritableFormat] = _WRITABLE,
-    ) -> PreparedWrite | WriteRejected:
-        """Check the draft using only Bond's fields. The host retains this validated request."""
-        text, fmt = _draft_text(self.draft, self.format)
-        result = await prepare_document(
-            bond, self.document_name, text, self.base_version_handle, format=fmt, policy=policy,
-        )
-        return _checked_write(result, self.dry_run, formats)
-
 
 class EditDocumentArgs(BaseModel, extra="forbid"):
     """Ordered replacements in a specific document version."""
@@ -76,13 +54,6 @@ class EditDocumentArgs(BaseModel, extra="forbid"):
     base_version_handle: str
     document_name: str | None = None
     dry_run: bool = False
-
-    async def prepare(
-        self, bond: Bond, *, policy: CitationPolicy = AGENT_POLICY, formats: Collection[WritableFormat] = _WRITABLE,
-    ) -> PreparedWrite | WriteRejected:
-        """Apply the validated edits and check the resulting draft without publishing it."""
-        result = await prepare_edit(bond, self.document_name, self.edits, self.base_version_handle, policy=policy)
-        return _checked_write(result, self.dry_run, formats)
 
 
 type _ReadResult = DocumentReadResult | list[DocumentSummary] | list[SearchMatch] | ProvenanceTrace
@@ -119,25 +90,52 @@ class WorkspaceTool:
     def input_schema(self) -> JsonSchemaValue:
         if self._write is None:
             return self._tool.workspace_input_schema
-        return self._write.model_json_schema()
+        schema = self._write.model_json_schema()
+        if self._write is WriteDocumentArgs and self._formats != _WRITABLE:
+            schema["properties"]["format"] = {
+                "anyOf": [{"type": "string", "enum": list(self._formats)}, {"type": "null"}], "default": None,
+            }
+        return schema
 
     async def invoke(
-        self, bond: Bond, arguments: Mapping[str, Any],
+        self, bond: Bond, arguments: Mapping[str, Any] | WriteDocumentArgs | EditDocumentArgs,
     ) -> _ReadResult | WriteRejected | PreparedWrite:
-        """Read normally or hand a checked write to the host. This method never publishes."""
+        """Accept raw arguments or a validated write request. Only the host can publish a result."""
         if self._write is None:
+            if not isinstance(arguments, Mapping):
+                raise ToolError(f"Invalid arguments: {self.name} expects a mapping")
             return await self._tool.bind_workspace(bond, policy=self._policy)(**arguments)
-        try:
-            args = self._write.model_validate(arguments)
-        except ValidationError as error:
-            # Custom validators can include the submitted value in their messages.
-            problems = "; ".join(
-                f"{'.'.join(map(str, issue['loc'])) or 'arguments'}: {issue['type']}"
-                for issue in error.errors(include_input=False, include_context=False, include_url=False)
-            )
-            raise ToolError(f"Invalid arguments: {problems}") from None
 
-        return await args.prepare(bond, policy=self._policy, formats=self._formats)
+        if isinstance(arguments, self._write):
+            args = arguments
+        else:
+            try:
+                args = self._write.model_validate(arguments)
+            except ValidationError as error:
+                problems = "; ".join(
+                    f"{'.'.join(map(str, issue['loc'])) or 'arguments'}: {issue['type']}"
+                    for issue in error.errors(include_input=False, include_context=False, include_url=False)
+                )
+                raise ToolError(f"Invalid arguments: {problems}") from None
+
+        # Only pass Bond fields. The host retains any additional fields on the request.
+        if isinstance(args, WriteDocumentArgs):
+            if args.format is not None and args.format not in self._formats:
+                raise ToolError(f"Invalid arguments: format must be one of {', '.join(self._formats)}")
+            text, fmt = _draft_text(args.draft, args.format)
+            result = await prepare_document(
+                bond, args.document_name, text, args.base_version_handle, format=fmt, policy=self._policy,
+            )
+        else:
+            result = await prepare_edit(
+                bond, args.document_name, args.edits, args.base_version_handle, policy=self._policy,
+            )
+        if isinstance(result, WriteRejected):
+            return result
+        # A draft, document suffix or edit base can also determine the format.
+        if result.format.value not in self._formats:
+            raise ToolError(f"Cannot write {result.format.value} here. Allowed formats: {', '.join(self._formats)}")
+        return PreparedWrite(result, args.dry_run)
 
     def serialize_result(self, result: Any) -> JsonValue:
         """Serialize reads and refusals. The host supplies its own response to a prepared write."""
@@ -153,12 +151,7 @@ def workspace_tools(
     if not formats or not set(formats).issubset(_WRITABLE):
         raise ValueError("formats must contain one or more writable formats")
     allowed = tuple(fmt for fmt in _WRITABLE if fmt in formats)
-    write_model = WriteDocumentArgs
-    if allowed != _WRITABLE:
-        # Advertise the same subset that argument validation accepts.
-        AllowedFormat = StrEnum("AllowedFormat", {value.upper(): value for value in allowed})
-        write_model = create_model("WriteDocumentArgs", __base__=WriteDocumentArgs, format=(AllowedFormat | None, None))
-    models = {"write_document": write_model, "edit_document": EditDocumentArgs}
+    models = {"write_document": WriteDocumentArgs, "edit_document": EditDocumentArgs}
     return tuple(
         WorkspaceTool(tool, policy, allowed, None if tool.hints.read_only else models[tool.name]) for tool in TOOLS
     )

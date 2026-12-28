@@ -48,7 +48,7 @@ def test_shared_catalog_exposes_only_the_configured_inputs():
         workspace_tools(formats=set())
 
 
-async def test_hosts_can_extend_each_request_and_prepare_it_directly(bond):
+async def test_hosts_invoke_the_same_tools_with_raw_or_extended_arguments(bond, monkeypatch):
     class NamedWrite(WriteDocumentArgs):
         title: str = Field(min_length=1)
 
@@ -62,27 +62,45 @@ async def test_hosts_can_extend_each_request_and_prepare_it_directly(bond):
     with pytest.raises(ValidationError, match="title"):
         NamedWrite.model_validate({**draft, "title": ""})
 
+    default = {t.name: t for t in workspace_tools()}
+    tools = {t.name: t for t in workspace_tools(policy=ALLOW_UNCOVERED_CONTENT, formats={"markdown"})}
+    write = tools["write_document"]
     request = NamedWrite.model_validate(draft)
-    assert isinstance(await request.prepare(bond), WriteRejected)
-    pending = await request.prepare(bond, policy=ALLOW_UNCOVERED_CONTENT)
+    assert isinstance(await default["write_document"].invoke(bond, request), WriteRejected)
+    with pytest.raises(ToolError, match="Invalid arguments"):
+        await tools["edit_document"].invoke(bond, request)
+    with pytest.raises(ToolError, match="Invalid arguments"):
+        await tools["list_documents"].invoke(bond, request)
+    with pytest.raises(ToolError, match="Invalid arguments: format"):
+        await write.invoke(bond, NamedWrite.model_validate({**draft, "format": "json"}))
+
+    def unexpected_validation(*args, **kwargs):
+        pytest.fail("the host already validated this request")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(WriteDocumentArgs, "model_validate", unexpected_validation)
+        pending = await write.invoke(bond, request)
     assert isinstance(pending, PreparedWrite) and not pending.dry_run
     assert request.title == "Review"
     # A host field has no effect on the document or its provenance.
-    plain = WriteDocumentArgs(document_name="note.md", draft="Amber")
-    assert pending == await plain.prepare(bond, policy=ALLOW_UNCOVERED_CONTENT)
+    assert pending == await write.invoke(bond, {"document_name": "note.md", "draft": "Amber"})
     assert await bond.find_document("note.md") is None
     original = await bond.save_version(pending.version)
 
-    read = next(t for t in workspace_tools() if t.name == "read_document")
-    doc = await read.invoke(bond, {"document_name": "note.md"})
+    doc = await tools["read_document"].invoke(bond, {"document_name": "note.md"})
     assert isinstance(doc, DocumentReadResult)
     change = ExplainedEdit.model_validate({
         "base_version_handle": doc.version_handle, "edits": [{"old": "Amber", "new": "Gold"}],
         "dry_run": True, "reason": "Correction",
     })
+    json_only = {t.name: t for t in workspace_tools(policy=ALLOW_UNCOVERED_CONTENT, formats={"json"})}
     with pytest.raises(ToolError, match="Cannot write markdown"):
-        await change.prepare(bond, policy=ALLOW_UNCOVERED_CONTENT, formats={"json"})
-    updated = await change.prepare(bond, policy=ALLOW_UNCOVERED_CONTENT)
+        await json_only["edit_document"].invoke(bond, change)
+    with pytest.raises(ToolError, match="Invalid arguments"):
+        await write.invoke(bond, change)
+    with monkeypatch.context() as patch:
+        patch.setattr(EditDocumentArgs, "model_validate", unexpected_validation)
+        updated = await tools["edit_document"].invoke(bond, change)
     assert isinstance(updated, PreparedWrite) and updated.dry_run
     assert change.reason == "Correction"
     assert updated.version.data == b"Gold" and updated.version.base_version_id == original

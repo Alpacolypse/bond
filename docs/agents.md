@@ -85,21 +85,20 @@ Reads and `WriteRejected` results serialize normally. `PreparedWrite` is private
 
 ### Adding arguments to a write or edit
 
-If the agent needs to supply an extra field, subclass `WriteDocumentArgs` or `EditDocumentArgs` for that tool. Replace that tool's registration with the subclass's JSON schema and validate the arguments once. Call `prepare` directly on that instance. The other tools can keep using `invoke`.
+If the agent needs to supply an extra field, subclass `WriteDocumentArgs` or `EditDocumentArgs` for that tool. Register the subclass's JSON schema for that tool. Pass the validated request directly to the same `invoke` method. Bond uses the policy and formats configured on the tool and skips a second round of argument validation.
 
 ```python
 from pydantic import Field
 
-from bond.authoring import WriteRejected
-from bond.tools import WriteDocumentArgs
+from bond.tools import PreparedWrite, WriteDocumentArgs
 
 class NamedWrite(WriteDocumentArgs):
     title: str = Field(min_length=1)
 
 async def write_notes(bond, arguments):
     request = NamedWrite.model_validate(arguments)
-    result = await request.prepare(bond)
-    if isinstance(result, WriteRejected):
+    result = await tools["write_document"].invoke(bond, request)
+    if not isinstance(result, PreparedWrite):
         return tools["write_document"].serialize_result(result)
     await check_draft(result.version)
     if result.dry_run:
@@ -118,7 +117,7 @@ For example, the agent can send `{"document_name": "notes.md", "title": "Meeting
 
 Handle Pydantic's `ValidationError` at the call to `model_validate`. When returning errors to the agent, report field locations and error types without echoing the submitted values.
 
-Both `workspace_tools` and `prepare` default to `AGENT_POLICY` and all writable formats. Pass any custom `policy` and `formats` directly to `prepare` when using a subclass. To advertise a narrower set, also narrow the subclass's `format` field. Bond checks the resolved format even when inferred from a draft or inherited from the edit base. Existing sources in other formats remain readable.
+`workspace_tools` defaults to `AGENT_POLICY` and all writable formats. To advertise a narrower set in a custom schema, narrow the subclass's `format` field to match the configured formats. Bond checks the resolved format even when inferred from a draft or inherited from the edit base. Existing sources in other formats remain readable.
 
 ## Calling authoring operations from Python
 
