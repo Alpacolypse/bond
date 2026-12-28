@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from .backend import VersionContent
-from .models import BondError, DocumentEntry, PreparedVersion, VersionId
+from .models import DocumentEntry, PreparedVersion, VersionId
 
 
 @dataclass(frozen=True)
@@ -22,6 +22,3 @@ class PreviewBackend:
 
     async def read_manifests(self, version_ids: Sequence[VersionId]) -> Mapping[VersionId, bytes]:
         return {self.version_id: self.output.manifest} if self.version_id in version_ids else {}
-
-    async def save_version(self, prepared_version: PreparedVersion) -> VersionId:
-        raise BondError("A preview is read-only")

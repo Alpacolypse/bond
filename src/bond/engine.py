@@ -16,7 +16,7 @@ from typing import Any, Concatenate
 from uuid import uuid4
 
 from . import citation_validation, workspace_queries
-from .backend import WorkspaceBackend, WriteValidator
+from .backend import VersionWriter, WorkspaceBackend, WriteValidator
 from .formats import parse, sniff, spec
 from .ids import citation_id, hash_bytes
 from .locator_index import LocatorIndex
@@ -33,6 +33,7 @@ from .locators import (
 from .manifest import manifest
 from .models import (
     SELF,
+    BondError,
     Citation,
     CitationCoverage,
     CitationKind,
@@ -86,17 +87,15 @@ def one_view[**P, R](
 class Bond:
     """The engine on one workspace: it checks writes, grounds search results in exact spans, traces and verifies.
 
-    Bond isn't the system of record. It reads a workspace through its host's WorkspaceBackend and hands each version it
-    accepts to the host's put (see bond.backend; bond.folder is a host on a folder of files).
+    Bond reads a workspace through its host's WorkspaceBackend. The host can publish checked
+    versions itself or accept direct saves through VersionWriter.
     A workspace is a world of its own, like a case: writes cite versions in it, or in the workspaces it links to
     (links), which a deployment decides and may change at any time. Safe to share across threads, with any
     host: Bond holds no connection or transaction of its own.
     """
 
     def __init__(self, backend: WorkspaceBackend, workspace: WorkspaceInfo, *, readable_workspaces: ReadableWorkspaces = ()):
-        """The engine on a host's workspace: it reads what backend gives it, and put hands each checked output to
-        backend.save_version. workspace describes the host's workspace. links are the workspaces this
-        one links to (see set_links)."""
+        """Open a workspace on the given backend with the readable links the host supplies."""
         self.workspace = workspace
         self.backend = backend
         self._source = WorkspaceReader(backend)  # what the engine reads: the host's backend, and what follows from it
@@ -350,8 +349,9 @@ class Bond:
         )
 
     async def save_version(self, prepared_version: PreparedVersion) -> VersionId:
-        """Hand a version prepare_version() made to the host to keep, and return the ref it is kept under. Raises WriteError
-        if the host won't put it where it was asked, having kept nothing. Putting it again is harmless."""
+        """Publish a checked version through a VersionWriter. Read-only backends raise BondError."""
+        if not isinstance(self.backend, VersionWriter):
+            raise BondError("This workspace is read-only. Use prepare_version for host-managed saves.")
         try:
             return await self.backend.save_version(prepared_version)
         finally:

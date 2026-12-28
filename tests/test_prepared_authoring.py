@@ -16,7 +16,8 @@ from bond import (
     WriteError,
     inspection,
 )
-from bond.authoring import AuthoringTools, Edit, WriteRejected, prepare_document, prepare_edit
+from bond.authoring import AuthoringTools, Edit, WriteRejected, WriteValidationSuccess, prepare_document, prepare_edit
+from bond.backend import VersionWriter
 from bond.models import PreparedVersion
 from conftest import ingest, written
 
@@ -49,6 +50,25 @@ async def test_prepared_quote_resolves_without_publishing(bond):
     saved = await bond.save_version(prepared)
     assert await bond.read_bytes(saved) == prepared.data
     assert await inspection.dependencies(bond, saved) == await inspection.dependencies(preview, ref)
+
+
+async def test_read_only_backend_can_prepare_and_check_an_edit_without_a_writer(bond):
+    policy = ALLOW_UNCOVERED_CONTENT
+    pending = await prepare_document(bond, "note.md", "Buy milk", policy=policy)
+    assert isinstance(pending, PreparedVersion)
+    preview = await bond.preview(pending, VersionId("candidate"))
+    assert not isinstance(preview.backend, VersionWriter)
+
+    tools = AuthoringTools(preview, policy)
+    base = (await tools.read_document("note.md")).version_handle
+    changes = [Edit("milk", "tea")]
+    edited = await prepare_edit(preview, "note.md", changes, base, policy=policy)
+    assert isinstance(edited, PreparedVersion) and edited.data == b"Buy tea"
+    assert await tools.edit_document("note.md", changes, base, dry_run=True) == WriteValidationSuccess()
+    with pytest.raises(BondError, match="read-only"):
+        await tools.edit_document("note.md", changes, base)
+    assert (await tools.read_document("note.md")).text == "Buy milk"
+    assert await bond.list_documents() == []
 
 
 async def test_prepared_edit_preserves_base_and_save_still_checks_for_conflicts(bond):
