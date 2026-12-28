@@ -9,7 +9,7 @@ Advanced inspection is in bond.inspection, and the viewer adapter is in bond.htt
 from __future__ import annotations
 
 import functools
-from collections.abc import Awaitable, Callable, Coroutine, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Hashable, Iterable, Mapping, Sequence
 from contextlib import ExitStack
 from dataclasses import dataclass, field, replace
 from typing import Any, Concatenate
@@ -63,6 +63,7 @@ from .models import (
 from .parsers.base import Malformed, Match, ParsedDoc
 from .policies import REQUIRE_CITATION_COVERAGE, CitationPolicy
 from .preview import PreviewBackend
+from .snapshot import DerivedVersion, SnapshotBackend, Source
 from .source_chains import check_source_chains, partition, walk
 from .workspace_reader import WorkspaceReader
 
@@ -100,6 +101,25 @@ class Bond:
         self.backend = backend
         self._source = WorkspaceReader(backend)  # what the engine reads: the host's backend, and what follows from it
         self.set_readable_workspaces(readable_workspaces)
+
+    @classmethod
+    def from_snapshot[Ref: Hashable](
+        cls,
+        *,
+        workspace_id: str,
+        documents: Mapping[str, str],
+        versions: Mapping[str, Source[Ref] | DerivedVersion[Ref]],
+        read_blob: Callable[[Ref], Awaitable[bytes | None]],
+        readable_workspaces: ReadableWorkspaces = (),
+    ) -> Bond:
+        """Open a read-only workspace from names, readable versions and an async blob reader.
+
+        Only named versions are listed and searched. Include older readable versions for citations.
+        Blobs are read lazily and reused for this snapshot's lifetime. Open a new snapshot when
+        the catalog or permissions change. Publish prepared versions through the host.
+        """
+        backend = SnapshotBackend(documents, versions, read_blob)
+        return cls(backend, WorkspaceInfo(workspace_id, workspace_id), readable_workspaces=readable_workspaces)
 
     async def _record(self, version: VersionId) -> VersionRecord | None:
         """The record held here under version: its manifest, or for a source, what follows from its bytes."""

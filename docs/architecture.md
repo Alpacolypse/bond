@@ -21,6 +21,7 @@ Changes must also keep the [invariants](concepts.md#invariants).
 ```
 src/bond/
   engine.py       the Bond class: the public core facade and operation orchestration
+  snapshot.py     Read-only workspace over a fixed catalog of immutable blob references
   backend.py      WorkspaceBackend, VersionWriter, WriteValidator and SourceWriter contracts; VersionContent
   workspace_reader.py   batched backend reads and memoization within one engine operation
   workspace_queries.py  citation graph and listing queries over workspace records

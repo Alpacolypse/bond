@@ -1,6 +1,34 @@
 # Hosts: running Bond on a system of record it doesn't own
 
-Bond is an engine. It checks writes, searches, traces and verifies. It doesn't need to be where documents live. A **host** holds the versions and decides who may read them: a document platform, an agent platform's event log, a case system, an object store, a folder. The host gives Bond one thing, a **workspace backend** over one workspace:
+Bond checks writes, searches, traces and verifies. The **host** keeps each version and decides who may read it. If the host already has a catalog of names and immutable references, use a snapshot. Hosts with live queries or their own batch reads can implement a workspace backend.
+
+## Open a snapshot
+
+`Bond.from_snapshot` takes a catalog and an async function that reads one immutable blob by its key.
+
+```python
+from bond import Bond, DerivedVersion, Source
+
+workspace = Bond.from_snapshot(
+    workspace_id="example",
+    documents={"book.md": "source", "notes.md": "v2"},
+    versions={
+        "source": Source(format="markdown", content_ref="book"),
+        "v1": DerivedVersion(format="markdown", content_ref="text", manifest_ref="first"),
+        "v2": DerivedVersion(format="markdown", content_ref="text", manifest_ref="corrected"),
+    },
+    read_blob=store.get,
+)
+```
+
+Here the notes changed only their citations. Search sees the current notes once. A saved citation to `v1` still follows the first manifest, even though both versions use the same text.
+
+- Put only names the caller may list and search in `documents`. Put every version they may read in `versions`, including any retained history. An optional `title` on either descriptor gives the display label.
+- Keys can be any immutable, hashable references. The reader returns bytes or `None` for a missing blob. A missing manifest makes a derived version unreadable. Storage exceptions propagate to the caller.
+- Opening and listing use only metadata. Reads of the same blob in a batch share one fetch. Successfully read bytes stay in memory on that snapshot, including across preparation and preview. Use a fresh snapshot per request, and always reopen when permissions or the catalog change.
+- Prepare and preview drafts as usual. Publish through the host, then open the updated catalog. The snapshot has no direct save operation.
+
+## Implement a workspace backend
 
 | Method | Gives |
 |---|---|
