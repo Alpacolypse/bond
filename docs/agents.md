@@ -40,6 +40,8 @@ See [examples/agent_tools.py](../examples/agent_tools.py) for a complete, runnab
 
 `bond.authoring.AuthoringTools` binds one Bond workspace and a citation policy for typed Python calls. These operations read and write drafts with inline citation markup, so callers do not need to manage character offsets.
 
+The agent calls `write_document` or `edit_document` once per change. Hosts that need the checked draft before saving can [prepare and inspect it inside the handler](hosts.md#inspect-a-draft-before-saving).
+
 ```python
 from bond.authoring import AuthoringTools, Edit
 

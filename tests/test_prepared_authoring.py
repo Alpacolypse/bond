@@ -16,7 +16,7 @@ from bond import (
     WriteError,
     inspection,
 )
-from bond.authoring import AuthoringTools, Edit, WriteRejected
+from bond.authoring import AuthoringTools, Edit, WriteRejected, prepare_document, prepare_edit
 from bond.models import PreparedVersion
 from conftest import ingest, written
 
@@ -27,7 +27,7 @@ async def test_prepared_quote_resolves_without_publishing(bond):
     [hit] = await tools.search_text("Amber")
     draft = f'<bond:cite kind="quote" from="{hit.citation_handle}">Amber</bond:cite>'
     before = await bond.list_documents()
-    prepared = await tools.prepare_document("note.md", draft)
+    prepared = await prepare_document(bond, "note.md", draft)
     assert isinstance(prepared, PreparedVersion)
     assert prepared.data == b"Amber" and prepared.document_name == "note.md"
 
@@ -56,7 +56,7 @@ async def test_prepared_edit_preserves_base_and_save_still_checks_for_conflicts(
     base = written(await tools.write_document("todo.md", "Buy milk")).version_handle
     original = await bond.resolve_version_id("todo.md")
     changes = [Edit("milk", "fruit"), Edit("fruit", "pears")]
-    pending = await tools.prepare_edit("todo.md", changes, base)
+    pending = await prepare_edit(bond, "todo.md", changes, base, policy=tools.policy)
     assert isinstance(pending, PreparedVersion)
     assert pending.data == b"Buy pears" and pending.base_version_id == original
     assert await bond.resolve_version_id("todo.md") == original
@@ -69,15 +69,29 @@ async def test_prepared_edit_preserves_base_and_save_still_checks_for_conflicts(
 
 async def test_rejections_match_normal_authoring(bond):
     tools = AuthoringTools(bond)
-    bad = await tools.prepare_document("note.md", "No evidence")
+    bad = await prepare_document(bond, "note.md", "No evidence")
     assert isinstance(bad, WriteRejected)
     assert bad == await tools.write_document("note.md", "No evidence")
     assert bad == await tools.write_document("note.md", "No evidence", dry_run=True)
     base = written(await tools.write_document("note.md", '<bond:cite kind="unsourced">Plan</bond:cite>'))
     edits = [Edit("missing", "updated")]
-    result = await tools.prepare_edit("note.md", edits, base.version_handle)
+    result = await prepare_edit(bond, "note.md", edits, base.version_handle)
     assert isinstance(result, WriteRejected)
     assert result == await tools.edit_document("note.md", edits, base.version_handle)
+
+
+async def test_host_can_use_the_same_custom_policy_for_drafts_and_edits(bond):
+    tools = AuthoringTools(bond, ALLOW_UNCOVERED_CONTENT)
+    draft = await prepare_document(bond, "todo.md", "Buy milk", policy=tools.policy)
+    assert isinstance(draft, PreparedVersion)
+    await bond.save_version(draft)
+    base = (await tools.read_document("todo.md")).version_handle
+    changes = [Edit("milk", "tea")]
+    assert isinstance(await prepare_edit(bond, "todo.md", changes, base), WriteRejected)
+    edited = await prepare_edit(bond, "todo.md", changes, base, policy=tools.policy)
+    assert isinstance(edited, PreparedVersion)
+    assert edited.data == b"Buy tea"
+    assert (await tools.read_document("todo.md")).text == "Buy milk"
 
 
 async def test_internal_support_is_local_to_each_preview(log):
