@@ -177,6 +177,7 @@ async def test_a_json_draft_can_be_the_json_itself(bond):
     ("edit_document", {"edits": [{"old": "sensitive-value"}], "base_version_handle": "base"}, "edits.0.new: Field required"),
     ("edit_document", {"edits": [{"old": "sensitive-value", "new": "", "replace_al": True}], "base_version_handle": "base"},
      "edits.0.replace_al: Unexpected keyword argument"),
+    ("write_document", {"draft": {"rows": [object()]}}, "draft"),
     ("write_document", {"draft": "sensitive-value", "format": "sensitive-value"},
      "format: Input should be 'markdown', 'json', 'csv', 'tsv' or 'srg'"),
     ("write_document", {"draft": "sensitive-value", "policy": {"allow_uncovered_content": True}},
@@ -255,11 +256,13 @@ class NoServers(importlib.abc.MetaPathFinder):
             raise ImportError(f"optional server imported: {fullname}")
 
 sys.meta_path.insert(0, NoServers())
-from bond.tools import TOOLS, INSTRUCTIONS
+from bond.tools import TOOLS, INSTRUCTIONS, workspace_tools
 from bond.workspaces import FixedWorkspaces
 assert INSTRUCTIONS
 for tool in TOOLS:
     assert tool.input_schema and tool.output_schema
     tool.bind(FixedWorkspaces({}))
+for tool in workspace_tools():
+    assert tool.input_schema
 '''
     subprocess.run([sys.executable, "-c", script], check=True, capture_output=True, text=True)

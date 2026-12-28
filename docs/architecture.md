@@ -59,6 +59,7 @@ src/bond/
                   citation-markup compilation/rendering and handle syntax
   tools/          the public agent-tool integration API, independent of any transport
     catalog.py    the six model-facing functions and their shared registration metadata
+    workspace.py  per-request invocation, extensible write arguments and host-managed publication
     definitions.py schemas, validation, result serialization, and host binding
     context.py    internal workspace/policy dependencies and per-call workspace access
     instructions.py agent workflow and current workspace discovery

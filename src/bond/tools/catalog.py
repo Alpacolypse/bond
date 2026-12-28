@@ -1,15 +1,17 @@
 """The six document tools exposed to agents in every framework."""
 
 import json
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from pydantic import Field
 
 from ..authoring import DocumentReadResult, DocumentSummary, Edit, ProvenanceTrace, SearchMatch, ToolError, WriteResult
+from ..jsonvalue import JsonObject, JsonValue
 from ..models import Format
 from .context import ToolContext
 from .definitions import ToolDefinition, ToolHints
 
+type Draft = str | JsonObject | list[JsonValue]
 WritableFormat = Literal["markdown", "json", "csv", "tsv", "srg"]
 PositiveLimit = Annotated[int, Field(ge=1)]
 
@@ -69,7 +71,7 @@ async def trace_provenance(
 
 
 async def write_document(
-    context: ToolContext, workspace: str, draft: str | dict[str, Any] | list[Any], document_name: str | None = None,
+    context: ToolContext, workspace: str, draft: Draft, document_name: str | None = None,
     base_version_handle: str | None = None, dry_run: bool = False, format: WritableFormat | None = None,
 ) -> WriteResult:
     """Write a whole draft with inline citations, or validate it with dry_run=true.
@@ -80,13 +82,17 @@ async def write_document(
     or successful write. Status is written, refused with issues to fix, or checked for a successful dry
     run. A refused or checked result saves nothing.
     """
+    text, fmt = _draft_text(draft, format)
+    return await context.tools(workspace).write_document(document_name, text, base_version_handle, dry_run, fmt)
+
+
+def _draft_text(draft: Draft, format: WritableFormat | None) -> tuple[str, Format | None]:
+    """Normalize the JSON tool input for both direct saves and host-managed writes."""
     if not isinstance(draft, str):
         if format not in (None, "json"):
             raise ToolError(f"a draft given as a JSON object or array is JSON, not {format}: pass it as text")
         draft, format = json.dumps(draft, ensure_ascii=False), "json"
-    return await context.tools(workspace).write_document(
-        document_name, draft, base_version_handle, dry_run, Format(format) if format is not None else None,
-    )
+    return draft, Format(format) if format is not None else None
 
 
 async def edit_document(
