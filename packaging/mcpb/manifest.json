@@ -2,7 +2,7 @@
   "manifest_version": "0.4",
   "name": "bond",
   "display_name": "Bond",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Cited documents your agent writes, with every claim traced to its source.",
   "long_description": "Bond keeps your cases as workspaces on this computer. You add the sources; Claude reads them, writes documents in which every word is quoted, paraphrased from what it found, or marked unsourced, and shows them in the chat, where a click on any claim shows the exact span, table cell or page region it rests on. Claude works only in the workspaces you grant it, from the picker in the chat.",
   "author": {
