@@ -2,9 +2,10 @@
 
 A document is read as a draft with its citations written in (<bond:cite> tags in text; $bond wrappers and
 tags in JSON; tags in CSV and TSV cells), and written back the same way; evidence is cited by handles that
-name exact spans, in the workspace or a workspace it links to. AuthoringTools binds a workspace and a policy, for a host
-to hand to an agent; every write goes through the core under that policy, so the core still enforces everything.
-See docs/agents.md.
+name exact spans, in the workspace or a workspace it links to.
+
+AuthoringTools binds the agent tools to a workspace and policy (docs/agents.md). Hosts can use
+prepare_document and prepare_edit to inspect checked drafts before saving (docs/hosts.md).
 """
 
 from .models import (
@@ -23,7 +24,7 @@ from .models import (
     WriteSuccess,
     WriteValidationSuccess,
 )
-from .operations import AGENT_KINDS, AGENT_POLICY
+from .operations import AGENT_KINDS, AGENT_POLICY, prepare_document, prepare_edit
 from .tools import AuthoringTools
 
 __all__ = [
@@ -44,4 +45,6 @@ __all__ = [
     "ToolError",
     "AuthoringTools",
     "WriteSuccess",
+    "prepare_document",
+    "prepare_edit",
 ]

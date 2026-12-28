@@ -9,12 +9,20 @@ import pytest
 from pydantic import ValidationError
 
 from bond import ALLOW_UNCOVERED_CONTENT, Bond
-from bond.authoring import WriteRejected, WriteSuccess
+from bond.authoring import AuthoringTools, WriteRejected, WriteSuccess
 from bond.tools import INSTRUCTIONS, TOOLS, ToolError, instructions
 from bond.workspaces import FixedWorkspaces
 from conftest import Log, folder, ingest, local
 
 DEFINITIONS = {tool.name: tool for tool in TOOLS}
+
+
+def test_typed_agent_methods_match_the_tool_catalog():
+    methods = {
+        name for name, _ in inspect.getmembers(AuthoringTools, inspect.iscoroutinefunction)
+        if not name.startswith("_")
+    }
+    assert methods == set(DEFINITIONS)
 
 
 def test_catalog_describes_only_agent_arguments_and_json_results():

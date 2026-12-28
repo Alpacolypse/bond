@@ -1,4 +1,4 @@
-"""Workspace- and policy-bound facade over document authoring operations."""
+"""Typed Python calls for the agent tools in bond.tools."""
 
 from __future__ import annotations
 
